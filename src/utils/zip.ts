@@ -1,18 +1,32 @@
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
+const [CRC_T0, CRC_T1, CRC_T2, CRC_T3] = (() => {
+  const t0 = new Uint32Array(256);
+  const t1 = new Uint32Array(256);
+  const t2 = new Uint32Array(256);
+  const t3 = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
     let c = i;
-    for (let k = 0; k < 8; k++) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-    }
-    table[i] = c;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    t0[i] = c;
   }
-  return table;
+  for (let i = 0; i < 256; i++) {
+    t1[i] = (t0[i]! >>> 8) ^ t0[t0[i]! & 0xff]!;
+    t2[i] = (t1[i]! >>> 8) ^ t0[t1[i]! & 0xff]!;
+    t3[i] = (t2[i]! >>> 8) ^ t0[t2[i]! & 0xff]!;
+  }
+  return [t0, t1, t2, t3] as const;
 })();
 export function computeCrc32(data: Uint8Array): number {
   let crc = 0xffffffff;
-  for (let i = 0; i < data.length; i++) {
-    crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ data[i]) & 0xff];
+  const len = data.length;
+  let i = 0;
+  const limit = len - 3;
+  while (i < limit) {
+    const c = crc ^ (data[i]! | (data[i + 1]! << 8) | (data[i + 2]! << 16) | (data[i + 3]! << 24));
+    crc = CRC_T3[c & 0xff]! ^ CRC_T2[(c >>> 8) & 0xff]! ^ CRC_T1[(c >>> 16) & 0xff]! ^ CRC_T0[c >>> 24]!;
+    i += 4;
+  }
+  while (i < len) {
+    crc = (crc >>> 8) ^ CRC_T0[(crc ^ data[i++]!) & 0xff]!;
   }
   return (crc ^ 0xffffffff) >>> 0;
 }

@@ -1,5 +1,6 @@
 import type { StringTechnique } from "../data/stringTechniques";
 import { STRING_TECHNIQUES } from "../data/stringTechniques";
+const TECHNIQUE_BY_ASSET = new Map(STRING_TECHNIQUES.map((p) => [p.assetId, p.technique]));
 export const LEGATO_TECHNIQUES: readonly StringTechnique[] = ["sustain", "non-vibrato", "quiet"];
 export const JOIN_EPSILON_SECONDS = 1e-6;
 export type JoinRefusal =
@@ -12,7 +13,7 @@ export type JoinRefusal =
   | "voice-cannot-be-extended";
 export interface LegatoJoinDecision { kind: "legato" | "bow-change"; because: string; refusal?: JoinRefusal; }
 export function techniqueOfAsset(assetId: string): StringTechnique | undefined {
-  return STRING_TECHNIQUES.find((program) => program.assetId === assetId)?.technique;
+  return TECHNIQUE_BY_ASSET.get(assetId);
 }
 export function decideLegatoJoin(input: { previousEndSeconds: number; startSeconds: number; previousPitch: number; pitch: number; technique: StringTechnique | undefined; }): LegatoJoinDecision {
   const { previousEndSeconds, startSeconds, previousPitch, pitch, technique } = input;

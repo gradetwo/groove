@@ -517,20 +517,28 @@ export function inharmonicClusterBuffer(
   const length = Math.max(1, Math.ceil(ctx.sampleRate * seconds));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
-  const nyquist = ctx.sampleRate / 2;
-  for (let i = 0; i < length; i++) {
-    const t = i / ctx.sampleRate;
-    let sample = 0;
-    for (const partial of partials) {
-      if (partial.square) {
-        for (let n = 1; n <= 9 && partial.hz * n < nyquist; n += 2) {
-          sample += (partial.gain * Math.sin(2 * Math.PI * partial.hz * n * t)) / n;
-        }
-      } else {
-        sample += partial.gain * Math.sin(2 * Math.PI * partial.hz * t);
+  const nyquist = ctx.sampleRate * 0.5;
+  const twoPiOverSr = (2 * Math.PI) / ctx.sampleRate;
+  // Accumulate each harmonic across the buffer using 2nd-order Chebyshev recurrence (zero Math.sin in inner loop)
+  for (let pi = 0; pi < partials.length; pi++) {
+    const partial = partials[pi]!;
+    const maxN = partial.square ? 9 : 1;
+    for (let n = 1; n <= maxN; n += 2) {
+      const freq = partial.hz * n;
+      if (partial.square && freq >= nyquist) break;
+      const amp = partial.gain / n;
+      const w = twoPiOverSr * freq;
+      const k = 2 * Math.cos(w);
+      let s0 = 0;
+      let s1 = Math.sin(w) * amp;
+      if (length > 1) data[1] += s1;
+      for (let i = 2; i < length; i++) {
+        const s2 = k * s1 - s0;
+        data[i] += s2;
+        s0 = s1;
+        s1 = s2;
       }
     }
-    data[i] = sample;
   }
   clusterBufferCache.set(key, buffer);
   return buffer;
