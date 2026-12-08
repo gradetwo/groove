@@ -489,8 +489,11 @@ export function encodeAudioBufferToWav(buffer: AudioBuffer): ArrayBuffer {
   return arrayBuffer;
 }
 
+const MIDI_FREQ_LUT = Float64Array.from({ length: 128 }, (_, m) => 440 * Math.pow(2, (m - 69) / 12));
+
 function midiToFreq(midiNote: number | null | undefined, fallback = 60): number {
   const note = midiNote !== undefined && midiNote !== null && midiNote > 0 ? midiNote : fallback;
+  if (note >= 0 && note < 128 && (note | 0) === note) return MIDI_FREQ_LUT[note]!;
   return 440 * Math.pow(2, (note - 69) / 12);
 }
 

@@ -688,46 +688,60 @@ function defaultPathValue(line: string | undefined): string | undefined {
  * `sw_label=C2 Sustain Vibrato` is the whole name, and `Region.cpp` stores it with
  * `case hash("sw_label"): keyswitchLabel = opcode.value;`. `keyswitch.ts` is what needs it.
  */
+const OPENER_RE = /([a-zA-Z0-9_]+)\s*=\s*/g;
+const EMPTY_EQ_RE = /[a-zA-Z0-9_]+\s*=/y;
+const FOLLOWING_OP_RE = /\s+[a-zA-Z0-9_]+\s*=/g;
+const TOKEN_RE = /\S+/y;
+
 function scanOpcodes(line: string, into: Record<string, string>): void {
-  /** The opcodes whose value is a name or a path that may contain spaces unquoted (see the note above). */
-  const SPACE_BEARING = new Set(["sample", "sw_label"]);
+  const len = line.length;
   let index = 0;
-  while (index < line.length) {
-    const opener = /([a-zA-Z0-9_]+)\s*=\s*/.exec(line.slice(index));
+  while (index < len) {
+    OPENER_RE.lastIndex = index;
+    const opener = OPENER_RE.exec(line);
     if (!opener) return;
     const name = opener[1]!.toLowerCase();
-    const valueStart = index + opener.index + opener[0]!.length;
+    const valueStart = OPENER_RE.lastIndex;
+    if (valueStart >= len) return;
 
-    /**
-     * **An `=` with nothing after it is not a value.** The old pattern simply failed to match there and moved on to
-     * the next pair on the line, and the scanner has to do the same explicitly or `lovel= hivel=63` would read
-     * `hivel=63` as the value of `lovel`.
-     */
-    if (/^[a-zA-Z0-9_]+\s*=/.test(line.slice(valueStart)) && line[valueStart] !== '"') {
-      index = valueStart;
+    const ch = line.charCodeAt(valueStart);
+    if (ch !== 34) {
+      EMPTY_EQ_RE.lastIndex = valueStart;
+      if (EMPTY_EQ_RE.test(line)) {
+        index = valueStart;
+        continue;
+      }
+    }
+
+    if (name === "sample" || name === "sw_label") {
+      FOLLOWING_OP_RE.lastIndex = valueStart;
+      const following = FOLLOWING_OP_RE.exec(line);
+      const end = following ? following.index : len;
+      let val = line.slice(valueStart, end).trim();
+      if (val.length >= 2 && val.charCodeAt(0) === 34 && val.charCodeAt(val.length - 1) === 34) {
+        val = val.slice(1, -1);
+      } else if (val.charCodeAt(0) === 34) {
+        val = val.slice(1);
+      } else if (val.charCodeAt(val.length - 1) === 34) {
+        val = val.slice(0, -1);
+      }
+      into[name] = val;
+      index = following ? end : len;
       continue;
     }
 
-    if (SPACE_BEARING.has(name)) {
-      const following = /\s+[a-zA-Z0-9_]+\s*=/.exec(line.slice(valueStart));
-      const end = following ? valueStart + following.index : line.length;
-      into[name] = line.slice(valueStart, end).trim().replace(/^"|"$/g, "");
-      index = following ? end : line.length;
-      continue;
-    }
-
-    if (line[valueStart] === '"') {
+    if (ch === 34) {
       const close = line.indexOf('"', valueStart + 1);
-      into[name] = line.slice(valueStart + 1, close === -1 ? line.length : close);
-      index = close === -1 ? line.length : close + 1;
+      into[name] = line.slice(valueStart + 1, close === -1 ? len : close);
+      index = close === -1 ? len : close + 1;
       continue;
     }
 
-    const token = /^\S+/.exec(line.slice(valueStart));
-    // Nothing after the `=` is not a value the old grammar would have matched either, so the line ends here.
+    TOKEN_RE.lastIndex = valueStart;
+    const token = TOKEN_RE.exec(line);
     if (!token) return;
     into[name] = token[0]!;
-    index = valueStart + token[0]!.length;
+    index = TOKEN_RE.lastIndex;
   }
 }
 
@@ -841,51 +855,35 @@ export function regionsForNote(
   channel = 1,
   options: SwitchGate = {}
 ): SfzRegion[] {
-  const keyswitch = options.switch ?? options.switchDefault;
-  const covering = regions.filter(
-    (region) =>
-      /**
-       * ⭐ **A region whose `trigger` is not a note-on trigger does not answer a note-on** — the defect this filter exists for.
-       *
-       * Measured on the shipped `salamander-grand` at pin `3382bf9496bba2486f5ab0de55a264d1dfc38404`: MIDI 60, any velocity, resolved through this repository's own
-       * `parseSfz` ＋ `regionsForNote` to **`rel40.flac`** — a *hammer-release noise*, because the file's second `<global>` says `trigger=release` and every included
-       * `Data/hammer.txt` region inherits it. The release region also writes `key=40`, so its span is **one key wide** while the piano notes' regions are three keys
-       * wide (`lokey=59 hikey=61 pitch_keycenter=60`), and the narrowest-covering-region rule below therefore preferred the key-release noise over the note itself.
-       * Ignoring the opcode was not a missing feature in a corner: it made the piano play a noise on every note-on.
-       *
-       * The rule itself, and why `first` is admitted while `legato` is not, is `noteOnTrigger`'s own note. This is a **preference** filter placed here — where the
-       * note-on question is asked — and not a deletion from the parsed regions, so `resolveInstrumentNote` can still report a file whose only regions are release
-       * samples rather than pretending they do not exist.
-       */
-      noteOnTrigger(region) &&
-      /**
-       * A region holding unresolved variables is **not selectable**, and this is a defect fix rather than caution.
-       *
-       * Measured: a real kit writes `key=$KICK_SNRIGHT_KEY`, which SFZ's own `#define` layer resolves to 36. Without that layer the value is not a number, the old code
-       * fell back to the 0-127 default, and **every region matched every note** — note 38 came back as a kick while sfizz, which understands the variables, correctly
-       * triggered nothing. The failure was a plausible wrong answer rather than an error, which is the kind this workstream keeps having to hunt down.
-       */
-      region.unresolved.length === 0 &&
-      note >= region.lokey &&
-      note <= region.hikey &&
-      /**
-       * ⭐ **`sw_vel=previous` is a per-region velocity**, so the velocity test is per region too.
-       *
-       * sfizz does the same substitution before matching: `Layer::registerNoteOn` and `Voice.cpp` both read
-       * `if (region.velocityOverride == VelocityOverride::previous) velocity = midiState_.getVelocityOverride();`. A file that asks for it and a caller that has no
-       * previous velocity keeps the note's own, which is the `current` behaviour rather than a manufactured one.
-       */
-      effectiveVelocity(region, velocity, options) >= region.lovel &&
-      effectiveVelocity(region, velocity, options) <= region.hivel &&
-      switchAllows(region, keyswitch, options)
-  );
   void channel;
-  if (covering.length === 0) return [];
-  const narrowest = Math.min(...covering.map((region) => region.hikey - region.lokey));
-  return covering.filter((region) => region.hikey - region.lokey === narrowest);
+  const keyswitch = options.switch ?? options.switchDefault;
+  let narrowest = Infinity;
+  const out: SfzRegion[] = [];
+  for (let i = 0; i < regions.length; i++) {
+    const region = regions[i]!;
+    if (
+      note < region.lokey ||
+      note > region.hikey ||
+      region.unresolved.length !== 0 ||
+      !noteOnTrigger(region)
+    ) {
+      continue;
+    }
+    const vel = region.swVelPrevious && options.previousVelocity !== undefined ? options.previousVelocity : velocity;
+    if (vel < region.lovel || vel > region.hivel) continue;
+    if (!switchAllows(region, keyswitch, options)) continue;
+    const span = region.hikey - region.lokey;
+    if (span < narrowest) {
+      narrowest = span;
+      out.length = 0;
+      out.push(region);
+    } else if (span === narrowest) {
+      out.push(region);
+    }
+  }
+  return out;
 }
 
-/** The velocity a region is actually matched and played with — its own, or the previous note's when `sw_vel=previous`. */
 function effectiveVelocity(region: SfzRegion, velocity: number, gate: SwitchGate): number {
   if (region.swVelPrevious && gate.previousVelocity !== undefined) return gate.previousVelocity;
   return velocity;
@@ -920,11 +918,20 @@ function switchAllows(region: SfzRegion, keyswitch: number | undefined, gate: Sw
 }
 
 export function roundRobinPick(regions: readonly SfzRegion[], nth: number): SfzRegion | null {
-  if (regions.length === 0) return null;
-  const cycle = Math.max(1, ...regions.map((region) => region.seqLength));
+  const len = regions.length;
+  if (len === 0) return null;
+  if (len === 1) return regions[0]!;
+  let cycle = 1;
+  for (let i = 0; i < len; i++) {
+    const sl = regions[i]!.seqLength;
+    if (sl > cycle) cycle = sl;
+  }
   if (cycle === 1) return regions[0]!;
   const position = (nth % cycle) + 1;
-  return regions.find((region) => region.seqPosition === position) ?? regions[0]!;
+  for (let i = 0; i < len; i++) {
+    if (regions[i]!.seqPosition === position) return regions[i]!;
+  }
+  return regions[0]!;
 }
 
 /**

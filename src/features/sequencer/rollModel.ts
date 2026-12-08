@@ -36,40 +36,47 @@ export function isRollEditableTrack(track: SequencerTrack | undefined): boolean 
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 
-/**
- * Identify musical chord name from MIDI notes.
- */
+// Precomputed 4096-entry lookup table mapping 12-bit relative interval bitmask -> chord suffix.
+const CHORD_SUFFIX_LUT: string[] = new Array(4096);
+for (let m = 0; m < 4096; m++) {
+  const has = (b: number) => (m & (1 << b)) !== 0;
+  let suf = "";
+  if (has(4) && has(7) && has(11) && has(2)) suf = "maj9";
+  else if (has(3) && has(7) && has(10) && has(2)) suf = "m9";
+  else if (has(4) && has(7) && has(10) && has(2)) suf = "9";
+  else if (has(4) && has(7) && has(11)) suf = "maj7";
+  else if (has(3) && has(7) && has(10)) suf = "m7";
+  else if (has(4) && has(7) && has(10)) suf = "7";
+  else if (has(3) && has(6) && has(10)) suf = "m7b5";
+  else if (has(3) && has(6) && has(9)) suf = "dim7";
+  else if (has(4) && has(7) && has(2)) suf = "add9";
+  else if (has(4) && has(7)) suf = "";
+  else if (has(3) && has(7)) suf = "m";
+  else if (has(3) && has(6)) suf = "dim";
+  else if (has(4) && has(8)) suf = "aug";
+  else if (has(5) && has(7)) suf = "sus4";
+  else if (has(2) && has(7)) suf = "sus2";
+  else if (m === ((1 << 0) | (1 << 7))) suf = "5";
+  CHORD_SUFFIX_LUT[m] = suf;
+}
+
 export function detectChordName(midis: number[]): string {
-  if (!midis || midis.length === 0) return "";
-  const unique = [...new Set(midis.map((n) => Math.round(n)))].sort((a, b) => a - b);
-  if (unique.length === 1) {
-    const pc = ((unique[0] % 12) + 12) % 12;
-    return NOTE_NAMES[pc];
+  const len = midis ? midis.length : 0;
+  if (len === 0) return "";
+  let rootMidi = Math.round(midis[0]!);
+  if (len === 1) return NOTE_NAMES[((rootMidi % 12) + 12) % 12]!;
+  for (let i = 1; i < len; i++) {
+    const v = Math.round(midis[i]!);
+    if (v < rootMidi) rootMidi = v;
   }
-  const rootMidi = unique[0];
   const rootPc = ((rootMidi % 12) + 12) % 12;
-  const rootName = NOTE_NAMES[rootPc];
-  const intervals = unique.map((m) => ((m - rootMidi) % 12 + 12) % 12);
-  const intSet = new Set(intervals);
-
-  if (intSet.has(4) && intSet.has(7) && intSet.has(11) && intSet.has(2)) return `${rootName}maj9`;
-  if (intSet.has(3) && intSet.has(7) && intSet.has(10) && intSet.has(2)) return `${rootName}m9`;
-  if (intSet.has(4) && intSet.has(7) && intSet.has(10) && intSet.has(2)) return `${rootName}9`;
-  if (intSet.has(4) && intSet.has(7) && intSet.has(11)) return `${rootName}maj7`;
-  if (intSet.has(3) && intSet.has(7) && intSet.has(10)) return `${rootName}m7`;
-  if (intSet.has(4) && intSet.has(7) && intSet.has(10)) return `${rootName}7`;
-  if (intSet.has(3) && intSet.has(6) && intSet.has(10)) return `${rootName}m7b5`;
-  if (intSet.has(3) && intSet.has(6) && intSet.has(9)) return `${rootName}dim7`;
-  if (intSet.has(4) && intSet.has(7) && intSet.has(2)) return `${rootName}add9`;
-  if (intSet.has(4) && intSet.has(7)) return rootName;
-  if (intSet.has(3) && intSet.has(7)) return `${rootName}m`;
-  if (intSet.has(3) && intSet.has(6)) return `${rootName}dim`;
-  if (intSet.has(4) && intSet.has(8)) return `${rootName}aug`;
-  if (intSet.has(5) && intSet.has(7)) return `${rootName}sus4`;
-  if (intSet.has(2) && intSet.has(7)) return `${rootName}sus2`;
-  if (intSet.has(7) && intSet.size === 2) return `${rootName}5`;
-
-  return rootName;
+  let mask = 0;
+  for (let i = 0; i < len; i++) {
+    const iv = (((Math.round(midis[i]!) - rootMidi) % 12) + 12) % 12;
+    mask |= 1 << iv;
+  }
+  const suf = CHORD_SUFFIX_LUT[mask]!;
+  return suf ? `${NOTE_NAMES[rootPc]}${suf}` : NOTE_NAMES[rootPc]!;
 }
 
 /**
@@ -121,9 +128,14 @@ export function noteEndStep(note: RollStepNote): number {
 
 /** Lowest and highest note to show, with padding, so a one-note track is not a single row. */
 export function visiblePitchRange(notes: readonly RollStepNote[], padSemitones = 2, minRows = 13): [number, number] {
-  const pitches = notes.map((n) => n.midi);
-  const lo = pitches.length ? Math.min(...pitches) : 60;
-  const hi = pitches.length ? Math.max(...pitches) : 72;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < notes.length; i++) {
+    const m = notes[i]!.midi;
+    if (m < lo) lo = m;
+    if (m > hi) hi = m;
+  }
+  if (!Number.isFinite(lo)) { lo = 60; hi = 72; }
   let min = lo - padSemitones;
   let max = hi + padSemitones;
   while (max - min + 1 < minRows) {

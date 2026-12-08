@@ -54,11 +54,13 @@ export function normalizeNote(note: string): string {
   return FLAT_TO_SHARP_MAP[clean] || clean;
 }
 
+const NOTE_IDX: Record<string, number> = {
+  C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11,
+};
+
 export function noteToMidi(note: string, octave = 4): number {
-  const norm = normalizeNote(note);
-  const idx = NOTE_NAMES.indexOf(norm as any);
-  if (idx === -1) return 60; // fallback C4
-  return 12 * (octave + 1) + idx;
+  const idx = NOTE_IDX[normalizeNote(note)];
+  return idx === undefined ? 60 : 12 * (octave + 1) + idx;
 }
 
 export function midiToNoteName(midi: number): { note: string; octave: number } {
@@ -428,13 +430,18 @@ export const MINOR_SCALE_DEGREES: ScaleDegreeMapping[] = [
   { numeral: "vii°", degree: 11, defaultQuality: "dim" },
 ];
 
+const romanChordCache = new Map<string, { root: string; quality: ChordQuality; displayName: string }>();
+
 export function romanToChord(
-  numeral: string, 
-  keyRoot = "C", 
+  numeral: string,
+  keyRoot = "C",
   isMinorKey = false
 ): { root: string; quality: ChordQuality; displayName: string } {
+  const cacheKey = `${numeral}|${keyRoot}|${isMinorKey ? 1 : 0}`;
+  const cached = romanChordCache.get(cacheKey);
+  if (cached) return cached;
   const normKey = normalizeNote(keyRoot);
-  const keyIdx = NOTE_NAMES.indexOf(normKey as any);
+  const keyIdx = NOTE_IDX[normKey] ?? -1;
   const scaleList = isMinorKey ? MINOR_SCALE_DEGREES : MAJOR_SCALE_DEGREES;
 
   // Strip 7, maj7, 5, etc. from numeral to find base degree
@@ -481,7 +488,9 @@ export function romanToChord(
   const symbol = CHORD_QUALITY_META[quality].symbol;
   const displayName = `${chordRoot}${symbol}`;
 
-  return { root: chordRoot, quality, displayName };
+  const res = { root: chordRoot, quality, displayName };
+  if (romanChordCache.size < 4096) romanChordCache.set(cacheKey, res);
+  return res;
 }
 
 export function formatChordName(root: string, quality: ChordQuality, inversion: Inversion = 0): string {

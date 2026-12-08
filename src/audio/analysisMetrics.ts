@@ -305,34 +305,52 @@ export function decayShapeRatio(channels: Float32Array[], sampleRate: number): n
  * `remove` deletes **one** copy, which is what a multiset needs: the window legitimately holds the same difference twice.
  */
 class OrderedWindow {
-  private values: number[] = [];
-  /** ⭐ The first index whose value is >= `value`, so duplicates keep a stable place. */
+  private values: Float32Array;
+  private count = 0;
+  constructor(capacity = 128) {
+    this.values = new Float32Array(capacity);
+  }
+  private ensure(cap: number): void {
+    if (cap <= this.values.length) return;
+    const next = new Float32Array(Math.max(cap, this.values.length * 2));
+    next.set(this.values.subarray(0, this.count));
+    this.values = next;
+  }
   private lowerBound(value: number): number {
     let low = 0;
-    let high = this.values.length;
+    let high = this.count;
+    const arr = this.values;
     while (low < high) {
       const mid = (low + high) >> 1;
-      if (this.values[mid]! < value) low = mid + 1;
+      if (arr[mid]! < value) low = mid + 1;
       else high = mid;
     }
     return low;
   }
   insert(value: number): void {
-    this.values.splice(this.lowerBound(value), 0, value);
+    const at = this.lowerBound(value);
+    this.ensure(this.count + 1);
+    if (at < this.count) this.values.copyWithin(at + 1, at, this.count);
+    this.values[at] = value;
+    this.count += 1;
   }
   remove(value: number): void {
     const at = this.lowerBound(value);
-    if (at < this.values.length && this.values[at] === value) this.values.splice(at, 1);
+    if (at < this.count && this.values[at] === value) {
+      if (at + 1 < this.count) this.values.copyWithin(at, at + 1, this.count);
+      this.count -= 1;
+    }
   }
-  reset(sorted: number[]): void {
-    this.values = sorted.slice();
+  reset(sorted: Float32Array, len: number): void {
+    this.ensure(len);
+    this.values.set(sorted.subarray(0, len));
+    this.count = len;
   }
-  /** The same `floor(n / 2)` the rebuild took: for an even count that is the upper of the two middles. */
   median(): number {
-    return this.values[this.values.length >> 1]!;
+    return this.values[this.count >> 1]!;
   }
   get size(): number {
-    return this.values.length;
+    return this.count;
   }
 }
 
@@ -351,82 +369,69 @@ export function clickAnalysis(
 
   const halfWindow = Math.max(4, Math.round(sampleRate * 0.0025));
   const stride = 4;
-  let worstDb: number | null = null;
+  const maxWinCap = ((halfWindow * 2) >> 2) + 8;
+  const initBuf = new Float32Array(maxWinCap);
+  let worstRatio = -1;
   let worstIndex: number | null = null;
-  /** Sample indices that stand out, per channel, before clustering. */
   const outlierIndices: number[][] = [];
   for (const channel of channels) {
+    const chLen = channel.length;
     const indices: number[] = [];
-    const steps = new Float32Array(Math.max(0, channel.length - 1));
-    for (let i = 1; i < channel.length; i += 1) steps[i - 1] = Math.abs(channel[i] - channel[i - 1]);
-    /**
-     * ⭐ **The window is rolled, not rebuilt** (third evaluation, F07).
-     *
-     * The evaluation measured a first five-minute analysis at 161 s and traced it here: for **every** sample the window of
-     * ~55 values was rebuilt and sorted — 13.2 million rebuilds, 287 s on this machine. Two exact cuts, one after the
-     * other: the sort lost its comparator (a `Float64Array` sorts numerically in the engine), and now the window itself is
-     * carried forward.
-     *
-     * **Why carrying it forward is exact.** The window's values are `steps[from], steps[from + stride], …`, and
-     * `from = max(0, i - halfWindow)` moves by one per sample — so consecutive samples sample a *different* residue class
-     * of the stride and share almost nothing. But the same residue class comes around every `stride` samples, and then
-     * `from` and `to` have both advanced by exactly `stride`: the class's multiset loses the values that left the range and
-     * gains the ones that entered, and nothing else. One `OrderedWindow` per class therefore holds the same **multiset**
-     * the rebuild would have produced, so `median()` returns the same number — and a value is inserted and removed once
-     * per class, so the whole pass costs O(samples) rather than O(samples × window).
-     *
-     * The readings on the four fixture shapes in `scratch/f07-baseline.ts` were pinned bit for bit before this change and
-     * matched after it: `count`, `worstDb` and `worstIndex` are what says the shortcut did not change what a click is.
-     */
-    const windows = [new OrderedWindow(), new OrderedWindow(), new OrderedWindow(), new OrderedWindow()];
-    const windowRanges: Array<{ from: number; to: number } | undefined> = [undefined, undefined, undefined, undefined];
-    const strideClass = (index: number) => ((index % stride) + stride) % stride;
-    for (let i = 1; i < channel.length - 1; i += 1) {
-      const predicted = (channel[i - 1] + channel[i + 1]) / 2;
-      const deviation = Math.abs(channel[i] - predicted);
+    const stepsLen = Math.max(0, chLen - 1);
+    const steps = new Float32Array(stepsLen);
+    for (let i = 1; i < chLen; i += 1) steps[i - 1] = Math.abs(channel[i]! - channel[i - 1]!);
+    const windows = [
+      new OrderedWindow(maxWinCap),
+      new OrderedWindow(maxWinCap),
+      new OrderedWindow(maxWinCap),
+      new OrderedWindow(maxWinCap),
+    ];
+    const prevFrom = new Int32Array([-1, -1, -1, -1]);
+    const prevTo = new Int32Array([-1, -1, -1, -1]);
+    for (let i = 1; i < chLen - 1; i += 1) {
+      const predicted = (channel[i - 1]! + channel[i + 1]!) * 0.5;
+      const deviation = Math.abs(channel[i]! - predicted);
       if (deviation === 0) continue;
-      const from = Math.max(0, i - halfWindow);
-      const to = Math.min(steps.length, i + halfWindow);
-      const cursor = strideClass(from);
+      const from = i > halfWindow ? i - halfWindow : 0;
+      const to = i + halfWindow < stepsLen ? i + halfWindow : stepsLen;
+      const cursor = from & 3;
       const window = windows[cursor]!;
-      const previous = windowRanges[cursor];
-      if (previous === undefined || previous.from > from || previous.to > to) {
-        /** ⭐ First use of this class (or a range this window cannot roll to): build the multiset directly. */
-        const values: number[] = [];
-        for (let j = from; j < to; j += stride) values.push(steps[j]!);
-        if (!values.length) continue;
-        values.sort((a, b) => a - b);
-        window.reset(values);
-        windowRanges[cursor] = { from, to };
+      const pFrom = prevFrom[cursor]!;
+      const pTo = prevTo[cursor]!;
+      if (pFrom === -1 || pFrom > from || pTo > to) {
+        let k = 0;
+        for (let j = from; j < to; j += stride) initBuf[k++] = steps[j]!;
+        if (k === 0) continue;
+        initBuf.subarray(0, k).sort();
+        window.reset(initBuf, k);
+        prevFrom[cursor] = from;
+        prevTo[cursor] = to;
       } else {
-        /** ⭐ Roll forward: what left the range goes, what entered it arrives. Both ends only move forward. */
-        for (let j = previous.from; j < from; j += stride) window.remove(steps[j]!);
-        for (let j = previous.to + strideClass(from - previous.to); j < to; j += stride) window.insert(steps[j]!);
-        windowRanges[cursor] = { from, to };
+        for (let j = pFrom; j < from; j += stride) window.remove(steps[j]!);
+        const startAdd = pTo + (((from - pTo) & 3));
+        for (let j = startAdd; j < to; j += stride) window.insert(steps[j]!);
+        prevFrom[cursor] = from;
+        prevTo[cursor] = to;
       }
       if (window.size === 0) continue;
       const floor = window.median();
-      const ratioDb = 20 * Math.log10(deviation / Math.max(floor, 1e-9));
-      if (worstDb === null || ratioDb > worstDb) {
-        worstDb = ratioDb;
+      const denom = floor > 1e-9 ? floor : 1e-9;
+      const ratio = deviation / denom;
+      if (ratio > worstRatio) {
+        worstRatio = ratio;
         worstIndex = i;
       }
-      if (ratioDb > 20 * Math.log10(factor)) indices.push(i);
+      if (ratio > factor) indices.push(i);
     }
     outlierIndices.push(indices);
   }
 
-  /**
-   * Cluster the outliers (gap > 2 ms starts a new event) and reject a *regular* series: a waveform's edges are
-   * evenly spaced, a click is not.
-   */
   let count = 0;
   for (const indices of outlierIndices) {
     if (!indices.length) continue;
     const gap = Math.max(2, Math.round(sampleRate * 0.002));
-    // The first outlier opens the first cluster — the loop below only opens *new* ones.
-    const clusters: number[] = [indices[0]];
-    let last = indices[0];
+    const clusters: number[] = [indices[0]!];
+    let last = indices[0]!;
     for (const index of indices) {
       if (index - last > gap) clusters.push(index);
       last = index;
@@ -435,14 +440,14 @@ export function clickAnalysis(
       count += clusters.length;
       continue;
     }
-    const spacings = clusters.slice(1).map((index, i) => index - clusters[i]);
+    const spacings = clusters.slice(1).map((index, i) => index - clusters[i]!);
     const mean = spacings.reduce((a, b) => a + b, 0) / spacings.length;
     const variance = spacings.reduce((acc, value) => acc + (value - mean) ** 2, 0) / spacings.length;
     const cv = mean > 0 ? Math.sqrt(variance) / mean : 1;
-    // Regular and dense => the waveform's own edge rate (a pulse lead), not a defect.
     const isWaveform = cv < regularCv && mean < sampleRate * 0.05;
     if (!isWaveform) count += clusters.length;
   }
+  const worstDb = worstRatio >= 0 ? 20 * Math.log10(worstRatio) : null;
   return { count, worstDb, worstIndex, skippedQuiet: false };
 }
 
