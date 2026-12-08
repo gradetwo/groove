@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { STEPS_PER_BEAT, STEP_BEATS } from "../../data/noteEvents";
 import type { NoteEvent } from "../../types/arrangementV2";
@@ -42,8 +42,8 @@ function pitchRows(low: number, high: number): number[] {
 export function noteName(pitch: number, convention: NoteConvention = DEFAULT_NOTE_CONVENTION): string {
   return sharedNoteName(pitch, convention);
 }
-const isBlackKey = (pitch: number) => [1, 3, 6, 8, 10].includes(pitch % 12);
-export function PianoRollV2({ notes, onAddNote, onRemoveNote, onMoveNote, onResizeNote, beats = 16, onSetBars, lowPitch = 48, highPitch = 84, onAudition, onSelectionChange, onRemoveSelection, onToggleTransport, selectionVelocity, onSetSelectionVelocity }: PianoRollV2Props) {
+const isBlackKey = (pitch: number) => ((0b010101001010 >> (((pitch % 12) + 12) % 12)) & 1) !== 0;
+export const PianoRollV2 = memo(function PianoRollV2({ notes, onAddNote, onRemoveNote, onMoveNote, onResizeNote, beats = 16, onSetBars, lowPitch = 48, highPitch = 84, onAudition, onSelectionChange, onRemoveSelection, onToggleTransport, selectionVelocity, onSetSelectionVelocity }: PianoRollV2Props) {
   const { t } = useLanguage();
   const [lengthBeats, setLengthBeats] = useState(1);
   const [velocity, setVelocity] = useState(100);
@@ -52,8 +52,12 @@ export function PianoRollV2({ notes, onAddNote, onRemoveNote, onMoveNote, onResi
     setSelected(next);
     onSelectionChange?.(next);
   };
-  const isSelected = (pitch: number, startBeats: number) =>
-    selected.some((c) => c.pitch === pitch && c.startBeats === startBeats);
+  const selectedKeySet = useMemo(() => {
+    const set = new Set<string>();
+    for (let i = 0; i < selected.length; i++) set.add(`${selected[i]!.pitch}:${selected[i]!.startBeats}`);
+    return set;
+  }, [selected]);
+  const isSelected = (pitch: number, startBeats: number) => selectedKeySet.has(`${pitch}:${startBeats}`);
   const drag = useRef<{ kind: "move" | "resize"; from: { pitch: number; startBeats: number }; to: { pitch: number; startBeats: number } } | undefined>(undefined);
   const pressed = useRef<{ pitch: number; step: number } | undefined>(undefined);
   const panel = useRef<HTMLDivElement | null>(null);
@@ -90,7 +94,8 @@ export function PianoRollV2({ notes, onAddNote, onRemoveNote, onMoveNote, onResi
       const scrollLeft = element?.scrollLeft ?? 0;
       const from = Math.max(0, Math.floor(scrollLeft / CELL) - VISIBLE_MARGIN_STEPS);
       const count = width > 0 ? Math.ceil(width / CELL) + VISIBLE_MARGIN_STEPS * 2 : DEFAULT_VISIBLE_STEPS;
-      setVisibleSteps({ from, to: Math.max(from, Math.min(steps, from + count)) });
+      const nextTo = Math.max(from, Math.min(steps, from + count));
+      setVisibleSteps((prev) => (prev.from === from && prev.to === nextTo ? prev : { from, to: nextTo }));
     };
     measure();
     element?.addEventListener("scroll", measure, { passive: true });
@@ -343,4 +348,4 @@ export function PianoRollV2({ notes, onAddNote, onRemoveNote, onMoveNote, onResi
       </div>
     </div>
   );
-}
+});

@@ -10,6 +10,13 @@ interface GlobalSearchProps {
   onSelectGenre: (genre: { id: string }, action?: "detail" | "studio" | "galaxy" | "compare") => void;
 }
 const RECENT_SEARCHES_KEY = "groove_search_history_v1";
+const SEARCHABLE_GENRES = GENRE_INDEX.map((g) => ({
+  item: g,
+  nameLc: g.name.toLowerCase(),
+  categoryLc: g.category.toLowerCase(),
+  aliasesLc: g.aliases.map((a) => a.toLowerCase()),
+  subgenresLc: (g.subgenres ?? []).map((s) => s.toLowerCase()),
+}));
 export const GlobalSearch: React.FC<GlobalSearchProps> = ({
   isOpen,
   onClose,
@@ -73,17 +80,23 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
     }
     const q = query.trim().toLowerCase();
     const numQ = parseInt(q, 10);
-    const matches = GENRE_INDEX.filter((g) => {
-      if (g.name.toLowerCase().includes(q)) return true;
-      if (g.aliases.some((a) => a.toLowerCase().includes(q))) return true;
-      if (g.category.toLowerCase().includes(q)) return true;
-      if (g.subgenres && g.subgenres.some((s) => s.toLowerCase().includes(q))) return true;
-      if (!isNaN(numQ) && numQ > 20 && numQ < 400) {
-        if (isBpmInRange(numQ, g.bpm_range, 4)) return true;
+    const hasNum = !isNaN(numQ);
+    const inBpmWindow = hasNum && numQ > 20 && numQ < 400;
+    const matches: GenreIndexItem[] = [];
+    for (let i = 0; i < SEARCHABLE_GENRES.length; i++) {
+      const entry = SEARCHABLE_GENRES[i]!;
+      const g = entry.item;
+      if (
+        entry.nameLc.includes(q) ||
+        entry.categoryLc.includes(q) ||
+        entry.aliasesLc.some((a) => a.includes(q)) ||
+        entry.subgenresLc.some((sub) => sub.includes(q)) ||
+        (inBpmWindow && isBpmInRange(numQ, g.bpm_range, 4)) ||
+        (hasNum && g.origin_year.includes(q))
+      ) {
+        matches.push(g);
       }
-      if (!isNaN(numQ) && g.origin_year.includes(q)) return true;
-      return false;
-    });
+    }
     return { filteredGenres: matches.slice(0, 15), totalMatches: matches.length };
   }, [query]);
   const handleExecuteSelect = (genre: GenreIndexItem, action: "detail" | "studio" | "galaxy" | "compare") => {

@@ -66,6 +66,56 @@ function getPaletteColor(
     return [Math.floor(80 + t * 175), 255, Math.floor(100 + t * 155), 255];
   }
 }
+const PALETTE_LUTS: Record<SpectrogramTheme, Uint8ClampedArray> = (() => {
+  const themes: SpectrogramTheme[] = ["obsidian", "cyberpunk", "heat", "phosphor"];
+  const out = {} as Record<SpectrogramTheme, Uint8ClampedArray>;
+  for (const th of themes) {
+    const lut = new Uint8ClampedArray(256 * 4);
+    for (let v = 0; v < 256; v++) {
+      const [r, g, b, a] = getPaletteColor(th, v);
+      const o = v * 4;
+      lut[o] = r; lut[o + 1] = g; lut[o + 2] = b; lut[o + 3] = a;
+    }
+    out[th] = lut;
+  }
+  return out;
+})();
+interface XAxisLut {
+  wFloor: number;
+  width: number;
+  binCount: number;
+  nyquist: number;
+  freqs: Float32Array;
+  bin0: Int32Array;
+  bin1: Int32Array;
+  frac: Float32Array;
+  bandIdx: Int8Array;
+}
+function buildXAxisLut(wFloor: number, width: number, binCount: number, nyquist: number): XAxisLut {
+  const freqs = new Float32Array(wFloor);
+  const bin0 = new Int32Array(wFloor);
+  const bin1 = new Int32Array(wFloor);
+  const frac = new Float32Array(wFloor);
+  const bandIdx = new Int8Array(wFloor).fill(-1);
+  const maxBin = binCount - 1;
+  const binScale = binCount / nyquist;
+  for (let x = 0; x < wFloor; x++) {
+    const freq = xToFrequency(x, 20, 20000, width);
+    freqs[x] = freq;
+    const bi = freq * binScale;
+    const b0 = Math.floor(bi);
+    bin0[x] = b0;
+    bin1[x] = b0 < maxBin ? b0 + 1 : maxBin;
+    frac[x] = bi - b0;
+    for (let b = 0; b < FREQUENCY_BANDS.length; b++) {
+      if (freq >= FREQUENCY_BANDS[b]!.minFreq && freq <= FREQUENCY_BANDS[b]!.maxFreq) {
+        bandIdx[x] = b;
+        break;
+      }
+    }
+  }
+  return { wFloor, width, binCount, nyquist, freqs, bin0, bin1, frac, bandIdx };
+}
 export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
   analyser,
   isPlaying = false,
@@ -86,6 +136,9 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
   const freqDataRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const sliceImgRef = useRef<{ ctx: CanvasRenderingContext2D; img: ImageData } | null>(null);
   const curveYRef = useRef<number[] | null>(null);
+  const xLutRef = useRef<XAxisLut | null>(null);
+  const bandSumsRef = useRef(new Float32Array(7));
+  const bandCountsRef = useRef(new Int32Array(7));
   const peakHoldRef = useRef<Float32Array | null>(null);
   const peakFreqRef = useRef<{ freq: number; note: string; db: number }>({ freq: 0, note: "-", db: -90 });
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
@@ -190,8 +243,10 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
       }
       let maxVal = 0;
       let maxFreq = 0;
-      const bandSums = [0, 0, 0, 0, 0, 0, 0];
-      const bandCounts = [0, 0, 0, 0, 0, 0, 0];
+      const bandSums = bandSumsRef.current;
+      const bandCounts = bandCountsRef.current;
+      bandSums.fill(0);
+      bandCounts.fill(0);
       const wFloor = Math.floor(width);
       let sliceImg = sliceImgRef.current?.img;
       if (!sliceImg || sliceImg.width !== wFloor || sliceImgRef.current?.ctx !== ctx) {
@@ -204,44 +259,45 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
         curveY = new Array<number>(wFloor);
         curveYRef.current = curveY;
       }
+      let lut = xLutRef.current;
+      if (!lut || lut.wFloor !== wFloor || lut.width !== width || lut.binCount !== binCount || lut.nyquist !== nyquist) {
+        lut = buildXAxisLut(wFloor, width, binCount, nyquist);
+        xLutRef.current = lut;
+      }
+      const { freqs: lutFreqs, bin0: lutBin0, bin1: lutBin1, frac: lutFrac, bandIdx: lutBand } = lut;
+      const palLut = PALETTE_LUTS[theme];
+      const specScale = spectrumHeight - 16;
+      const inv255 = 1 / 255;
+      const rowStride = wFloor * 4;
       for (let x = 0; x < wFloor; x++) {
-        const freq = xToFrequency(x, 20, 20000, width);
-        const binIndex = (freq / nyquist) * binCount;
-        const bin0 = Math.floor(binIndex);
-        const bin1 = Math.min(binCount - 1, bin0 + 1);
-        const frac = binIndex - bin0;
-        const val0 = freqData[bin0] || 0;
-        const val1 = freqData[bin1] || 0;
-        const val = val0 * (1 - frac) + val1 * frac;
+        const val0 = freqData[lutBin0[x]!] || 0;
+        const val1 = freqData[lutBin1[x]!] || 0;
+        const fr = lutFrac[x]!;
+        const val = val0 + (val1 - val0) * fr;
         if (val > maxVal) {
           maxVal = val;
-          maxFreq = freq;
+          maxFreq = lutFreqs[x]!;
         }
-        const norm = val / 255;
-        const y = spectrumHeight - norm * (spectrumHeight - 16) - 4;
-        curveY[x] = y;
+        const norm = val * inv255;
+        curveY[x] = spectrumHeight - norm * specScale - 4;
         if (!isFrozen) {
-          if (norm >= peakHold[x]) {
-            peakHold[x] = norm;
-          } else {
-            peakHold[x] = Math.max(0, peakHold[x] * 0.985 - 0.002);
-          }
+          const ph = peakHold[x]!;
+          peakHold[x] = norm >= ph ? norm : Math.max(0, ph * 0.985 - 0.002);
         }
-        for (let b = 0; b < FREQUENCY_BANDS.length; b++) {
-          if (freq >= FREQUENCY_BANDS[b].minFreq && freq <= FREQUENCY_BANDS[b].maxFreq) {
-            bandSums[b] += norm;
-            bandCounts[b]++;
-            break;
-          }
+        const bIdx = lutBand[x]!;
+        if (bIdx >= 0) {
+          bandSums[bIdx] += norm;
+          bandCounts[bIdx]++;
         }
-        const [pr, pg, pb, pa] = getPaletteColor(theme, val);
-        for (let row = 0; row < 2; row++) {
-          const pIdx = (row * wFloor + x) * 4;
-          imgData[pIdx] = pr;
-          imgData[pIdx + 1] = pg;
-          imgData[pIdx + 2] = pb;
-          imgData[pIdx + 3] = pa;
-        }
+        const palOff = (val < 0 ? 0 : val > 255 ? 255 : (val | 0)) * 4;
+        const pr = palLut[palOff]!;
+        const pg = palLut[palOff + 1]!;
+        const pb = palLut[palOff + 2]!;
+        const pa = palLut[palOff + 3]!;
+        const p0 = x * 4;
+        const p1 = rowStride + p0;
+        imgData[p0] = pr; imgData[p0 + 1] = pg; imgData[p0 + 2] = pb; imgData[p0 + 3] = pa;
+        imgData[p1] = pr; imgData[p1 + 1] = pg; imgData[p1 + 2] = pb; imgData[p1 + 3] = pa;
       }
       if (isPlaying && !isFrozen) {
         ctx.putImageData(sliceImg, 0, Math.floor(spectrumHeight * dpr));

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { deriveArrangementRegions, regionBars, type ArrangementRegion } from "../../data/arrangementLanes";
 import { applyRegionCommand, dragRegion, regionCommandForKey, regionStepBars, type RegionPart } from "../../features/arrangement/regionEdit";
 import { useLanguage } from "../../i18n/LanguageContext";
@@ -12,7 +12,7 @@ export interface ArrangementLaneV2Props {
   snapBars?: number;
   onRegionChange?: (trackId: string, before: TrackRegion, after: TrackRegion) => void;
 }
-function Region({
+const Region = memo(function Region({
   region,
   pixelsPerBar,
   arrangementBars,
@@ -148,18 +148,28 @@ function Region({
       </button>
     </div>
   );
-}
-export function ArrangementLaneV2({ arrangement, pixelsPerBar, selectedTrackId, onSelectTrack, snapBars, onRegionChange }: ArrangementLaneV2Props) {
+});
+export const ArrangementLaneV2 = memo(function ArrangementLaneV2({ arrangement, pixelsPerBar, selectedTrackId, onSelectTrack, snapBars, onRegionChange }: ArrangementLaneV2Props) {
   const { t } = useLanguage();
-  const hidden = new Set<string>();
-  for (const track of arrangement.tracks) {
-    if (track.collapsed && track.kind === "folder") {
-      for (const child of arrangement.tracks) if (child.parentId === track.id) hidden.add(child.id);
+  const { regions, nameOf, arrangementBars } = useMemo(() => {
+    const collapsedFolders = new Set<string>();
+    const names = new Map<string, string>();
+    for (let i = 0; i < arrangement.tracks.length; i++) {
+      const track = arrangement.tracks[i]!;
+      names.set(track.id, track.name);
+      if (track.collapsed && track.kind === "folder") collapsedFolders.add(track.id);
     }
-  }
-  const regions = deriveArrangementRegions(arrangement).filter((region) => !hidden.has(region.trackId));
-  const nameOf = new Map(arrangement.tracks.map((track) => [track.id, track.name]));
-  const arrangementBars = regionBars(arrangement);
+    const hidden = new Set<string>();
+    if (collapsedFolders.size > 0) {
+      for (let i = 0; i < arrangement.tracks.length; i++) {
+        const track = arrangement.tracks[i]!;
+        if (track.parentId && collapsedFolders.has(track.parentId)) hidden.add(track.id);
+      }
+    }
+    const derived = deriveArrangementRegions(arrangement);
+    const visible = hidden.size > 0 ? derived.filter((r) => !hidden.has(r.trackId)) : derived;
+    return { regions: visible, nameOf: names, arrangementBars: regionBars(arrangement) };
+  }, [arrangement]);
   return (
     <div data-testid="arrangement-lane" role="group" aria-label={t("lanes_label")} className="flex flex-col">
       {regions.map((region) => {
@@ -183,4 +193,4 @@ export function ArrangementLaneV2({ arrangement, pixelsPerBar, selectedTrackId, 
       })}
     </div>
   );
-}
+});
