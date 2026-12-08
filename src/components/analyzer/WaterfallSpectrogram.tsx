@@ -361,20 +361,23 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
         const pDb = Math.round(((maxVal / 255) * 90 - 90) * 10) / 10;
         peakFreqRef.current = { freq: Math.round(maxFreq * 10) / 10, note: pNote.fullNote, db: pDb };
       }
-      const calculatedBands = bandSums.map((sum, i) => {
-        const count = bandCounts[i] || 1;
-        return Math.min(100, Math.round((sum / count) * 100));
-      });
       const previous = bandEnergiesRef.current;
-      let bandsChanged = previous.length !== calculatedBands.length;
-      if (!bandsChanged) {
-        for (let i = 0; i < calculatedBands.length; i++) {
-          if (previous[i] !== calculatedBands[i]) { bandsChanged = true; break; }
+      let bandsChanged = previous.length !== 7;
+      let nextBands: number[] | null = null;
+      for (let i = 0; i < 7; i++) {
+        const val = Math.min(100, Math.round((bandSums[i] / (bandCounts[i] || 1)) * 100));
+        if (!bandsChanged && previous[i] !== val) bandsChanged = true;
+        if (bandsChanged) {
+          if (!nextBands) {
+            nextBands = new Array<number>(7);
+            for (let j = 0; j < i; j++) nextBands[j] = previous[j];
+          }
+          nextBands[i] = val;
         }
       }
-      if (bandsChanged) {
-        bandEnergiesRef.current = calculatedBands;
-        setBandEnergies(calculatedBands);
+      if (nextBands) {
+        bandEnergiesRef.current = nextBands;
+        setBandEnergies(nextBands);
       }
       ctx.strokeStyle = "rgba(245, 183, 61, 0.35)";
       ctx.lineWidth = 1;
