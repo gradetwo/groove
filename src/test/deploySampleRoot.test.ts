@@ -89,11 +89,27 @@ describe("the clip-manifest guard", () => {
   it("⭐ the manifest in this working tree really does point at the configured mirror", () => {
     const root = configuredRoot();
     const text = readFileSync(path.join(ROOT, "public", "genre-clips.json"), "utf8");
-    const hosts = [...new Set((JSON.parse(text).clips ?? []).map((clip: { url: string }) => new URL(clip.url).host))];
+    const manifest = JSON.parse(text);
+    if ((manifest.clips ?? []).length === 0) {
+      // Explicitly empty is sanctioned (genreClips.test.ts): clips rendered
+      // by an older engine stay offline until re-rendered, with the reason
+      // carried in the manifest itself.
+      expect(manifest.emptyReason ?? "", "an empty list carries its reason").not.toBe("");
+      if (root) {
+        expect(clipManifestVerdict({ manifestText: text, root }).ok, "an explicitly empty manifest deploys").toBe(true);
+      }
+      return;
+    }
+    const hosts = [...new Set(manifest.clips.map((clip: { url: string }) => new URL(clip.url).host))];
     expect(hosts, "159 clips across more than one host is already a bug").toHaveLength(1);
     if (root) {
       expect(clipManifestVerdict({ manifestText: text, root }).ok, `the shipped clips must live at ${root}`).toBe(true);
     }
+  });
+  it("accepts an explicitly empty manifest, and only with its reason", () => {
+    const empty = JSON.stringify({ bars: 8, emptyReason: "re-render pending", clips: [] });
+    expect(clipManifestVerdict({ manifestText: empty, root: ROOT_VALUE }).ok).toBe(true);
+    expect(clipManifestVerdict({ manifestText: JSON.stringify({ clips: [], emptyReason: " " }), root: ROOT_VALUE }).ok).toBe(false);
   });
   it("is wired into the deploy path before wrangler runs", () => {
     const deploy = readFileSync(path.join(ROOT, "scripts", "deploy.mjs"), "utf8");

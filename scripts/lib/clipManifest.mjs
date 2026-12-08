@@ -16,13 +16,21 @@ export function clipManifestVerdict({ manifestText, root }) {
         "   Set VITE_SAMPLE_ROOT (gitignored .env.local), or pass --root=, and build again.",
     };
   }
-  let clips;
+  let manifest;
   try {
-    clips = JSON.parse(manifestText ?? "")?.clips;
+    manifest = JSON.parse(manifestText ?? "");
   } catch (error) {
     return { ok: false, reason: `the clip manifest is not valid JSON: ${String(error?.message ?? error)}` };
   }
+  const clips = manifest?.clips;
   if (!Array.isArray(clips) || clips.length === 0) {
+    // An explicitly empty manifest is a decision, not an accident: the clips
+    // were rendered by an older engine and are offline until re-rendered.
+    // genreClips.test.ts sanctions the same shape; an empty list with no
+    // reason is still refused.
+    if (Array.isArray(clips) && typeof manifest?.emptyReason === "string" && manifest.emptyReason.trim()) {
+      return { ok: true, checked: 0, hosts: [], emptyReason: manifest.emptyReason };
+    }
     return { ok: false, reason: "the clip manifest lists no clips, so the phone shell has nothing to play." };
   }
   const wrong = new Map();
