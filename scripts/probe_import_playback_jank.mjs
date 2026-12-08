@@ -39,10 +39,16 @@ const MIME = {
   ".png": "image/png",
   ".ico": "image/x-icon",
 };
+const DIST_ROOT = path.resolve(ROOT, "dist");
 const server = http.createServer((req, res) => {
-  const rel = req.url.split("?")[0] === "/" ? "index.html" : req.url.split("?")[0].replace(/^\//, "");
-  const file = path.join(ROOT, "dist", rel);
-  if (!file.startsWith(path.join(ROOT, "dist")) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  const raw = (req.url || "/").split("?")[0];
+  const rel = (raw === "/" ? "index.html" : raw).replace(/^\/+/, "");
+  const file = path.resolve(DIST_ROOT, rel);
+  if (file !== DIST_ROOT && !file.startsWith(DIST_ROOT + path.sep)) {
+    res.writeHead(403).end("forbidden");
+    return;
+  }
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     if (path.extname(file) !== "" && fs.existsSync(file + ".html") === false) {
       res.writeHead(404).end("not found");
       return;

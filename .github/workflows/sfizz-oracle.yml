@@ -13,6 +13,9 @@ on:
         required: false
         default: "v1.2.3"
 
+permissions:
+  contents: read
+
 jobs:
   oracle:
     name: Build sfizz and pin its reading

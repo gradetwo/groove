@@ -74,7 +74,7 @@ export class IndexedDbCustomGenreStore implements CustomGenreStore {
         request.onerror = () => reject(request.error);
       });
     } catch (e) {
-      console.warn(`Failed to fetch custom genre ${id} from IndexedDB:`, e);
+      console.warn("Failed to fetch custom genre %s from IndexedDB:", id, e);
       return this.fallback.get(id) ?? null;
     }
   }
@@ -106,7 +106,7 @@ export class IndexedDbCustomGenreStore implements CustomGenreStore {
         request.onerror = () => reject(request.error);
       });
     } catch (e) {
-      console.warn(`Failed to delete custom genre ${id} from IndexedDB:`, e);
+      console.warn("Failed to delete custom genre %s from IndexedDB:", id, e);
     }
   }
   async duplicate(id: string): Promise<CustomGenre | null> {

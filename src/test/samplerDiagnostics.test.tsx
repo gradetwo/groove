@@ -35,7 +35,7 @@ function installFetchStub(): void {
   globalThis.fetch = (async (url: string) => {
     fetchCalls.push(url);
     if (url.includes("Sample")) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8), text: async () => "" };
-    if (url.includes("raw.githubusercontent.com")) {
+    if (isRawGithubUrl(url)) {
       return { ok: false, status: 404, text: async () => "", arrayBuffer: async () => new ArrayBuffer(0) };
     }
     return {
@@ -51,6 +51,7 @@ import { prepareSamplerLanes } from "../audio/samplerLanePrepare";
 import { __resetSamplerDiagnostics, probeSamplerAddresses, samplerDiagView } from "../hooks/samplerDiagnostics";
 import { installDiagnostics } from "../platform/diagnostics";
 import { debugModeForcedByUrl } from "../platform/debugMode";
+const isRawGithubUrl = (u: string): boolean => { try { return new URL(u).hostname === "raw.githubusercontent.com"; } catch { return false; } };
 function countingLoader() {
   const seen = new Set<string>();
   return {
@@ -202,7 +203,7 @@ describe("the panel section", () => {
     expect(probeOut.textContent).toContain("source");
     expect(probeOut.textContent).toContain("mirror");
     expect(probeOut.textContent).toContain("200");
-    expect(fetchCalls.filter((url) => url.includes("raw.githubusercontent.com")).length).toBeGreaterThan(0);
+    expect(fetchCalls.filter((url) => isRawGithubUrl(url)).length).toBeGreaterThan(0);
     remove();
   }, 60000);
   it("⭐ 面板只在 diag=1（或设置开关）时安装 —— 默认一个字符都不多", () => {

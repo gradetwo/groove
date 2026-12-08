@@ -58,7 +58,7 @@ if (result.error) {
 if (errors.length === 0) {
   console.log(
     `✅ src/features and src/audio compile with no surface present (no ${SURFACE_PATHS.map((rel) =>
-      rel.replace(/^src\//, "").replace(/^App\.tsx$/, "App.tsx")
+      rel.replace(/^src\//, "")
     ).join(", ")}).`
   );
   process.exit(0);

@@ -24,44 +24,61 @@ if (!builtCssFile) {
   console.error("❌ No built CSS found — run `npm run build` first.");
   process.exit(1);
 }
+if (!/^[a-zA-Z0-9._-]+\.css$/.test(builtCssFile)) {
+  console.error("❌ Unexpected built CSS filename.");
+  process.exit(1);
+}
 const builtCss = fs.readFileSync(path.join(cssPath, builtCssFile), "utf8");
-const subsets = {
-  all: () => builtCss,
-  "no touch-action rules": (css) =>
-    css.replace(/(^|\})((?:[^{}]*?touch-action[^{}]*?)+)\{/g, (m, brace, sel) => brace),
-  "no overscroll-behavior rules": (css) =>
-    css.replace(/(^|\})((?:[^{}]*?overscroll[^{}]*?)+)\{/g, (m, brace) => brace),
-  "touch-action + overscroll removed": (css) =>
-    css
-      .replace(/(^|\})((?:[^{}]*?touch-action[^{}]*?)+)\{/g, (m, brace) => brace)
-      .replace(/(^|\})((?:[^{}]*?overscroll[^{}]*?)+)\{/g, (m, brace) => brace),
-  "no position:fixed rules": (css) =>
-    css.replace(/(^|\})((?:[^{}]*?)\{[^{}]*?position:\s*fixed[^{}]*?\})/g, (m, brace) => brace),
-};
+function stripCssRulesMatching(css, predicate) {
+  let out = "";
+  let i = 0;
+  const n = css.length;
+  while (i < n) {
+    const open = css.indexOf("{", i);
+    if (open === -1) { out += css.slice(i); break; }
+    const close = css.indexOf("}", open + 1);
+    if (close === -1) { out += css.slice(i); break; }
+    const selector = css.slice(i, open);
+    const body = css.slice(open + 1, close);
+    if (!predicate(selector, body)) out += css.slice(i, close + 1);
+    i = close + 1;
+  }
+  return out;
+}
+const subsets = new Map([
+  ["all", () => builtCss],
+  ["no touch-action rules", (css) => stripCssRulesMatching(css, (sel) => sel.includes("touch-action"))],
+  ["no overscroll-behavior rules", (css) => stripCssRulesMatching(css, (sel) => sel.includes("overscroll"))],
+  ["touch-action + overscroll removed", (css) => stripCssRulesMatching(css, (sel) => sel.includes("touch-action") || sel.includes("overscroll"))],
+  ["no position:fixed rules", (css) => stripCssRulesMatching(css, (_sel, body) => /position:\s*fixed/.test(body))],
+]);
+const DIST_ROOT = path.resolve(ROOT, "dist");
+const safeAssetHref = `/assets/${encodeURIComponent(builtCssFile)}`;
 const server = http.createServer((req, res) => {
-  const url = req.url.split("?")[0];
-  const rel = url === "/" ? "/index.html" : url;
-  const file = path.join(ROOT, "dist", rel);
-  if (!file.startsWith(path.join(ROOT, "dist")) || !fs.existsSync(file)) {
+  const url = (req.url || "/").split("?")[0];
+  const rel = (url === "/" ? "index.html" : url).replace(/^\/+/, "");
+  const file = path.resolve(DIST_ROOT, rel);
+  if (file !== DIST_ROOT && !file.startsWith(DIST_ROOT + path.sep)) {
+    res.writeHead(403);
+    res.end();
+    return;
+  }
+  if (!fs.existsSync(file)) {
     res.writeHead(404);
     res.end();
     return;
   }
   const ext = path.extname(file);
   if (ext === ".css") {
-    const which = new URL(req.url, "http://x").searchParams.get("subset") ?? "all";
-    const apply = subsets[which] ?? subsets.all;
-    res.writeHead(200, { "content-type": "text/css" });
+    const which = new URL(req.url || "/", "http://127.0.0.1").searchParams.get("subset") ?? "all";
+    const apply = subsets.get(which) ?? subsets.get("all");
+    res.writeHead(200, { "content-type": "text/css; charset=utf-8" });
     res.end(apply(builtCss));
     return;
   }
   if (ext === ".html") {
-    const html = fs .readFileSync(file, "utf8")
-      .replace(
-        new RegExp(`/assets/${builtCssFile.replace(".", "\\.")}`, "g"),
-        `/assets/${builtCssFile}?subset=SUBSET`
-      );
-    res.writeHead(200, { "content-type": "text/html" });
+    const html = fs.readFileSync(file, "utf8").split(safeAssetHref).join(`${safeAssetHref}?subset=SUBSET`);
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(html);
     return;
   }
@@ -83,7 +100,7 @@ const PROBE = `(() => {
   return { scrollable, afterScrollTo, scrollHeight: de.scrollHeight, clientHeight: de.clientHeight };
 })()`;
 const browser = await playwright.chromium.launch({ args: ["--no-sandbox"] });
-for (const subset of Object.keys(subsets)) {
+for (const subset of subsets.keys()) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript(() => {
     try {
@@ -114,10 +131,10 @@ server.close();
 const rootContext = await (async () => {
   const b = await playwright.chromium.launch({ args: ["--no-sandbox"] });
   const s = http.createServer((req, res) => {
-    const url = req.url.split("?")[0];
-    const rel = url === "/" ? "/index.html" : url;
-    const file = path.join(ROOT, "dist", rel);
-    if (!file.startsWith(path.join(ROOT, "dist")) || !fs.existsSync(file)) {
+    const url = (req.url || "/").split("?")[0];
+    const rel = (url === "/" ? "index.html" : url).replace(/^\/+/, "");
+    const file = path.resolve(DIST_ROOT, rel);
+    if ((file !== DIST_ROOT && !file.startsWith(DIST_ROOT + path.sep)) || !fs.existsSync(file)) {
       res.writeHead(404);
       res.end();
       return;

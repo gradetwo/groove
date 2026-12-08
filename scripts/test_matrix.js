@@ -83,13 +83,19 @@ function assertDistIsFresh() {
 }
 function startStaticServer() {
   return new Promise((resolve) => {
-    const distDir = path.join(process.cwd(), "dist");
+    const distDir = path.resolve(process.cwd(), "dist");
+    const indexFile = path.join(distDir, "index.html");
     const server = http.createServer((req, res) => {
-      let relativePath = req.url.split("?")[0];
-      if (relativePath === "/") relativePath = "/index.html";
-      let filePath = path.join(distDir, relativePath);
+      const raw = (req.url || "/").split("?")[0];
+      const relativePath = (raw === "/" ? "index.html" : raw).replace(/^\/+/, "");
+      let filePath = path.resolve(distDir, relativePath);
+      if (filePath !== distDir && !filePath.startsWith(distDir + path.sep)) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
       if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        filePath = path.join(distDir, "index.html");
+        filePath = indexFile;
       }
       const ext = path.extname(filePath);
       res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream", "Cache-Control": "no-cache" });

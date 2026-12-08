@@ -9,7 +9,7 @@ describe("the Chinese interface's own islands", () => {
   it("⭐ the three arrangement verbs are dictionary entries, not literals", () => {
     for (const [source, key] of [[arrangement, "arrangement_ramp_velocity"], [arrangement, "arrangement_quantise_lengths"], [arrangement, "arrangement_copy_selection"]] as const) {
       expect(source, `${key} is asked for by name`).toContain(`t("${key}")`);
-      expect(source, `the literal that stood where ${key} now is`).not.toMatch(new RegExp(`>\\s*${key.split("_").slice(1).join(" ").replace(/^/, "").replace(/(^| )([a-z])/g, (_m, _s, c) => c.toUpperCase())}\\s*<`));
+      expect(source, `the literal that stood where ${key} now is`).not.toMatch(new RegExp(`>\\s*${key.split("_").slice(1).join(" ").replace(/(^| )([a-z])/g, (_m, _s, c) => c.toUpperCase())}\\s*<`));
     }
     expect(arrangement, "the English verb is no longer rendered as text").not.toMatch(/>\s*Ramp velocity\s*</);
     expect(arrangement).not.toMatch(/>\s*Quantise lengths\s*</);

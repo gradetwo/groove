@@ -34,13 +34,20 @@ const MIME = {
   ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff2": "font/woff2",
   ".wasm": "application/wasm", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg",
 };
+const DIST_ROOT = path.resolve(ROOT, "dist");
 const server = http.createServer((req, res) => {
-  const url = req.url.split("?")[0];
-  let file = path.join(ROOT, "dist", url === "/" ? "/index.html" : url);
-  if ((!fs.existsSync(file) || fs.statSync(file).isDirectory()) && !/\.[a-z0-9]{1,8}$/i.test(url)) {
-    file = path.join(ROOT, "dist", "index.html");
+  const url = (req.url || "/").split("?")[0];
+  const rel = (url === "/" ? "index.html" : url).replace(/^\/+/, "");
+  let file = path.resolve(DIST_ROOT, rel);
+  if (file !== DIST_ROOT && !file.startsWith(DIST_ROOT + path.sep)) {
+    res.writeHead(403);
+    res.end();
+    return;
   }
-  if (!file.startsWith(path.join(ROOT, "dist")) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  if ((!fs.existsSync(file) || fs.statSync(file).isDirectory()) && !/\.[a-z0-9]{1,8}$/i.test(url)) {
+    file = path.join(DIST_ROOT, "index.html");
+  }
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404);
     res.end();
     return;

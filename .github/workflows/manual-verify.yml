@@ -52,6 +52,9 @@ on:
         type: string
         default: ""
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     name: Manual verify (${{ inputs.scope }} / ${{ inputs.profile }})

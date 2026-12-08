@@ -34,11 +34,14 @@ const MIME = {
 };
 function startServer() {
   return new Promise((resolve) => {
+    const distRoot = path.resolve(DIST);
+    const indexFile = path.join(distRoot, "index.html");
     const server = http.createServer((req, res) => {
-      let rel = (req.url || "/").split("?")[0];
-      if (rel === "/") rel = "/index.html";
-      let file = path.join(DIST, rel);
-      if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, "index.html");
+      const raw = (req.url || "/").split("?")[0];
+      const rel = (raw === "/" ? "index.html" : raw).replace(/^\/+/, "");
+      let file = path.resolve(distRoot, rel);
+      if (file !== distRoot && !file.startsWith(distRoot + path.sep)) { res.writeHead(403); res.end(); return; }
+      if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = indexFile;
       res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
       fs.createReadStream(file).pipe(res);
     });

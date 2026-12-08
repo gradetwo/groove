@@ -583,7 +583,7 @@ function buildSummary(manifest) {
   lines.push("|---|------|--------|------|----------|");
   manifest.steps.forEach((s, i) => {
     const evidence = (s.highlights.length ? s.highlights.slice(0, 3) : s.tail.slice(-2))
-      .map((h) => h.replace(/\|/g, "\\|"))
+      .map((h) => h.replace(/\\/g, "\\\\").replace(/\|/g, "\\|"))
       .join("<br>");
     lines.push(`| ${i + 1} | ${s.label} | ${statusIcon(s.status)} ${s.status} | ${s.seconds}s | ${evidence || "—"} |`);
   });
