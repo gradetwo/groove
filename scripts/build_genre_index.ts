@@ -63,7 +63,9 @@ const fileContent = `// Auto-generated lightweight genre index (P1-13)
 import { GenreIndexItem } from "../../types/genreIndex";
 export type { GenreIndexItem } from "../../types/genreIndex";
 
-export const GENRE_INDEX: GenreIndexItem[] = ${JSON.stringify(indexItems, null, 2)};
+export const GENRE_INDEX: GenreIndexItem[] = [
+${indexItems.map((item) => "  " + JSON.stringify(item)).join(",\n")}
+];
 
 export const GENRE_INDEX_MAP: Record<string, GenreIndexItem> = GENRE_INDEX.reduce((acc, item) => {
   acc[item.id] = item;
