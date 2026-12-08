@@ -87,6 +87,36 @@ export function detectSimd(): boolean {
   }
 }
 
+/**
+ * Absolute frame for a wall-clock timestamp, on the context's clock.
+ *
+ * A MIDI event's `receivedTime` (and a pointer event's `timeStamp`) lives on the `performance.now()`
+ * clock, while the audio worklet counts frames on the context clock. This bridges the two: the
+ * frame at which the event happened, so a bend can be scheduled at the same frame a note would
+ * land on. Pure, so tests can pin the arithmetic without a context.
+ *
+ * `undefined` when any input is not a finite number — an event with no timestamp, or a context
+ * that has not started, names no frame, and the caller then takes the immediate path instead of
+ * scheduling a bend at a frame it invented.
+ */
+export function frameAtTimestamp(
+  timestampMs: number | undefined,
+  currentTimeSec: number,
+  sampleRate: number,
+  nowMs: number,
+): number | undefined {
+  if (timestampMs === undefined) return undefined;
+  if (
+    !Number.isFinite(timestampMs) ||
+    !Number.isFinite(currentTimeSec) ||
+    !Number.isFinite(sampleRate) ||
+    !Number.isFinite(nowMs)
+  ) {
+    return undefined;
+  }
+  return Math.round((currentTimeSec + (timestampMs - nowMs) / 1000) * sampleRate);
+}
+
 export type EngineStatus = 'idle' | 'loading' | 'running' | 'suspended' | 'error';
 
 export interface EngineDiagnostics {
@@ -114,6 +144,13 @@ export class AudioEngine {
   /** …and for the sample, which also carries the rate it was recorded at. */
   private pendingSample: { samples: Float32Array; rate: number } | null = null;
   private deferredSamples: ((result: WavetableResult) => void)[] = [];
+  /**
+   * Notes pressed before the core answered `ready`, keyed by MIDI note.
+   * Port messages sent that early are lost (see `wasmReady`), so a key held
+   * through startup used to stay silent until it was pressed again; these
+   * are replayed on `ready` and dropped by a matching `noteOff`.
+   */
+  private pendingNotes = new Map<number, { velocity: number; pan: number }>();
 
   ctx: AudioContext | null = null;
   node: AudioWorkletNode | null = null;
@@ -298,6 +335,13 @@ export class AudioEngine {
     this.loadPromise = (async () => {
       this.setStatus('loading');
       try {
+        // If a preload is in flight, wait for it before deciding to fetch:
+        // its bytes are the ones to reuse, and fetching again while it is
+        // pending would request the core twice. The preload is bounded by
+        // the streaming-compile timeout, so this wait cannot hang.
+        if (this.preloadPromise && !this.preloaded) {
+          await this.preloadPromise;
+        }
         const fetchBytes = async (simd: boolean) => {
           const wasmUrl = simd ? simdWasmUrl : scalarWasmUrl;
           const controller = new AbortController();
@@ -390,6 +434,10 @@ export class AudioEngine {
             // A cycle imported before the core finished instantiating would have
             // been dropped: send it now instead of losing the player's waveform.
             this.wasmReady = true;
+            for (const [note, held] of this.pendingNotes) {
+              this.noteOn(note, held.velocity, held.pan);
+            }
+            this.pendingNotes.clear();
             this.flushWavetable();
             this.flushIr();
             this.flushSample();
@@ -479,6 +527,7 @@ export class AudioEngine {
     this.masterGain = null;
     this.loadPromise = null;
     this.wasmReady = false;
+    this.pendingNotes.clear();
     const waiters = this.deferredImports;
     this.deferredImports = [];
     for (const resolve of waiters) resolve({ ok: false, code: -2 });
@@ -677,6 +726,10 @@ export class AudioEngine {
    */
   noteOn(note: number, velocity = 1, pan = 0) {
     const level = clamp(velocity, 0, 1);
+    if (!this.wasmReady) {
+      this.pendingNotes.set(note, { velocity: level, pan });
+      return;
+    }
     if (Math.abs(pan) < 0.005) {
       const buf = new Uint8Array([0x90, note & 0x7f, Math.round(level * 127)]);
       this.node?.port.postMessage(buf.buffer, [buf.buffer]);
@@ -691,12 +744,37 @@ export class AudioEngine {
   }
 
   noteOff(note: number) {
+    this.pendingNotes.delete(note);
     const buf = new Uint8Array([0x80, note & 0x7f, 0]);
     this.node?.port.postMessage(buf.buffer, [buf.buffer]);
   }
 
-  pitchBend(semitones: number) {
-    this.node?.port.postMessage({ type: 'pitchBend', value: semitones });
+  /**
+   * Global wheel, NORMALIZED -1..1 — not semitones. The core applies
+   * PITCH_BEND_RANGE once at render, so callers pass the raw wheel value.
+   * (The old `semitones` name misled callers into pre-scaling, which bent
+   * range^2 semitones at full wheel.)
+   *
+   * `atFrame` names the frame the bend applies at, on the same clock as a note's `atFrame`:
+   * the worklet applies it between render chunks at that frame, so a bend that shares a MIDI
+   * packet with a note lands with the note instead of a block later. Omitted, the bend applies
+   * when its message arrives, as before.
+   */
+  pitchBend(value: number, atFrame?: number) {
+    const message: { type: string; value: number; atFrame?: number } = { type: 'pitchBend', value };
+    if (atFrame !== undefined) message.atFrame = atFrame;
+    this.node?.port.postMessage(message);
+  }
+
+  /**
+   * Absolute frame for a wall-clock timestamp (a MIDI event's `receivedTime`, a pointer event's
+   * `timeStamp`). `undefined` when the context has not started, or the timestamp is not a
+   * finite number — the caller then takes the immediate path.
+   */
+  frameForTimestamp(timestampMs: number | undefined): number | undefined {
+    const ctx = this.ctx;
+    if (!ctx) return undefined;
+    return frameAtTimestamp(timestampMs, ctx.currentTime, ctx.sampleRate, performance.now());
   }
 
   /** Channel pressure, 0..1 (feeds the AFTERTOUCH modulation source). */
@@ -724,9 +802,19 @@ export class AudioEngine {
     return true;
   }
 
-  /** Bend one note by `semitones` (MPE: bends are per note, not per synth). */
-  noteBend(note: number, semitones: number) {
-    this.node?.port.postMessage({ type: 'noteBend', note, semitones });
+  /**
+   * Bend one note by `semitones` (MPE: bends are per note, not per synth).
+   * `atFrame` names the frame the bend applies at, on the same clock as a note's `atFrame`;
+   * omitted, the bend applies when its message arrives, as before.
+   */
+  noteBend(note: number, semitones: number, atFrame?: number) {
+    const message: { type: string; note: number; semitones: number; atFrame?: number } = {
+      type: 'noteBend',
+      note,
+      semitones,
+    };
+    if (atFrame !== undefined) message.atFrame = atFrame;
+    this.node?.port.postMessage(message);
   }
 
   /** Push a 128-entry cent table to the core (microtuning). */

@@ -15,7 +15,6 @@
  */
 export const SYNTH_PRESET_CATEGORIES = ["BASIC", "BASS", "FX", "KEYS", "LEAD", "PAD", "PLUCK"] as const;
 export type SynthPresetCategory = (typeof SYNTH_PRESET_CATEGORIES)[number];
-
 export interface SynthPreset {
   /** The synth's own preset id, which is how a caller names it. */
   id: string;
@@ -30,7 +29,6 @@ export interface SynthPreset {
   /** The `gs1.1.…` share code, exactly as the synth printed it. */
   shareCode: string;
 }
-
 export const SYNTH_PRESETS: readonly SynthPreset[] = [
   { id: "pluck", name: "Crystal Pluck · 晶体拨弦", cat: "PLUCK", tag: "FUTURE BASS", wave: "triangle", shareCode: "gs1.1.eyJzIjo0LCJ2IjpbMC43NSwxLDEsMCwwLDAuNywwLjUsMSw0LDAsOSwwLjM1LDAuNSwwLDUyMDAsMC4zNSwwLjEyLDAuNjUsMSwwLjAwMSwwLjEzLDAsMC4yNCwxLDAsNS4yLDAuMywwLDAsMSwwLjQsMC4zLDEsMiwwLjMsMC4yMiwwLDEyMCwyLDAsMCwwLDAsMCwwLjUsMC42LDAuNCwwLDAuMywwLjUsMC40LDAsMC40LDAuNiwwLjUsMCwwLjQsMC42LDAuMDEsMC4zLDAuNSwwLjMsMCwxLDAuNSwwLjMsMCwwLjM1LDAuOCwwLjAxMiwxLDAuMzUsMSwwLjM1LDAsMCwwLDAsMy44NjIsMCwwLjM1LDAsMSwyLDMsNCw1LDYsMCwwLDAsMCwwLDAsMCwxLDYwLDAsMCwxLDAsMSwyLDMsNCw1LDYsMSwxLDEsMSwxLDEsMCwwLDAsMCwwLDAsMSwxLDEsMSwxLDEsMCwwLDAsMCwwLDEsMSwxLDEsMSwxLDEsMCwwLDAsMCwwLjQsMCwwLjQsMCwwLDAsMCw5MDAwLDAuMjUsMC4xNSwwLjUsMCw4LDQsMC41LDEsMCwwLDIwMCwwLDEwMDAsMC45LDAsNDAwMCwxLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMSwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwtMiwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDBdLCJyIjpbWzAsMCwwLjgsMV0sWzIsMCwwLjU1LDFdLFswLDEsMC4xOCwwXSxbMywwLDAuNCwwXV19" },
   { id: "fbsaw", name: "Future Saw Lead · 未来锯齿", cat: "LEAD", tag: "FUTURE BASS", wave: "saw", shareCode: "gs1.1.eyJzIjo0LCJ2IjpbMC43NSwxLDIsMCw3LDAuNiwwLjUsMSwyLDAsLTYsMC41NSwwLjUsMCw5MDAwLDAuMjUsMC4yLDAuNSwxLDAuMDAzLDAuMTgsMC42LDAuMywxLDAsNC42LDAuMzIsMCwwLDEsMC41LDAuMjUsMSwxLDAuMzUsMC4yLDAsMTIwLDIsMCwwLDAsMCwwLDAuNSwwLjYsMC40LDAsMC4zLDAuNSwwLjQsMCwwLjQsMC42LDAuNSwwLDAuNCwwLjYsMC4wMSwwLjMsMC41LDAuMywwLDEsMC41LDAuMywwLDAuMzUsMC44LDAuMDEyLDEsMC4zNSwxLDAuMzUsMCwwLDAsMCwwLjY5OCwwLDAuMzUsMCwxLDIsMyw0LDUsNiwwLDAsMCwwLDAsMCwwLDEsNjAsMCwwLDEsMCwxLDIsMyw0LDUsNiwxLDEsMSwxLDEsMSwwLDAsMCwwLDAsMCwxLDEsMSwxLDEsMSwwLDAsMCwwLDAsMSwxLDEsMSwxLDEsMSwwLDAsMCwwLDAuNCwwLDAuNCwwLDAsMCwwLDkwMDAsMC4yNSwwLjE1LDAuNSwwLDgsNCwwLjUsMSwwLDAsMjAwLDAsMTAwMCwwLjksMCw0MDAwLDEsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwxLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMF0sInIiOltbMCwwLDAuOCwxXSxbMiwwLDAuNTUsMV0sWzAsMSwwLjE4LDBdLFszLDAsMC40LDBdXX0" },
@@ -153,12 +151,10 @@ export const SYNTH_PRESETS: readonly SynthPreset[] = [
   { id: "vocalniubi", name: "Vocal Niubi · 赛博牛逼", cat: "FX", tag: "MEME", wave: "saw", shareCode: "gs1.1.eyJzIjo0LCJ2IjpbMC43NSwxLDIsMCw3LDAuODUsMC41LDEsMywxMiw4LDAuNSwwLjMsNSw1NTAsMC43LDAuMTUsMC41NSwxLDAuMDQsMC42NSwwLjIsMC4yNSwxLDEsMy4yLDAuNDUsMCwwLDEsMC42LDAuMywwLDIsMC4zNSwwLjIyLDAuMDYsMTIwLDIsMCwwLDAsMSwwLDAuNSwwLjYsMC40LDAsMC4zLDAuNSwwLjQsMCwwLjQsMC42LDAuNSwxLDAuMjUsMC4zLDAuMDYsMC4zNSwwLjI1LDAuMywwLDEsMC41LDAuMywwLDAuMzUsMC44LDAuMDEyLDEsMC4zNSwxLDAuMzUsMCwwLDAsMCwwLjMyOSwwLDAuMzUsMCwxLDIsMyw0LDUsNiwwLDAsMCwwLDAsMCwwLDEsNjAsMCwwLDEsMCwxLDIsMyw0LDUsNiwxLDEsMSwxLDEsMSwwLDAsMCwwLDAsMCwxLDEsMSwxLDEsMSwwLDAsMCwwLDAsMSwxLDEsMSwxLDEsMSwwLDAsMCwwLDAuNCwwLDAuNCwwLDAsMCwwLDkwMDAsMC4yNSwwLjE1LDAuNSwxLDksMiwwLjUsMC4yNSwwLDAsMjAwLDAsMTAwMCwwLjksMCw0MDAwLDEsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwxLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLC0yLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMF0sInIiOltbMCwwLDAuOCwxXSxbMiwwLDAuNTUsMV0sWzAsMSwwLjE4LDBdLFszLDAsMC40LDBdXX0" },
   { id: "bruceleekiai", name: "Bruce Lee · 功夫啊哒", cat: "FX", tag: "MARTIAL", wave: "saw", shareCode: "gs1.1.eyJzIjo0LCJ2IjpbMC43NSwxLDIsMTIsNywwLjg1LDAuNSwxLDQsMjQsMTIsMC41NSwwLjIsNSwxMjAwLDAuNzUsMC4xNSwwLjY1LDEsMC4wMSwwLjUsMC4xNSwwLjIsMSwzLDIuNSwwLjE0LDEsMCwxLDAuNywwLjM1LDEsMSwwLjM1LDAuMjUsMC4wOCwxMjAsMiwwLDAsMCwxLDAsMC41LDAuNiwwLjQsMCwwLjMsMC41LDAuNCwwLDAuNCwwLjYsMC41LDEsMC40NSwwLjQ1LDAuMDQsMC4yNSwwLjEsMC4zLDAsMSwwLjUsMC4zLDAsMC4zNSwwLjgsMC4wMTIsMSwwLjM1LDEsMC4zNSwwLDAsMCwwLDAuMTU3LDAsMC4zNSwwLDEsMiwzLDQsNSw2LDAsMCwwLDAsMCwwLDAsMSw2MCwwLDAsMSwwLDEsMiwzLDQsNSw2LDEsMSwxLDEsMSwxLDAsMCwwLDAsMCwwLDEsMSwxLDEsMSwxLDAsMCwwLDAsMCwxLDEsMSwxLDEsMSwxLDAsMCwwLDAsMC40LDAsMC40LDAsMCwwLDAsOTAwMCwwLjI1LDAuMTUsMC41LDAsOCw0LDAuNSwxLDAsMCwyMDAsMCwxMDAwLDAuOSwwLDQwMDAsMSwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDEsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsLTIsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwXSwiciI6W1swLDAsMC44LDFdLFsyLDAsMC41NSwxXSxbMCwxLDAuMTgsMF0sWzMsMCwwLjQsMF1dfQ" },
 ] as const;
-
 /** The preset a caller names, or `undefined` — so a tool can refuse an unknown id instead of guessing a voice. */
 export function synthPresetById(id: string): SynthPreset | undefined {
   return SYNTH_PRESETS.find((preset) => preset.id === id);
 }
-
 /** The presets in one category, in the synth's own order. */
 export function synthPresetsInCategory(cat: SynthPresetCategory): readonly SynthPreset[] {
   return SYNTH_PRESETS.filter((preset) => preset.cat === cat);
