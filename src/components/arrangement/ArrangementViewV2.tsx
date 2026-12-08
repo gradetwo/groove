@@ -345,17 +345,28 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
   }, [setTransportLoopRange, transportLoopRange]);
   useEffect(() => {
     if (transport === undefined) return;
+    let lastLeftPx = Number.NaN;
+    let lastBarNumber = -1;
+    let lastBeatNumber = -1;
     const apply = ({ step, playing: running }: ArrangementTransportState) => {
       const bar = step / stepsPerBar;
       playheadBarRef.current = bar;
       const line = playheadRef.current;
-      if (line) line.style.left = `${bar * pixelsPerBar}px`;
+      const leftPx = bar * pixelsPerBar;
+      if (line && leftPx !== lastLeftPx) {
+        lastLeftPx = leftPx;
+        line.style.left = `${leftPx}px`;
+      }
       const readout = positionRef.current;
       if (readout) {
         const barNumber = Math.floor(bar) + 1;
         const beatNumber = Math.floor((step % stepsPerBar) / STEPS_PER_BEAT) + 1;
-        readout.textContent = `${barNumber}.${beatNumber}`;
-        readout.title = t("arrangement_position_value", { bar: String(barNumber), beat: String(beatNumber) });
+        if (barNumber !== lastBarNumber || beatNumber !== lastBeatNumber) {
+          lastBarNumber = barNumber;
+          lastBeatNumber = beatNumber;
+          readout.textContent = `${barNumber}.${beatNumber}`;
+          readout.title = t("arrangement_position_value", { bar: String(barNumber), beat: String(beatNumber) });
+        }
       }
       setPlaying((current) => (current === running ? current : running));
       const returnable = running || step > 0;

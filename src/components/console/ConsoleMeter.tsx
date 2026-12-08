@@ -27,10 +27,8 @@ export const ConsoleMeter: React.FC<ConsoleMeterProps> = ({
           <div key={side} className="relative w-2.5 rounded-sm bg-[#111218] border border-line-subtle overflow-hidden" data-console-meter-track={side}>
             {/* Red clip zone: always visible so the danger area is legible. */}
             <div className="absolute left-0 right-0 top-0 bg-[#ff5964]/25 border-b border-[#ff5964]/70" style={{ bottom: clipBottom }} data-clip-zone="true" aria-hidden="true" />
-            {/* Full-height gradient revealed bottom-up by the rAF loop. */}
-            <div ref={ref} data-meter-bar={side} className="absolute bottom-0 left-0 right-0 h-0 overflow-hidden will-change-[height]">
-              <div className="absolute bottom-0 left-0 right-0 w-full" style={{ height: heightPx, background: "linear-gradient(to top, #45e0c9 0%, #45e0c9 58%, #f5b73d 82%, #ff5964 95%, #ff5964 100%)" }} />
-            </div>
+            {/* Full-height gradient revealed bottom-up by the rAF loop via GPU-composited scaleY. */}
+            <div ref={ref} data-meter-bar={side} className="absolute inset-0 origin-bottom will-change-transform" style={{ transform: "scaleY(0)", background: "linear-gradient(to top, #45e0c9 0%, #45e0c9 58%, #f5b73d 82%, #ff5964 95%, #ff5964 100%)" }} />
           </div>
         ))}
         {showScale && (

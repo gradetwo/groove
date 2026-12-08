@@ -59,6 +59,11 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
   const isPlaying = isPlayingProp ?? localIsPlaying;
   const trackCountRef = useRef(0);
   trackCountRef.current = tracks.length;
+  const tracksRef = useRef(tracks);
+  tracksRef.current = tracks;
+  const prevTracksRef = useRef<typeof tracks>([]);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
   const masterMeterLeftRef = useRef<HTMLDivElement | null>(null);
   const masterMeterRightRef = useRef<HTMLDivElement | null>(null);
   const masterPeakRef = useRef({ left: 0, right: 0 });
@@ -108,7 +113,10 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
     engine.setCountIn(seqState.isCountIn);
   }, [engine, seqState.isMetronome, seqState.isCountIn]);
   useEffect(() => {
-    tracks.forEach((track, trackIdx) => {
+    const prev = prevTracksRef.current;
+    for (let trackIdx = 0; trackIdx < tracks.length; trackIdx++) {
+      const track = tracks[trackIdx];
+      if (prev[trackIdx] === track) continue;
       engine.setTrackState(trackIdx, {
         mute: Boolean(track.mute),
         solo: Boolean(track.solo),
@@ -118,7 +126,8 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
         sendB: track.sendB ?? 0,
         phaseInvert: Boolean(track.phaseInvert),
       });
-    });
+    }
+    prevTracksRef.current = tracks;
   }, [engine, tracks]);
   useEffect(() => {
     engine.setDrumKit(effectiveDrumKit);
@@ -149,40 +158,66 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
       analyser.getByteTimeDomainData(buffer);
       return peakFromTimeDomain(buffer);
     };
-    const applyLevel = (element: HTMLDivElement | null, linear: number) => {
+    let lastMasterL = -1;
+    let lastMasterR = -1;
+    const lastChannelPos: number[] = [];
+    const applyLevel = (element: HTMLDivElement | null, pos: number) => {
       if (!element) return;
-      element.style.height = `${(linearToMeterPosition(linear) * 100).toFixed(2)}%`;
+      element.style.transform = `scaleY(${pos.toFixed(4)})`;
     };
     let lastNow = 0;
     const frame = (now: number) => {
       if (stopped) return;
-      rafId = requestAnimationFrame(frame);
-      if (now - lastNow < 26) return;
+      if (now - lastNow < 26) {
+        rafId = requestAnimationFrame(frame);
+        return;
+      }
       lastNow = now;
+      const playing = isPlayingRef.current;
+      let anyActive = playing;
       const stereo = engine.getStereoAnalysers();
-      const peakLeft = readAnalyser(stereo?.left, "left");
-      const peakRight = readAnalyser(stereo?.right, "right");
+      const peakLeft = playing ? readAnalyser(stereo?.left, "left") : 0;
+      const peakRight = playing ? readAnalyser(stereo?.right, "right") : 0;
       masterPeakRef.current.left = followPeak(masterPeakRef.current.left, peakLeft);
       masterPeakRef.current.right = followPeak(masterPeakRef.current.right, peakRight);
-      applyLevel(masterMeterLeftRef.current, masterPeakRef.current.left);
-      applyLevel(masterMeterRightRef.current, masterPeakRef.current.right);
+      if (masterPeakRef.current.left < 0.0005) masterPeakRef.current.left = 0;
+      if (masterPeakRef.current.right < 0.0005) masterPeakRef.current.right = 0;
+      if (masterPeakRef.current.left > 0 || masterPeakRef.current.right > 0) anyActive = true;
+      const mPosL = Math.round(linearToMeterPosition(masterPeakRef.current.left) * 1000) / 1000;
+      const mPosR = Math.round(linearToMeterPosition(masterPeakRef.current.right) * 1000) / 1000;
+      if (mPosL !== lastMasterL) { lastMasterL = mPosL; applyLevel(masterMeterLeftRef.current, mPosL); }
+      if (mPosR !== lastMasterR) { lastMasterR = mPosR; applyLevel(masterMeterRightRef.current, mPosR); }
       const channelCount = trackCountRef.current;
       for (let trackIdx = 0; trackIdx < channelCount; trackIdx += 1) {
         const refs = channelMeterRefs[trackIdx];
         if (!refs) continue;
-        const channelAnalyser = engine.getTrackAnalyser(trackIdx);
-        if (!channelAnalyser) continue;
-        const size = channelAnalyser.fftSize || 256;
-        let buffer = trackAnalyserBuffersRef.current[trackIdx];
-        if (!buffer || buffer.length !== size) {
-          buffer = new Uint8Array(new ArrayBuffer(size));
-          trackAnalyserBuffersRef.current[trackIdx] = buffer;
+        let samplePeak = 0;
+        if (playing) {
+          const channelAnalyser = engine.getTrackAnalyser(trackIdx);
+          if (channelAnalyser) {
+            const size = channelAnalyser.fftSize || 256;
+            let buffer = trackAnalyserBuffersRef.current[trackIdx];
+            if (!buffer || buffer.length !== size) {
+              buffer = new Uint8Array(new ArrayBuffer(size));
+              trackAnalyserBuffersRef.current[trackIdx] = buffer;
+            }
+            channelAnalyser.getByteTimeDomainData(buffer);
+            samplePeak = peakFromTimeDomain(buffer);
+          }
         }
-        channelAnalyser.getByteTimeDomainData(buffer);
-        const peak = followPeak(trackPeakRef.current[trackIdx] ?? 0, peakFromTimeDomain(buffer));
+        let peak = followPeak(trackPeakRef.current[trackIdx] ?? 0, samplePeak);
+        if (peak < 0.0005) peak = 0;
         trackPeakRef.current[trackIdx] = peak;
-        applyLevel(refs.left.current, peak);
-        applyLevel(refs.right.current, peak);
+        if (peak > 0) anyActive = true;
+        const pos = Math.round(linearToMeterPosition(peak) * 1000) / 1000;
+        if (pos !== lastChannelPos[trackIdx]) {
+          lastChannelPos[trackIdx] = pos;
+          applyLevel(refs.left.current, pos);
+          applyLevel(refs.right.current, pos);
+        }
+      }
+      if (anyActive) {
+        rafId = requestAnimationFrame(frame);
       }
     };
     rafId = requestAnimationFrame(frame);
@@ -190,7 +225,7 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
       stopped = true;
       cancelAnimationFrame(rafId);
     };
-  }, [engine, channelMeterRefs]);
+  }, [engine, channelMeterRefs, isPlaying]);
   const handleVolumeChange = useCallback(
     (trackIdx: number, volume: number) =>
       commitCoalesced({ type: "SET_VOLUME", trackIdx, volume }, `console:volume:${trackIdx}`),
@@ -225,7 +260,7 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
   );
   const handleToggleBypass = useCallback(
     (trackIdx: number) => {
-      const track = tracks[trackIdx];
+      const track = tracksRef.current[trackIdx];
       if (!track) return;
       const currentInsert =
         track.insert ??
@@ -242,7 +277,7 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
         commit({ type: "SET_TRACK_INSERT", trackIdx, patch: bypassTrackInsert() });
       }
     },
-    [tracks, engine, pattern.genre_id, commit]
+    [engine, pattern.genre_id, commit]
   );
   const handleToggleTransport = useCallback(() => {
     if (onToggleTransport) {

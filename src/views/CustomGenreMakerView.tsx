@@ -79,12 +79,26 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentStep, setCurrentStep] = useState(0);
+  const stepGridRef = useRef<HTMLDivElement | null>(null);
+  const activeStepRef = useRef<number>(-1);
+  const applyStepHighlight = useCallback((nextStep: number) => {
+    const grid = stepGridRef.current;
+    const prev = activeStepRef.current;
+    if (prev === nextStep) return;
+    activeStepRef.current = nextStep;
+    if (!grid) return;
+    if (prev >= 0) {
+      grid.querySelectorAll(`[data-step-col="${prev}"]`).forEach((el) => el.removeAttribute("data-playhead"));
+    }
+    if (nextStep >= 0) {
+      grid.querySelectorAll(`[data-step-col="${nextStep}"]`).forEach((el) => el.setAttribute("data-playhead", "true"));
+    }
+  }, []);
   const { engineRef, startRecordedLanes, stopRecordedLanes } = useAudioEngineInstance({
-    onStep: ({ step }) => setCurrentStep(step),
+    onStep: ({ step }) => applyStepHighlight(step),
     onStop: () => {
       setIsPlaying(false);
-      setCurrentStep(0);
+      applyStepHighlight(-1);
     },
   });
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -138,7 +152,7 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
       engineRef.current.stop();
       stopRecordedLanes();
       setIsPlaying(false);
-      setCurrentStep(0);
+      applyStepHighlight(-1);
     } else {
       const pattern = patternFromGenre(activeGenre);
       engineRef.current.setPattern(pattern);
@@ -587,7 +601,7 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
             </div>
             {/* Pattern Matrix: 8 tracks x 16 steps */}
             <div className="space-y-2 overflow-x-auto pb-2">
-              {(activeGenre.sequencer_pattern?.tracks || []).map((track, tIdx) => {
+              <div ref={stepGridRef} className="space-y-2">{(activeGenre.sequencer_pattern?.tracks || []).map((track, tIdx) => {
                 const theme = TRACK_THEMES[track.track_id] || { label: track.name, color: "text-text", bg: "bg-accent", border: "border-accent" };
                 const steps = track.steps || [];
                 return (
@@ -603,19 +617,17 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
                       {Array.from({ length: 16 }).map((_, sIdx) => {
                         const isActive = (steps[sIdx] || 0) > 0;
                         const isBeatStart = sIdx % 4 === 0;
-                        const isCurrentPlaying = isPlaying && currentStep === sIdx;
                         return (
                           <button
                             key={sIdx}
+                            data-step-col={sIdx}
                             onClick={() => toggleStep(tIdx, sIdx)}
-                            className={`h-8 rounded-lg transition-all border ${
+                            className={`h-8 rounded-lg transition-all border [&[data-playhead=true]]:ring-2 [&[data-playhead=true]]:ring-white [&[data-playhead=true]]:scale-110 [&[data-playhead=true]]:z-10 [&[data-playhead=true]]:brightness-125 ${
                               isActive
                                 ? `${theme.bg} text-black font-bold shadow-sm ${theme.border} scale-[1.02]`
                                 : isBeatStart
                                 ? "bg-[#181a24] border-[#2c3040] hover:border-text-sub"
                                 : "bg-[#12131a] border-[#222533] hover:border-text-dim"
-                            } ${
-                              isCurrentPlaying ? "ring-2 ring-white scale-110 z-10 brightness-125" : ""
                             }`}
                             title={`Step ${sIdx + 1} (${track.name})`}
                           />
@@ -624,7 +636,7 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
                     </div>
                   </div>
                 );
-              })}
+              })}</div>
             </div>
           </div>
           {/* Section 4: My Custom Genres Library */}

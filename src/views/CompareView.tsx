@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { GenreCover } from "../components/GenreCover";
 import { Columns, Plus, X, Play, Pause, Square, Minus, Sliders, ExternalLink, Sparkles, Activity, ArrowRightLeft, Music, CheckCircle, Volume2, Disc3, Flame, Radio, Clock, Layers, Zap, Info, Mic2, Users, Loader2, GitBranch } from "lucide-react";
 import { Genre, GenreRadarMetrics, SequencerTrack, SequencerPattern } from "../types/genre";
@@ -58,6 +58,40 @@ export const PRESET_MATCHUPS = [
   { labelZh: "Synthwave 对决 Industrial Techno", labelEn: "Synthwave vs Industrial Techno", ids: ["synthwave", "industrial-techno"] },
   { labelZh: "Nu-Disco 对决 Funk", labelEn: "Nu-Disco vs Funk", ids: ["nu-disco-house", "funk"] },
 ];
+const SyncStepTracker: React.FC<{
+  subscribe: (fn: (step: number) => void) => () => void;
+  phaseLabel: string;
+}> = React.memo(({ subscribe, phaseLabel }) => {
+  const [step, setStep] = useState(0);
+  useEffect(() => subscribe(setStep), [subscribe]);
+  const mod = step % 16;
+  return (
+    <div className="pt-2 border-t border-[#1f222a] space-y-1.5">
+      <div className="flex items-center justify-between text-[11px] text-text-dim">
+        <span className="uppercase tracking-wider font-mono font-bold">{phaseLabel}</span>
+        <span className="font-mono text-amber-400 font-bold"> STEP {mod + 1}/16 </span>
+      </div>
+      <div className="flex gap-1 w-full">
+        {Array.from({ length: 16 }).map((_, sIdx) => {
+          const isActive = mod === sIdx;
+          const isBeat = sIdx % 4 === 0;
+          return (
+            <div
+              key={sIdx}
+              className={`flex-1 h-2 rounded-sm transition-all duration-75 ${
+                isActive
+                  ? "bg-amber-400 shadow-[0_0_8px_rgba(245,183,61,0.9)] scale-y-125"
+                  : isBeat
+                  ? "bg-[#282c37]"
+                  : "bg-[#181a20]"
+              }`}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+});
 export const CompareView: React.FC<CompareViewProps> = ({
   initialGenres,
   onSelectGenre,
@@ -105,7 +139,11 @@ export const CompareView: React.FC<CompareViewProps> = ({
   }, [reloadKey]);
   const [isSyncPlaying, setIsSyncPlaying] = useState(false);
   const [syncMode, setSyncMode] = useState<SyncPlaybackMode>("both");
-  const [syncStep, setSyncStep] = useState(0);
+  const syncStepListenersRef = useRef<Set<(step: number) => void>>(new Set());
+  const subscribeSyncStep = useCallback((fn: (step: number) => void) => {
+    syncStepListenersRef.current.add(fn);
+    return () => { syncStepListenersRef.current.delete(fn); };
+  }, []);
   const [syncBpm, setSyncBpm] = useState<number>(() => {
     if (initialGenres && initialGenres.length >= 2) {
       return Math.round(((initialGenres[0].default_bpm || 120) + (initialGenres[1].default_bpm || 120)) / 2);
@@ -221,7 +259,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
       let engine = syncEngineRef.current;
       if (!engine) {
         engine = new AudioEngine({
-          onStep: ({ step }) => setSyncStep(step),
+          onStep: ({ step }) => { syncStepListenersRef.current.forEach((fn) => fn(step)); },
           onStop: () => {
             setIsSyncPlaying(false);
           },
@@ -676,30 +714,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
               </div>
             </div>
             {/* Bottom Row: 16-Step LED Sequence Tracker */}
-            <div className="pt-2 border-t border-[#1f222a] space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-text-dim">
-                <span className="uppercase tracking-wider font-mono font-bold">{t("compare_16_phase")}</span>
-                <span className="font-mono text-amber-400 font-bold"> STEP {(syncStep % 16) + 1}/16 </span>
-              </div>
-              <div className="flex gap-1 w-full">
-                {Array.from({ length: 16 }).map((_, sIdx) => {
-                  const isActive = (syncStep % 16) === sIdx;
-                  const isBeat = sIdx % 4 === 0;
-                  return (
-                    <div
-                      key={sIdx}
-                      className={`flex-1 h-2 rounded-sm transition-all duration-75 ${
-                        isActive
-                          ? "bg-amber-400 shadow-[0_0_8px_rgba(245,183,61,0.9)] scale-y-125"
-                          : isBeat
-                          ? "bg-[#282c37]"
-                          : "bg-[#181a20]"
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-            </div>
+            <SyncStepTracker subscribe={subscribeSyncStep} phaseLabel={t("compare_16_phase")} />
           </div>
         )}
         {/* Live Audition Indicator Bar when music is playing */}

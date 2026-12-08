@@ -12,7 +12,7 @@ export interface MasterStripProps {
   onVolumeChange: (volume: number) => void;
   onToggleTransport: () => void;
 }
-export const MasterStrip: React.FC<MasterStripProps> = ({
+export const MasterStrip: React.FC<MasterStripProps> = React.memo(({
   volume,
   isPlaying,
   t,
@@ -62,4 +62,4 @@ export const MasterStrip: React.FC<MasterStripProps> = ({
       <span className="font-['JetBrains_Mono'] text-[9px] tabular-nums text-text-sub">{Math.round(volume * 100)}% </span>
     </div>
   );
-};
+});

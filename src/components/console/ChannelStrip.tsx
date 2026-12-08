@@ -62,7 +62,7 @@ const SendSlider: React.FC<SendSliderProps> = ({ label, value, ariaLabel, testId
     <span className="w-6 shrink-0 text-right font-['JetBrains_Mono'] text-[8px] text-text-sub">{Math.round(value * 100)}</span>
   </div>
 );
-export const ChannelStrip: React.FC<ChannelStripProps> = ({
+export const ChannelStrip: React.FC<ChannelStripProps> = React.memo(({
   trackIdx,
   name,
   color,
@@ -250,4 +250,4 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
       )}
     </div>
   );
-};
+});
