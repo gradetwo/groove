@@ -24,7 +24,7 @@ function resolveManifestPath(): string {
 let cachedManifestPath: string | null = null;
 let cachedManifestText: string | null = null;
 let cachedManifestJson: { entries?: { id: string }[] } | null = null;
-let cachedBaseCatalogue: { root: string; assets: SampleAsset[]; problems: string[] } | null = null;
+let cachedBaseCatalogue: { root: string; assets: SampleAsset[]; byId: Map<string, SampleAsset>; problems: string[] } | null = null;
 interface BuiltCatalogue {
   root: string;
   manifest: { entries?: { id: string }[] };
@@ -50,20 +50,25 @@ function parsedManifest(): ReturnType<typeof parseManifest> {
   }
   return cachedParsedManifest.result;
 }
-function getBaseCatalogue(root: string): { assets: SampleAsset[]; problems: string[] } {
+function ensureBaseCatalogue(root: string) {
   if (!cachedBaseCatalogue || cachedBaseCatalogue.root !== root) {
     const { text } = loadManifest();
     const result = catalogueFromManifestText(text, root, [], parsedManifest());
-    cachedBaseCatalogue = { root, assets: [...result.assets], problems: [...result.problems] };
+    const byId = new Map<string, SampleAsset>();
+    for (let i = 0; i < result.assets.length; i++) byId.set(result.assets[i]!.assetId, result.assets[i]!);
+    cachedBaseCatalogue = { root, assets: [...result.assets], byId, problems: [...result.problems] };
   }
-  return { assets: [...cachedBaseCatalogue.assets], problems: [...cachedBaseCatalogue.problems] };
+  return cachedBaseCatalogue;
+}
+function getBaseCatalogue(root: string): { assets: SampleAsset[]; problems: string[] } {
+  const c = ensureBaseCatalogue(root);
+  return { assets: [...c.assets], problems: [...c.problems] };
 }
 export function catalogueAssetById(assetId: string): SampleAsset | undefined {
   const root = process.env.GROOVE_SAMPLE_ROOT ?? "";
   const stored = readUserLibraries();
   if (stored.libraries.length === 0) {
-    const { assets } = getBaseCatalogue(root);
-    return assets.find((asset) => asset.assetId === assetId);
+    return ensureBaseCatalogue(root).byId.get(assetId);
   }
   const { text } = loadManifest();
   const { assets } = catalogueFromManifestText(text, root, stored.libraries);

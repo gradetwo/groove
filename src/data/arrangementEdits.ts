@@ -505,24 +505,42 @@ export function arpeggiateNotesInRect(
   const direction = options.direction ?? "up";
   const stepBeats = options.stepBeats ?? 0.25;
   const endBeats = (arrangement.bars ?? 4) * 4;
-  const starts = [...new Set(targets.map((note) => note.startBeats))].sort((a, b) => a - b);
-  let working = [...notes];
-  for (const start of starts) {
-    const group = targets.filter((note) => note.startBeats === start);
+  const groupsByStart = new Map<number, NoteEvent[]>();
+  for (let i = 0; i < targets.length; i++) {
+    const note = targets[i]!;
+    let g = groupsByStart.get(note.startBeats);
+    if (!g) { g = []; groupsByStart.set(note.startBeats, g); }
+    g.push(note);
+  }
+  const starts = [...groupsByStart.keys()].sort((a, b) => a - b);
+  const removed = new Set<NoteEvent>();
+  for (let i = 0; i < starts.length; i++) {
+    const g = groupsByStart.get(starts[i]!)!;
+    if (g.length > 1) for (let j = 0; j < g.length; j++) removed.add(g[j]!);
+  }
+  if (removed.size === 0) return { ...arrangement, notesByTrack: { ...arrangement.notesByTrack, [trackId]: [...notes] } };
+  const cellMap = new Map<string, NoteEvent>();
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i]!;
+    if (!removed.has(n)) cellMap.set(`${n.startBeats}:${n.pitch}`, n);
+  }
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i]!;
+    const group = groupsByStart.get(start)!;
     if (group.length <= 1) continue;
-    const doomed = new Set(group);
-    working = working.filter((note) => !doomed.has(note));
     const up = [...group].sort((a, b) => a.pitch - b.pitch);
     const sequence =
       direction === "up" ? up : direction === "down" ? [...up].reverse() : [...up, ...up.slice(1, -1).reverse()];
-    sequence.forEach((note, index) => {
+    for (let index = 0; index < sequence.length; index++) {
+      const note = sequence[index]!;
       const at = start + index * stepBeats;
-      if (at >= endBeats) return;
-      working = working.filter((candidate) => !(candidate.startBeats === at && candidate.pitch === note.pitch));
-      working.push({ ...note, startBeats: at, lengthBeats: Math.min(note.lengthBeats, 0.8 * stepBeats) });
-    });
+      if (at >= endBeats) continue;
+      const key = `${at}:${note.pitch}`;
+      cellMap.delete(key);
+      cellMap.set(key, { ...note, startBeats: at, lengthBeats: Math.min(note.lengthBeats, 0.8 * stepBeats) });
+    }
   }
-  return { ...arrangement, notesByTrack: { ...arrangement.notesByTrack, [trackId]: working } };
+  return { ...arrangement, notesByTrack: { ...arrangement.notesByTrack, [trackId]: [...cellMap.values()] } };
 }
 export type ChordStampTypeV2 = "note" | "triad" | "seventh" | "ninth" | "sus4" | "sus2" | "power";
 export function stampChordInRect(

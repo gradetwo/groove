@@ -602,6 +602,18 @@ export function addChord(
   }
   return withTrackNotes(pattern, trackIdx, notes, stepCount);
 }
+function bucketNotesByStep(notes: readonly RollStepNote[], stepCount: number): (RollStepNote[] | undefined)[] {
+  const buckets: (RollStepNote[] | undefined)[] = new Array(stepCount);
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i]!;
+    const s = n.stepIdx;
+    if (s < 0 || s >= stepCount) continue;
+    let b = buckets[s];
+    if (!b) { b = []; buckets[s] = b; }
+    b.push(n);
+  }
+  return buckets;
+}
 export function invertSelectedChord(
   pattern: SequencerPattern,
   trackIdx: number,
@@ -610,25 +622,26 @@ export function invertSelectedChord(
   stepCount: number
 ): SequencerPattern {
   if (selectedNoteIds.length === 0) return pattern;
-  const targetSteps = [...new Set(selectedNoteIds.map((id) => parseNoteId(id).stepIdx))];
-  const allNotes = notesFromTrack(pattern.tracks[trackIdx], 60, pattern.scale);
+  const targetSteps = new Set<number>();
+  for (let i = 0; i < selectedNoteIds.length; i++) targetSteps.add(parseNoteId(selectedNoteIds[i]!).stepIdx);
+  const buckets = bucketNotesByStep(notesFromTrack(pattern.tracks[trackIdx], 60, pattern.scale), stepCount);
   const nextNotes: RollStepNote[] = [];
   for (let s = 0; s < stepCount; s++) {
-    const stepNotes = allNotes.filter((n) => n.stepIdx === s);
-    if (stepNotes.length === 0) continue;
-    if (!targetSteps.includes(s) || stepNotes.length <= 1) {
-      nextNotes.push(...stepNotes);
+    const stepNotes = buckets[s];
+    if (!stepNotes) continue;
+    if (!targetSteps.has(s) || stepNotes.length <= 1) {
+      for (let i = 0; i < stepNotes.length; i++) nextNotes.push(stepNotes[i]!);
       continue;
     }
-    const sorted = [...stepNotes].sort((a, b) => a.midi - b.midi);
+    stepNotes.sort((a, b) => a.midi - b.midi);
     if (direction === "up") {
-      const lowest = sorted[0];
-      const rest = sorted.slice(1);
-      nextNotes.push(...rest, { ...lowest, midi: Math.min(127, lowest.midi + 12) });
+      for (let i = 1; i < stepNotes.length; i++) nextNotes.push(stepNotes[i]!);
+      const lowest = stepNotes[0]!;
+      nextNotes.push({ ...lowest, midi: Math.min(127, lowest.midi + 12) });
     } else {
-      const highest = sorted[sorted.length - 1];
-      const rest = sorted.slice(0, sorted.length - 1);
-      nextNotes.push(...rest, { ...highest, midi: Math.max(0, highest.midi - 12) });
+      for (let i = 0; i < stepNotes.length - 1; i++) nextNotes.push(stepNotes[i]!);
+      const highest = stepNotes[stepNotes.length - 1]!;
+      nextNotes.push({ ...highest, midi: Math.max(0, highest.midi - 12) });
     }
   }
   return withTrackNotes(pattern, trackIdx, nextNotes, stepCount);
@@ -640,21 +653,22 @@ export function drop2SelectedChord(
   stepCount: number
 ): SequencerPattern {
   if (selectedNoteIds.length === 0) return pattern;
-  const targetSteps = [...new Set(selectedNoteIds.map((id) => parseNoteId(id).stepIdx))];
-  const allNotes = notesFromTrack(pattern.tracks[trackIdx], 60, pattern.scale);
+  const targetSteps = new Set<number>();
+  for (let i = 0; i < selectedNoteIds.length; i++) targetSteps.add(parseNoteId(selectedNoteIds[i]!).stepIdx);
+  const buckets = bucketNotesByStep(notesFromTrack(pattern.tracks[trackIdx], 60, pattern.scale), stepCount);
   const nextNotes: RollStepNote[] = [];
   for (let s = 0; s < stepCount; s++) {
-    const stepNotes = allNotes.filter((n) => n.stepIdx === s);
-    if (stepNotes.length === 0) continue;
-    if (!targetSteps.includes(s) || stepNotes.length < 3) {
-      nextNotes.push(...stepNotes);
+    const stepNotes = buckets[s];
+    if (!stepNotes) continue;
+    if (!targetSteps.has(s) || stepNotes.length < 3) {
+      for (let i = 0; i < stepNotes.length; i++) nextNotes.push(stepNotes[i]!);
       continue;
     }
-    const sorted = [...stepNotes].sort((a, b) => a.midi - b.midi);
-    const dropIdx = sorted.length - 2;
-    const dropped = { ...sorted[dropIdx], midi: Math.max(0, sorted[dropIdx].midi - 12) };
-    const remaining = sorted.filter((_, idx) => idx !== dropIdx);
-    nextNotes.push(...remaining, dropped);
+    stepNotes.sort((a, b) => a.midi - b.midi);
+    const dropIdx = stepNotes.length - 2;
+    for (let i = 0; i < stepNotes.length; i++) if (i !== dropIdx) nextNotes.push(stepNotes[i]!);
+    const target = stepNotes[dropIdx]!;
+    nextNotes.push({ ...target, midi: Math.max(0, target.midi - 12) });
   }
   return withTrackNotes(pattern, trackIdx, nextNotes, stepCount);
 }
@@ -687,38 +701,59 @@ export function arpeggiateSelectedNotes(
   if (selectedNoteIds.length === 0) return { pattern, nextSelection: [...selectedNoteIds] };
   const allNotes = notesFromTrack(pattern.tracks[trackIdx], 60, pattern.scale);
   const selectedSet = new Set(selectedNoteIds);
-  const targetSteps = [...new Set(selectedNoteIds.map((id) => parseNoteId(id).stepIdx))].sort((a, b) => a - b);
-  let workingNotes = [...allNotes];
+  const targetStepSet = new Set<number>();
+  for (let i = 0; i < selectedNoteIds.length; i++) targetStepSet.add(parseNoteId(selectedNoteIds[i]!).stepIdx);
+  const targetSteps = [...targetStepSet].sort((a, b) => a - b);
+
+  // O(N) cell map keyed by packed integer (stepIdx << 7) | midi — avoids O(N^2) filter/copy per arpeggio note
+  const cellMap = new Map<number, RollStepNote>();
+  const byStepSelected = new Map<number, RollStepNote[]>();
+  for (let i = 0; i < allNotes.length; i++) {
+    const n = allNotes[i]!;
+    cellMap.set((n.stepIdx << 7) | (n.midi & 0x7f), n);
+    if (selectedSet.has(noteId(n))) {
+      let arr = byStepSelected.get(n.stepIdx);
+      if (!arr) { arr = []; byStepSelected.set(n.stepIdx, arr); }
+      arr.push(n);
+    }
+  }
   const newSelectedIds: RollNoteId[] = [];
-  for (const s of targetSteps) {
-    const chordNotes = workingNotes.filter((n) => n.stepIdx === s && selectedSet.has(noteId(n)));
+  for (let ti = 0; ti < targetSteps.length; ti++) {
+    const s = targetSteps[ti]!;
+    // Re-read notes currently at step s that belong to selectedSet (handles overlap from earlier targetSteps)
+    const raw = byStepSelected.get(s);
+    if (!raw) continue;
+    const chordNotes: RollStepNote[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const n = raw[i]!;
+      const cur = cellMap.get((s << 7) | (n.midi & 0x7f));
+      if (cur !== undefined) chordNotes.push(cur);
+    }
     if (chordNotes.length <= 1) {
-      chordNotes.forEach((n) => newSelectedIds.push(noteId(n)));
+      for (let i = 0; i < chordNotes.length; i++) newSelectedIds.push(noteId(chordNotes[i]!));
       continue;
     }
-    workingNotes = workingNotes.filter((n) => !(n.stepIdx === s && selectedSet.has(noteId(n))));
-    const sorted = [...chordNotes].sort((a, b) => a.midi - b.midi);
-    let sequence: RollStepNote[] = [];
-    if (direction === "up") {
-      sequence = sorted;
-    } else if (direction === "down") {
-      sequence = [...sorted].reverse();
-    } else {
-      const up = [...sorted];
-      const down = sorted.slice(1, -1).reverse();
-      sequence = [...up, ...down];
-    }
-    sequence.forEach((n, idx) => {
+    for (let i = 0; i < chordNotes.length; i++) cellMap.delete((s << 7) | (chordNotes[i]!.midi & 0x7f));
+    chordNotes.sort((a, b) => a.midi - b.midi);
+    const sequence =
+      direction === "up"
+        ? chordNotes
+        : direction === "down"
+          ? [...chordNotes].reverse()
+          : [...chordNotes, ...chordNotes.slice(1, -1).reverse()];
+    for (let idx = 0; idx < sequence.length; idx++) {
+      const n = sequence[idx]!;
       const targetStep = s + idx * stepInterval;
       if (targetStep < stepCount) {
-        workingNotes = workingNotes.filter((wn) => !(wn.stepIdx === targetStep && wn.midi === n.midi));
+        const key = (targetStep << 7) | (n.midi & 0x7f);
         const newNote: RollStepNote = { ...n, stepIdx: targetStep, gate: Math.min(n.gate, 0.8) };
-        workingNotes.push(newNote);
+        cellMap.delete(key);
+        cellMap.set(key, newNote);
         newSelectedIds.push(noteId(newNote));
       }
-    });
+    }
   }
-  const updatedPattern = withTrackNotes(pattern, trackIdx, workingNotes, stepCount);
+  const updatedPattern = withTrackNotes(pattern, trackIdx, [...cellMap.values()], stepCount);
   return { pattern: updatedPattern, nextSelection: newSelectedIds };
 }
 export interface ChordProgressionDef {

@@ -1,17 +1,30 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseUserLibraries, type UserSoundLibrary } from "../src/data/userLibraries";
 export function userLibrariesPath(): string {
   return (process.env.GROOVE_MCP_LIBRARIES ?? path.join(process.env.GROOVE_MCP_OUT ?? tmpdir(), "sample-libraries.json"));
 }
+let cachedLibs: { file: string; mtimeMs: number; size: number; value: { libraries: UserSoundLibrary[]; problems: string[]; path: string } } | null = null;
 export function readUserLibraries(): { libraries: UserSoundLibrary[]; problems: string[]; path: string } {
   const file = userLibrariesPath();
-  if (!existsSync(file)) return { libraries: [], problems: [], path: file };
+  let st;
+  try {
+    st = statSync(file);
+  } catch {
+    cachedLibs = null;
+    return { libraries: [], problems: [], path: file };
+  }
+  if (cachedLibs && cachedLibs.file === file && cachedLibs.mtimeMs === st.mtimeMs && cachedLibs.size === st.size) {
+    return cachedLibs.value;
+  }
   try {
     const parsed = parseUserLibraries(readFileSync(file, "utf8"));
-    return { ...parsed, path: file };
+    const value = { ...parsed, path: file };
+    cachedLibs = { file, mtimeMs: st.mtimeMs, size: st.size, value };
+    return value;
   } catch (error) {
+    cachedLibs = null;
     return {
       libraries: [],
       problems: [`user libraries: could not read ${file} (${(error as Error).message})`],
@@ -23,6 +36,7 @@ export function writeUserLibraries(libraries: readonly UserSoundLibrary[]): stri
   const file = userLibrariesPath();
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(libraries, null, 2)}\n`);
+  cachedLibs = null;
   return file;
 }
 export interface UserLibraryChange { path: string; libraries: UserSoundLibrary[]; problems: string[]; changed: "added" | "removed" | "none"; }
