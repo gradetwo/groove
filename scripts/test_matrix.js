@@ -110,11 +110,6 @@ function startStaticServer() {
 const TARGET_FILTER = process.env.E2E_ONLY || "";
 const TARGET_TIMEOUT_MS = Number(process.env.E2E_TARGET_TIMEOUT_MS ?? "480000");
 const RUN_ONE = process.argv.includes("--one");
-const TARGET_PROFILE = (process.env.E2E_PROFILE || "all").toLowerCase();
-const PROFILE_MATCHERS = {
-  all: () => true,
-  pc: () => true,
-};
 const ALL_TARGETS = [
   { name: "Desktop Chromium / Chrome", browserType: "chromium", options: { viewport: { width: 1280, height: 800 } } },
   { name: "Desktop Firefox", browserType: "firefox", options: { viewport: { width: 1280, height: 800 } } },
@@ -138,24 +133,16 @@ const ALL_TARGETS = [
    * ```
    */
 ];
-if (!PROFILE_MATCHERS[TARGET_PROFILE]) {
-  console.error(
-    `❌ E2E_PROFILE=${TARGET_PROFILE} is not a profile. Use one of: ${Object.keys(PROFILE_MATCHERS).join(", ")}`
-  );
-  process.exit(1);
-}
-const TARGETS = ALL_TARGETS.filter(PROFILE_MATCHERS[TARGET_PROFILE]).filter((t) =>
+const TARGETS = ALL_TARGETS.filter((t) =>
   TARGET_FILTER ? t.name.toLowerCase().includes(TARGET_FILTER.toLowerCase()) : true
 );
 if (TARGETS.length === 0) {
-  console.error(
-    `❌ E2E_PROFILE=${TARGET_PROFILE}${TARGET_FILTER ? ` + E2E_ONLY=${TARGET_FILTER}` : ""} matched no target`
-  );
+  console.error(`❌ E2E_ONLY=${TARGET_FILTER} matched no target`);
   process.exit(1);
 }
-if (TARGET_PROFILE !== "all" || TARGET_FILTER) {
+if (TARGET_FILTER) {
   console.log(
-    `[profile] E2E_PROFILE=${TARGET_PROFILE}${TARGET_FILTER ? ` E2E_ONLY=${TARGET_FILTER}` : ""} → ` +
+    `[filter] E2E_ONLY=${TARGET_FILTER} → ` +
       `${TARGETS.length} of ${ALL_TARGETS.length} target(s): ${TARGETS.map((t) => t.name).join(", ")}\n`
   );
 }
@@ -1114,9 +1101,7 @@ async function main() {
     console.error("❌ Release Test Matrix FAILED: One or more browser/device targets failed.");
     process.exit(1);
   } else if (TARGETS.length < ALL_TARGETS.length) {
-    const scope = targetFilter
-      ? `filtered by E2E_ONLY=${targetFilter}`
-      : `E2E_PROFILE=${TARGET_PROFILE}`;
+    const scope = `filtered by E2E_ONLY=${TARGET_FILTER}`;
     console.log(
       `✅ ${TARGETS.length}/${ALL_TARGETS.length} TARGET(S) PASSED (${scope}) — the full matrix is \`npm run test:e2e:all\`\n`
     );

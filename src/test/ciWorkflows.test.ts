@@ -71,9 +71,8 @@ describe("CI · the manual verify workflow is wired, not decorative", () => {
     expect(manual, "a workflow_dispatch trigger").toMatch(/^on:\s*$/m);
     expect(manual).toMatch(/^ {2}workflow_dispatch:\s*$/m);
     expect(manual, "a scope input").toContain("scope:");
-    expect(manual, "a profile input").toContain("profile:");
     expect(manual, "a target filter input").toContain("only:");
-    expect(manual).toContain("E2E_PROFILE:");
+    expect(manual).not.toContain("E2E_PROFILE");
     expect(manual).toContain("E2E_ONLY:");
   });
   it("builds before the probe that reads dist/", () => {

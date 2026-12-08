@@ -11,7 +11,6 @@
 # single directory you can hand over. It writes a summary to the run page as well, because reading a
 # result should not require downloading a zip.
 #
-#   profile  all | pc           which Playwright targets to run (no mobile: the shell is cut, 2026-10-02)
 #   only     a target-name substring (e.g. "Firefox"), empty means all of the profile
 #   scope    e2e | verify | audio | skins | sfizz | mirror | all
 #
@@ -40,13 +39,6 @@ on:
           - mirror
           - profile
           - all
-      profile:
-        description: "Playwright profile (e2e scope)"
-        type: choice
-        default: all
-        options:
-          - all
-          - pc
       only:
         description: "Target-name substring, e.g. Firefox — empty for the whole profile"
         type: string
@@ -57,7 +49,7 @@ permissions:
 
 jobs:
   verify:
-    name: Manual verify (${{ inputs.scope }} / ${{ inputs.profile }})
+    name: Manual verify (${{ inputs.scope }})
     runs-on: ubuntu-latest
     # The full chain plus a browser install is the worst case; 150 minutes is the ceiling, not the norm.
     timeout-minutes: 150
@@ -256,7 +248,6 @@ jobs:
       - name: Browser & device matrix
         if: inputs.scope == 'e2e'
         env:
-          E2E_PROFILE: ${{ inputs.profile }}
           E2E_ONLY: ${{ inputs.only }}
         # `E2E_ONLY` is read by the matrix, so an empty value means "the whole profile"; the `env:`
         # block above passes it through whether or not it was filled in.
@@ -403,7 +394,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Manual verify — scope \`${{ inputs.scope }}\`, profile \`${{ inputs.profile }}\`"
+            echo "## Manual verify — scope \`${{ inputs.scope }}\`"
             echo
             if [ -n "${{ inputs.only }}" ]; then echo "Target filter: \`${{ inputs.only }}\`"; echo; fi
             found=0

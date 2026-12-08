@@ -140,10 +140,10 @@ check(
 check("R6c no phone or tablet target is left in the matrix", !/\bis(?:Mobile|Tablet):\s*true/.test(matrixCode));
 check(
   "R6c the full matrix is still one command away",
-  scripts["test:e2e:all"] === "E2E_PROFILE=all node scripts/test_matrix.js" &&
-    scripts["test:e2e"] === "E2E_PROFILE=pc node scripts/test_matrix.js"
+  scripts["test:e2e:all"] === "node scripts/test_matrix.js" &&
+    scripts["test:e2e"] === "node scripts/test_matrix.js"
 );
-check("R6c the profile selector validates its input", matrixSource.includes("is not a profile") && matrixSource.includes("PROFILE_MATCHERS"));
+check("R6c no dead profile selector is left in the matrix", !matrixSource.includes("E2E_PROFILE") && !matrixSource.includes("PROFILE_MATCHERS"));
 const deploySource = read("scripts/deploy.mjs");
 const layerSource = read("scripts/check_layers.mjs");
 const allowBlock = layerSource.match(/const ALLOW = new Map\(\[([\s\S]*?)\]\);/);
