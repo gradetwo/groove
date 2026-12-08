@@ -137,23 +137,35 @@ export function placementForPart(
   }
   const program = choice.program;
   const identity = instrumentIdentityFor(program);
-  const outsideNotes = notes.filter((note) => note.pitch < program.lowestNote || note.pitch > program.highestNote);
-  const range: SituationRangeReading = { lowest, highest, programLowest: program.lowestNote, programHighest: program.highestNote, inside: notes.length - outsideNotes.length, outside: outsideNotes.length, ...(rule.range ? { situationRange: rule.range } : {}) };
-  const verdicts = notes.map((note) => resolveLengthConstraint(program, note.lengthBeats, tempo));
-  const counts = {
-    fits: verdicts.filter((verdict) => verdict.kind === "fits").length,
-    risky: verdicts.filter((verdict) => verdict.kind === "risky").length,
-    exceeds: verdicts.filter((verdict) => verdict.kind === "exceeds").length,
-  };
+  let outsideCount = 0;
+  let fitsCount = 0, riskyCount = 0, exceedsCount = 0, atEdgeCount = 0;
+  const usedSet = new Set<number>();
+  const unlayeredSet = new Set<number>();
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i]!;
+    if (n.pitch < program.lowestNote || n.pitch > program.highestNote) outsideCount++;
+    const vKind = resolveLengthConstraint(program, n.lengthBeats, tempo).kind;
+    if (vKind === "fits") fitsCount++;
+    else if (vKind === "risky") riskyCount++;
+    else exceedsCount++;
+    const lc = velocityLayerFor(program, n.velocity);
+    if (lc !== undefined) {
+      usedSet.add(lc.index);
+      if (lc.atEdge) atEdgeCount++;
+    } else {
+      unlayeredSet.add(n.velocity);
+    }
+  }
+  const range: SituationRangeReading = { lowest, highest, programLowest: program.lowestNote, programHighest: program.highestNote, inside: notes.length - outsideCount, outside: outsideCount, ...(rule.range ? { situationRange: rule.range } : {}) };
+  const counts = { fits: fitsCount, risky: riskyCount, exceeds: exceedsCount };
   const verdict = choice.length ?? resolveLengthConstraint(program, longest.lengthBeats, tempo);
   const length: SituationLengthReading = { verdict, lengthBeats: longest.lengthBeats, seconds: round3((longest.lengthBeats * 60) / tempo), pitch: longest.pitch, counts, remedies: verdict.kind === "exceeds" ? LENGTH_REMEDIES : [] };
-  const layerChoices = notes.map((note) => velocityLayerFor(program, note.velocity));
-  const used = [...new Set(layerChoices.filter((entry) => entry !== undefined).map((entry) => entry!.index))].sort((a, b) => a - b);
-  const unlayered = [...new Set(notes.filter((note) => velocityLayerFor(program, note.velocity) === undefined).map((note) => note.velocity))].sort((a, b) => a - b);
+  const used = [...usedSet].sort((a, b) => a - b);
+  const unlayered = [...unlayeredSet].sort((a, b) => a - b);
   const velocity: SituationVelocityReading = {
     layers: dynamicSteps(program),
     used,
-    atEdge: layerChoices.filter((entry) => entry?.atEdge).length,
+    atEdge: atEdgeCount,
     unlayered,
     note:
       `velocity selects a recorded take rather than shaping one: ${dynamicSteps(program)} layer(s) exist` +

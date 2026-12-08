@@ -108,10 +108,10 @@ export function parseMidiFile(buffer: ArrayBufferLike): {
     }
     let currentTick = 0;
     let runningStatus = 0;
-    const sounding = new Map<string, number[]>();
+    const sounding: (number[] | undefined)[] = new Array(2048);
     let pendingLyric: { tick: number; text: string } | undefined;
     const closeNote = (channel: number, note: number) => {
-      const queue = sounding.get(`${channel}:${note}`);
+      const queue = sounding[((channel & 0x0f) << 7) | (note & 0x7f)];
       const index = queue?.shift();
       if (index === undefined) return;
       const started = notes[index];
@@ -171,10 +171,10 @@ export function parseMidiFile(buffer: ArrayBufferLike): {
             const syllable = pendingLyric?.tick === currentTick ? pendingLyric.text : undefined;
             pendingLyric = undefined;
             notes.push({ tick: currentTick, channel, note, velocity: vel, track: t, ...(syllable === undefined ? {} : { syllable }) });
-            const key = `${channel}:${note}`;
-            const queue = sounding.get(key) ?? [];
+            const slot = ((channel & 0x0f) << 7) | (note & 0x7f);
+            let queue = sounding[slot];
+            if (!queue) { queue = []; sounding[slot] = queue; }
             queue.push(notes.length - 1);
-            sounding.set(key, queue);
           } else {
             closeNote(channel, note);
           }
