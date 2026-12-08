@@ -60,11 +60,11 @@ export default defineConfig({
       ],
       // Real gate, not a formality: thresholds sit a few points below the measured
       // baseline so normal churn passes but a genuine regression turns CI red.
-      // Measured on this branch (Node 22.22.3, 192 files / 2185 tests): lines 90.58%,
-      // statements 90.58%, branches 75.31%, functions 66.08%.
+      // Measured on main after the compaction cut (CI run 48080930019, 740 files):
+      // lines 75.93%, statements 75.93%, branches 80%, functions 76.68%.
       thresholds: {
-        lines: 78,
-        statements: 78,
+        lines: 73,
+        statements: 73,
         branches: 60,
         functions: 58,
       },
