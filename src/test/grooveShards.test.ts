@@ -52,7 +52,7 @@ function runGate(args: string[]): { code: number; stdout: string; stderr: string
 }
 function budgetValueOf(name: string): number {
   const source = fs.readFileSync(path.resolve(process.cwd(), "scripts/check_groove.mjs"), "utf8");
-  const match = source.match(new RegExp(`^  ${name}: (\\d+),`, "m"));
+  const match = source.match(new RegExp(`\\b${name}:\\s*(\\d+)`));
   expect(match, `${name} has a numeric budget`).not.toBeNull();
   return Number(match![1]);
 }

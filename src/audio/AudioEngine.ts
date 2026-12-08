@@ -126,6 +126,7 @@ export class AudioEngine {
   private resolution: "1/8" | "1/16" | "1/32" = "1/16";
   private timeSignature: string = "4/4";
   private lookaheadMs: number = 20;
+  // sample-accurate lookahead: notes are placed on the audio clock ahead of time.
   private scheduleAheadSec: number = 0.20;
   private droppedStepCount: number = 0;
   private schedulingErrorCount: number = 0;

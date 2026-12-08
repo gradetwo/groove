@@ -188,7 +188,7 @@ describe("the help surfaces' remaining lossless claims match the code that makes
     const builder = read(ARRANGEMENT_FILES).match(/function renderOptionsFor[\s\S]*?\n}/);
     expect(builder, "renderOptionsFor moved: re-derive this criterion").not.toBeNull();
     expect(builder![0], "the arrangement's WAV export now overrides the render's rate or channels").not.toMatch(/sampleRate|channels/);
-    const call = read(EXPORT_ACTIONS).match(/exportMasterWav\(\s*pattern,\s*currentGenre\.id,\s*\{[\s\S]*?\n\s*\}\);/);
+    const call = read(EXPORT_ACTIONS).match(/exportMasterWav\(\s*pattern,\s*currentGenre\.id,\s*\{[\s\S]*?\}\);/);
     expect(call, "the workbench's WAV export call moved: re-derive this criterion").not.toBeNull();
     expect(call![0], "the workbench's WAV export now overrides the render's rate or channels").not.toMatch(/sampleRate|channels/);
     expect(read(AUDIO_LANE_OPTIONS), "AudioLaneRenderOptions now admits a rate or a channel count").toMatch(

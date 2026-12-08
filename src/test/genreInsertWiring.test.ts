@@ -66,7 +66,7 @@ describe("genre insert · the realtime engine resolves through the genre layer",
   });
 });
 describe("genre insert · every call site passes the genre through", () => {
-  const CALLERS = ["audio/AudioEngine.ts", "audio/WavExporter.ts", "components/console/TrackInspector.tsx", "features/sequencer/useSequencerStore.ts"] as const;
+  const CALLERS = ["audio/AudioEngine.ts", "audio/WavExporter.ts", "components/console/ConsolePanel.tsx", "features/sequencer/useSequencerStore.ts"] as const;
   it.each(CALLERS)("%s resolves through resolveTrackInsertForGenre", (file) => {
     const source = read(file);
     expect(source).toContain("resolveTrackInsertForGenre(");

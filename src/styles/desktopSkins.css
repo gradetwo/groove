@@ -1075,6 +1075,9 @@
 [class~="hover:bg-[#131824]"]:hover { background-color: rgb(var(--d-surface)); }
 [class~="bg-[#1a2232]"] { background-color: rgb(var(--d-surface)); }
 [class~="bg-[#1c2230]"] { background-color: rgb(var(--d-surface)); }
+[class~="hover:bg-[#1f222a]"]:hover { background-color: rgb(var(--d-surface)); }
+[class~="border-[#1f222a]"] { border-color: rgb(var(--d-line)); }
+[class~="bg-[#282c37]"] { background-color: rgb(var(--d-surface)); }
 [class~="hover:bg-[#1c1e24]"]:hover { background-color: rgb(var(--d-surface)); }
 [class~="bg-[#1c1e24]"] { background-color: rgb(var(--d-surface)); }
 [class~="hover:bg-[#252830]"]:hover { background-color: rgb(var(--d-surface)); }
@@ -1086,9 +1089,6 @@
 [class~="border-[#1f2229]"] { border-color: rgb(var(--d-surface)); }
 [class~="text-[#c4c7cf]"] { color: rgb(var(--d-ink-2)); }
 [class~="text-[#a4a9b5]"] { color: rgb(var(--d-ink-2)); }
-[class~="hover:bg-[#1f222a]"]:hover { background-color: rgb(var(--d-surface)); }
-[class~="border-[#1f222a]"] { border-color: rgb(var(--d-line)); }
-[class~="bg-[#282c37]"] { background-color: rgb(var(--d-surface)); }
 [class~="hover:border-[#383d4a]"]:hover { border-color: rgb(var(--d-line-strong)); }
 [class~="hover:bg-[#222530]"]:hover { background-color: rgb(var(--d-surface)); }
 [class~="text-[#e0ded8]"] { color: rgb(var(--d-ink)); }

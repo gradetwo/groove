@@ -20,7 +20,7 @@ function pair(key: MessageKey): { en: string; zh: string } {
 }
 function derivedKickWavFormat(): { bitsPerSample: number; channels: number; sampleRate: number } {
   const source = read(KICK_ENGINE);
-  const bits = source.match(/setUint16\((\d+)\);\s*\/\/\s*bits per sample/);
+  const bits = source.match(/setUint16\(numOfChan \* 2\);\s*setUint16\((\d+)\);/);
   const context = source.match(/new OfflineAudioContext\((\d+),\s*length,\s*sampleRate\)/);
   const rate = source.match(/const sampleRate = (\d+);/);
   expect(bits, "the kick WAV writer's 'bits per sample' field moved: re-derive this criterion").not.toBeNull();

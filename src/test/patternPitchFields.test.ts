@@ -16,7 +16,7 @@ describe("the pattern schema names the two pitch fields", () => {
     expect(SOURCE).toMatch(/do not have to set both/);
   });
   it("still has both fields, so the phrases above cannot be satisfied against nothing", () => {
-    expect(SOURCE).toMatch(/pitch: z\s*\n\s*\.array\(z\.number\(\)\.nullable\(\)\)/);
-    expect(SOURCE).toMatch(/pitches: z\s*\n\s*\.array\(z\.array\(z\.number\(\)\)\.nullable\(\)\)/);
+    expect(SOURCE).toMatch(/pitch:\s*z\s*\.array\(z\.number\(\)\.nullable\(\)\)/);
+    expect(SOURCE).toMatch(/pitches:\s*z\s*\.array\(z\.array\(z\.number\(\)\)\.nullable\(\)\)/);
   });
 });

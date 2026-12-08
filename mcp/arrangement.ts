@@ -67,6 +67,7 @@ import { DEFAULT_SYNTH_PRESETS } from "../src/audio/PolySynth";
 import { stepsFromNotes, STEPS_PER_BEAT } from "../src/data/noteEvents";
 import { beatsPerBar } from "../src/data/genreExpression";
 import type { FlattenedSong } from "../src/data/songFlatten";
+// The map is deliberately not persisted: the application owns projects, and this is a scratchpad for one session.
 const arrangements = new Map<string, ArrangementV2>();
 const masterSettingsByArrangement = new Map<string, MasterSettings>();
 const effectsOverridesByArrangement = new Map<string, EffectsOverrides>();
@@ -705,6 +706,7 @@ export function importMcpMidi(
     pitchPlan: midiPitchPlan(imported),
   };
 }
+// Whether Logic itself opens the result is not proven here and stays in `needs`; what is proven is that this server's reader reads back the same music.
 export function exportMcpLogicProject(arrangementId: string, trackIds?: readonly string[]):
   { projectDataBase64: string; metaDataBase64: string; projectInformationBase64: string; notes: number; parts: number; trackIds: string[]; tempoBpm: number } {
   const arrangement = requireArrangement(arrangementId);
@@ -723,6 +725,7 @@ export function exportMcpLogicProject(arrangementId: string, trackIds?: readonly
     tempoBpm: arrangement.bpm ?? 120,
   };
 }
+// Audio tracks, AU plugin chains and automation have no counterpart in `TrackKindV2`, and the reader does not drop them quietly: each reaches `problems` by name.
 export function importMcpLogicProject(
   arrangementId: string,
   projectDataBase64: string,

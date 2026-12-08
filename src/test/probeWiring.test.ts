@@ -12,7 +12,9 @@ function evaluateCall(source: string) {
     .map((part) => part.split(":")[0]!.trim())
     .filter(Boolean);
   const tail = source.slice(open);
-  const passedBlock = tail.slice(tail.indexOf("}, {") + "}, {".length).split("})")[0]!;
+  const passedMatch = tail.match(/\n {2}\}, \{([^}]*)\}\);/);
+  expect(passedMatch, "the page.evaluate call tail moved").not.toBeNull();
+  const passedBlock = passedMatch![1]!;
   const passed = passedBlock .split(",")
     .map((part) => part.split(":")[0]!.trim())
     .filter(Boolean);

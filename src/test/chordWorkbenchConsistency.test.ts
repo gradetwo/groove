@@ -102,7 +102,7 @@ describe("the workbench auditions with the selected instrument and style", () =>
   });
   it("keeps one place that pushes the selection to the engine", () => {
     const source = view();
-    const sync = source.slice(source.indexOf("// Synchronize engine parameters"), source.indexOf("// Safety clamp"));
+    const sync = source.slice(source.indexOf("engineRef.current.setBpm(bpm)"), source.indexOf("}, [bpm, timbre, style"));
     expect(sync).toContain("engineRef.current.setTimbre(timbre)");
     expect(sync).toContain("engineRef.current.setStyle(coerceStyle(timbre, style))");
   });

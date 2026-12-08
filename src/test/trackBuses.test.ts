@@ -63,7 +63,7 @@ describe("E-11 topology — a track reaches the fader only through a bus", () =>
   });
   it("leaves the metronome out of the buses", () => {
     const source = read("audio/AudioEngine.ts");
-    expect(source).toMatch(/gain\.connect\(this\.masterGain\);\n\n {4}osc\.start\(time\);/);
+    expect(source).toMatch(/gain\.connect\(this\.masterGain\);\n\s*osc\.start\(time\);/);
   });
 });
 describe("E-11 glue is glue, not a limiter", () => {

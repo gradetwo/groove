@@ -1,3 +1,4 @@
+// Live/export parity: the exporter resolves timing and inserts exactly as the live engine does.
 import { DrumPattern, Track } from "../types/genre";
 import { captureRequested } from "../platform/probeHooks";
 import { createZipArchive } from "../utils/zip";
