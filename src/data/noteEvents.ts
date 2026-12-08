@@ -17,41 +17,40 @@ export interface StepView { steps: number[]; pitches: number[]; }
 export function stepsFromNotes(notes: readonly NoteEvent[], stepCount: number): StepView {
   const steps = new Array<number>(stepCount).fill(0);
   const pitches = new Array<number>(stepCount).fill(0);
-  for (const note of notes) {
-    const index = Math.round(note.startBeats / STEP_BEATS);
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]!;
+    const index = Math.round(note.startBeats * STEPS_PER_BEAT);
     if (index < 0 || index >= stepCount) continue;
     steps[index] = 1;
-    pitches[index] = pitches[index] === 0 ? note.pitch : Math.min(pitches[index]!, note.pitch);
+    const prev = pitches[index]!;
+    pitches[index] = prev === 0 ? note.pitch : note.pitch < prev ? note.pitch : prev;
   }
   return { steps, pitches };
 }
 export interface CollapsedNoteColumn { step: number; keptPitch: number; droppedPitches: number[]; notes: number; }
 export function stackFromNotes(notes: readonly NoteEvent[], stepCount: number): (number[] | null)[] {
-  const stacks = new Map<number, number[]>();
-  for (const note of notes) {
-    const index = Math.round(note.startBeats / STEP_BEATS);
+  const out = new Array<number[] | null>(stepCount).fill(null);
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]!;
+    const index = Math.round(note.startBeats * STEPS_PER_BEAT);
     if (index < 0 || index >= stepCount) continue;
-    const stack = stacks.get(index);
+    const stack = out[index];
     if (stack) stack.push(note.pitch);
-    else stacks.set(index, [note.pitch]);
+    else out[index] = [note.pitch];
   }
-  return Array.from({ length: stepCount }, (_, step) => {
-    const stack = stacks.get(step);
-    return stack && stack.length > 0 ? stack : null;
-  });
+  return out;
 }
 export function collapsedNoteColumns(notes: readonly NoteEvent[], stepCount: number): CollapsedNoteColumn[] {
-  const stacks = new Map<number, number[]>();
-  stackFromNotes(notes, stepCount).forEach((stack, step) => {
-    if (stack && stack.length > 0) stacks.set(step, stack);
-  });
+  const stacks = stackFromNotes(notes, stepCount);
   const columns: CollapsedNoteColumn[] = [];
-  for (const step of [...stacks.keys()].sort((a, b) => a - b)) {
-    const stack = stacks.get(step)!;
-    if (stack.length < 2) continue;
+  for (let step = 0; step < stepCount; step++) {
+    const stack = stacks[step];
+    if (!stack || stack.length < 2) continue;
     let keptPitch = stack[0]!;
-    for (const pitch of stack) if (pitch < keptPitch) keptPitch = pitch;
-    columns.push({ step, keptPitch, droppedPitches: stack.filter((pitch) => pitch !== keptPitch), notes: stack.length });
+    for (let i = 1; i < stack.length; i++) if (stack[i]! < keptPitch) keptPitch = stack[i]!;
+    const droppedPitches: number[] = [];
+    for (let i = 0; i < stack.length; i++) if (stack[i]! !== keptPitch) droppedPitches.push(stack[i]!);
+    columns.push({ step, keptPitch, droppedPitches, notes: stack.length });
   }
   return columns;
 }
@@ -60,30 +59,82 @@ export function notesFromSteps(
   { pitches, velocity = 100, lengthBeats = STEP_BEATS }: { pitches?: readonly number[]; velocity?: number; lengthBeats?: number } = {}
 ): NoteEvent[] {
   const notes: NoteEvent[] = [];
-  steps.forEach((value, index) => {
-    if (!value) return;
+  for (let index = 0; index < steps.length; index++) {
+    if (!steps[index]) continue;
     notes.push({ pitch: pitches?.[index] ?? 60, startBeats: index * STEP_BEATS, lengthBeats, velocity });
-  });
+  }
   return notes;
 }
+function isSorted(notes: readonly NoteEvent[]): boolean {
+  for (let i = 1; i < notes.length; i++) {
+    const prev = notes[i - 1]!;
+    const curr = notes[i]!;
+    if (prev.startBeats > curr.startBeats || (prev.startBeats === curr.startBeats && prev.pitch > curr.pitch)) return false;
+  }
+  return true;
+}
 export function addNote(notes: readonly NoteEvent[], note: NoteEvent): NoteEvent[] {
-  const kept = notes.filter((existing) => !(existing.pitch === note.pitch && sameGridPosition(existing, note)));
-  return sortNotes([...kept, note]);
+  const targetStep = Math.round(note.startBeats * STEPS_PER_BEAT);
+  const targetPitch = note.pitch;
+  if (isSorted(notes)) {
+    // Fast O(N) copy + sorted insertion without O(N log N) re-sort
+    const out: NoteEvent[] = [];
+    let inserted = false;
+    for (let i = 0; i < notes.length; i++) {
+      const existing = notes[i]!;
+      if (existing.pitch === targetPitch && Math.round(existing.startBeats * STEPS_PER_BEAT) === targetStep) continue;
+      if (!inserted && (note.startBeats < existing.startBeats || (note.startBeats === existing.startBeats && note.pitch <= existing.pitch))) {
+        out.push(note);
+        inserted = true;
+      }
+      out.push(existing);
+    }
+    if (!inserted) out.push(note);
+    return out;
+  }
+  const kept: NoteEvent[] = [];
+  for (let i = 0; i < notes.length; i++) {
+    const existing = notes[i]!;
+    if (!(existing.pitch === targetPitch && Math.round(existing.startBeats * STEPS_PER_BEAT) === targetStep)) kept.push(existing);
+  }
+  kept.push(note);
+  return kept.sort((a, b) => a.startBeats - b.startBeats || a.pitch - b.pitch);
 }
 export function removeNote(notes: readonly NoteEvent[], { pitch, startBeats }: { pitch: number; startBeats: number }): NoteEvent[] {
-  return notes.filter((note) => !(note.pitch === pitch && sameGridPosition(note, { pitch, startBeats } as NoteEvent)));
+  const targetStep = Math.round(startBeats * STEPS_PER_BEAT);
+  const out: NoteEvent[] = [];
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]!;
+    if (!(note.pitch === pitch && Math.round(note.startBeats * STEPS_PER_BEAT) === targetStep)) out.push(note);
+  }
+  return out;
 }
 export function moveNote(
   notes: readonly NoteEvent[],
   from: { pitch: number; startBeats: number },
   to: { pitch: number; startBeats: number }
 ): NoteEvent[] {
-  const moving = notes.find((note) => note.pitch === from.pitch && sameGridPosition(note, { pitch: from.pitch, startBeats: from.startBeats } as NoteEvent));
-  if (!moving) return [...notes];
-  const occupied = notes.some((note) => note !== moving && note.pitch === to.pitch && sameGridPosition(note, { pitch: to.pitch, startBeats: to.startBeats } as NoteEvent));
-  if (occupied) return [...notes];
+  const fromStep = Math.round(from.startBeats * STEPS_PER_BEAT);
+  let movingIdx = -1;
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]!;
+    if (note.pitch === from.pitch && Math.round(note.startBeats * STEPS_PER_BEAT) === fromStep) {
+      movingIdx = i;
+      break;
+    }
+  }
+  if (movingIdx === -1) return [...notes];
+  const moving = notes[movingIdx]!;
+  const toStep = Math.round(to.startBeats * STEPS_PER_BEAT);
+  for (let i = 0; i < notes.length; i++) {
+    if (i === movingIdx) continue;
+    const note = notes[i]!;
+    if (note.pitch === to.pitch && Math.round(note.startBeats * STEPS_PER_BEAT) === toStep) return [...notes];
+  }
   const moved: NoteEvent = { ...moving, pitch: to.pitch, startBeats: Math.max(0, to.startBeats) };
-  return sortNotes(notes.map((note) => (note === moving ? moved : note)));
+  const next = notes.slice();
+  next[movingIdx] = moved;
+  return next.sort((a, b) => a.startBeats - b.startBeats || a.pitch - b.pitch);
 }
 export function setNoteVelocity(
   notes: readonly NoteEvent[],
@@ -91,11 +142,15 @@ export function setNoteVelocity(
   velocity: number
 ): NoteEvent[] {
   const clamped = Math.max(1, Math.min(127, Math.round(velocity)));
-  return notes.map((note) =>
-    note.pitch === at.pitch && sameGridPosition(note, { pitch: at.pitch, startBeats: at.startBeats } as NoteEvent)
+  const targetStep = Math.round(at.startBeats * STEPS_PER_BEAT);
+  const out = new Array<NoteEvent>(notes.length);
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]!;
+    out[i] = note.pitch === at.pitch && Math.round(note.startBeats * STEPS_PER_BEAT) === targetStep
       ? { ...note, velocity: clamped }
-      : note
-  );
+      : note;
+  }
+  return out;
 }
 export function setNoteSyllable(
   notes: readonly NoteEvent[],
@@ -103,36 +158,46 @@ export function setNoteSyllable(
   syllable: string
 ): NoteEvent[] {
   const trimmed = syllable.trim().slice(0, 8);
-  return notes.map((note) =>
-    note.pitch === at.pitch && sameGridPosition(note, { pitch: at.pitch, startBeats: at.startBeats } as NoteEvent)
+  const targetStep = Math.round(at.startBeats * STEPS_PER_BEAT);
+  const out = new Array<NoteEvent>(notes.length);
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]!;
+    out[i] = note.pitch === at.pitch && Math.round(note.startBeats * STEPS_PER_BEAT) === targetStep
       ? trimmed === "" ? { ...note, syllable: undefined } : { ...note, syllable: trimmed }
-      : note
-  );
+      : note;
+  }
+  return out;
 }
 export function setNoteLength(
   notes: readonly NoteEvent[],
   at: { pitch: number; startBeats: number },
   lengthBeats: number
 ): NoteEvent[] {
-  return notes.map((note) =>
-    note.pitch === at.pitch && sameGridPosition(note, { pitch: at.pitch, startBeats: at.startBeats } as NoteEvent)
-      ? { ...note, lengthBeats: Math.max(STEP_BEATS, lengthBeats) }
-      : note
-  );
+  const nextLen = Math.max(STEP_BEATS, lengthBeats);
+  const targetStep = Math.round(at.startBeats * STEPS_PER_BEAT);
+  const out = new Array<NoteEvent>(notes.length);
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]!;
+    out[i] = note.pitch === at.pitch && Math.round(note.startBeats * STEPS_PER_BEAT) === targetStep
+      ? { ...note, lengthBeats: nextLen }
+      : note;
+  }
+  return out;
 }
 export function snapToStep(beats: number): number {
-  return Math.round(beats / STEP_BEATS) * STEP_BEATS;
+  return Math.round(beats * STEPS_PER_BEAT) * STEP_BEATS;
 }
 export function sortNotes(notes: readonly NoteEvent[]): NoteEvent[] {
   return [...notes].sort((a, b) => a.startBeats - b.startBeats || a.pitch - b.pitch);
 }
-function sameGridPosition(a: NoteEvent, b: NoteEvent): boolean {
-  return Math.round(a.startBeats / STEP_BEATS) === Math.round(b.startBeats / STEP_BEATS);
-}
 export function stepCountFor(notes: readonly NoteEvent[], bars: number | undefined, stepsPerBar: number = STEPS_PER_BAR): number {
-    const perBar = Math.max(1, Math.round(stepsPerBar));
-    const stated = Math.max(1, Math.round(bars ?? 0)) * perBar;
-    const needed = notes.reduce((longest, note) => Math.max(longest, Math.round(note.startBeats * STEPS_PER_BEAT) + 1), 0);
-    const spanned = Math.max(perBar, stated, needed);
-    return Math.ceil(spanned / perBar) * perBar;
+  const perBar = Math.max(1, Math.round(stepsPerBar));
+  const stated = Math.max(1, Math.round(bars ?? 0)) * perBar;
+  let needed = 0;
+  for (let i = 0; i < notes.length; i++) {
+    const s = Math.round(notes[i]!.startBeats * STEPS_PER_BEAT) + 1;
+    if (s > needed) needed = s;
+  }
+  const spanned = Math.max(perBar, stated, needed);
+  return Math.ceil(spanned / perBar) * perBar;
 }

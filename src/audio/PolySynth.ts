@@ -779,7 +779,9 @@ export const DEFAULT_SYNTH_PRESETS: Record<string, SynthPreset> = {
   },
 };
 export interface PolyVoiceCleanup { sources: AudioScheduledSourceNode[]; gains: GainNode[]; stopTime: number; }
+const MIDI_FREQ_LUT = Float64Array.from({ length: 128 }, (_, m) => 440 * Math.pow(2, (m - 69) / 12));
 export function midiToFreq(midi: number): number {
+  if (midi >= 0 && midi < 128 && (midi | 0) === midi) return MIDI_FREQ_LUT[midi]!;
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 export const VELOCITY_CURVE_EXPONENT = 2;

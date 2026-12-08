@@ -1,3 +1,4 @@
+const IR_CACHE = new Map<string, { left: Float32Array; right: Float32Array }>();
 import { DEFAULT_NOISE_SEED, fillWhiteNoise, hashSeed } from "./noise";
 export interface ReverbParams {
   enabled: boolean;
@@ -208,6 +209,14 @@ export class ReverbBus {
     const ctx = this.ctx;
     const sampleRate = ctx.sampleRate;
     const { decaySec, damping, preDelayMs, width } = this.params;
+    const cacheKey = `${sampleRate}|${decaySec}|${damping}|${preDelayMs}|${width}`;
+    const cachedIr = IR_CACHE.get(cacheKey);
+    if (cachedIr) {
+      const impulse = ctx.createBuffer(2, cachedIr.left.length, sampleRate);
+      impulse.getChannelData(0).set(cachedIr.left);
+      impulse.getChannelData(1).set(cachedIr.right);
+      return impulse;
+    }
     const preSamples = Math.round((preDelayMs / 1000) * sampleRate);
     const earlySpanSamples = Math.round((EARLY_REFLECTION_SPAN_MS / 1000) * sampleRate);
     const tailSamples = Math.max(1, Math.ceil(decaySec * sampleRate));
@@ -284,6 +293,11 @@ export class ReverbBus {
       }
     }
     applySpecNormalization(impulse);
+    if (IR_CACHE.size >= 32) {
+      const oldest = IR_CACHE.keys().next().value;
+      if (oldest !== undefined) IR_CACHE.delete(oldest);
+    }
+    IR_CACHE.set(cacheKey, { left: new Float32Array(left), right: new Float32Array(right) });
     return impulse;
   }
 }
