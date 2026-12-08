@@ -1,43 +1,12 @@
 import React, { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import * as THREE from "three";
-import { 
-  Play, 
-  Pause, 
-  RotateCcw, 
-  X, 
-  Music, 
-  ChevronRight, 
-  ChevronUp,
-  ChevronDown,
-  Layers,
-  List,
-  Sparkles, 
-  Compass, 
-  Search, 
-  Grid, 
-  SlidersHorizontal,
-  RefreshCw,
-  BookOpen
-} from "lucide-react";
+import { Play, Pause, RotateCcw, X, Music, ChevronRight, ChevronUp, ChevronDown, Layers, List, Sparkles, Compass, Search, Grid, SlidersHorizontal, RefreshCw, BookOpen } from "lucide-react";
 import { Genre } from "../types/genre";
-import { 
-  MAJOR_CLUSTERS, 
-  buildNebulaGraph, 
-  samplePt, 
-  MajorCluster, 
-  NebulaNode 
-} from "../data/nebulaClusters";
+import { MAJOR_CLUSTERS, buildNebulaGraph, samplePt, MajorCluster, NebulaNode } from "../data/nebulaClusters";
 import { useLanguage } from "../i18n/LanguageContext";
 import { useDeviceCapabilities } from "../hooks/useDeviceCapabilities";
 import { ExploreListView } from "./ExploreListView";
-
-interface GalaxyViewProps {
-  onSelectGenre: (genre: Genre) => void;
-  onOpenStudio: (genre: Genre) => void;
-  onOpenHelp?: () => void;
-}
-
-// Mathematical and curve helpers
+interface GalaxyViewProps { onSelectGenre: (genre: Genre) => void; onOpenStudio: (genre: Genre) => void; onOpenHelp?: () => void; }
 function gauss(): number {
   return (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 }
@@ -50,8 +19,6 @@ function smooth(t: number): number {
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
-
-// Shader definitions
 const VSH = `
 attribute vec3 aColor;
 attribute float aSize, aSeed, aYear, aGrow, aNode, aCluster, aMode, aStar;
@@ -59,11 +26,9 @@ uniform float uTime, uYear, uScale, uHoverNode, uHoverCluster, uSelectedCluster,
 varying vec3 vColor;
 varying float vAlpha;
 varying float vStar;
-
 void main(){
   vec3 p = position;
   float t = uTime * 0.30;
-  
   // Harmonic multi-octave cosmic breathing undulation
   float wave1 = sin(t * 0.60 + aSeed) * 1.6;
   float wave2 = sin(t * 0.42 + aSeed * 1.7) * 1.2;
@@ -72,7 +37,6 @@ void main(){
   p.x += wave1 + field * 0.45;
   p.y += wave2 + field * 0.3;
   p.z += wave3 + field * 0.45;
-
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float dz = -mv.z;
   float born = aYear + aGrow * 8.0;
@@ -81,25 +45,20 @@ void main(){
   float alpha = yr;
   float sz = aSize;
   vec3 col = aColor;
-
   float bg = (aNode < -0.5) ? 1.0 : 0.0;
   float isSm = (aSize <= 6.0) ? 1.0 : 0.0;
   float twA = 0.16 + 0.30 * bg * isSm;
   alpha *= (1.0 - twA) + twA * (0.5 + 0.5 * sin(uTime * (0.65 + fract(aSeed * 0.31) * 2.2) + aSeed * 9.0));
-
   // Chiaroscuro interstellar lighting gradient (宇宙明暗光影对比)
   vec3 lightDir = normalize(vec3(0.42, 0.72, 0.50));
   vec3 normP = normalize(p + vec3(15.0, 10.0, 20.0));
   float chiaroscuro = dot(normP, lightDir) * 0.22 + 0.88;
-
   // Cosmic breathing: slow multi-octave harmonic pulsation across galaxies
   float breathPhase = uTime * 0.48 + aSeed * 2.4 + (aCluster >= 0.0 ? aCluster * 0.85 : 0.0);
   float breathSize = 1.0 + 0.065 * sin(breathPhase * 0.65) + 0.035 * sin(uTime * 0.22);
   float breathAlpha = 1.0 + 0.12 * sin(breathPhase) + 0.06 * sin(uTime * 0.28 + aSeed * 1.3);
-
   // Traveling cosmic light wave sweeping through deep space (星际光潮与以太流风)
   float lightSweep = sin(dot(p, vec3(0.0025, 0.0018, 0.0028)) - uTime * 0.30) * 0.14 + 0.90;
-
   // Macro Cosmic Density Web: high contrast between dense filamental streams and transparent void pockets (疏密大开大合)
   vec3 pF = p * 0.0022;
   float macroWave1 = sin(pF.x * 2.2 + pF.z * 1.6 + uTime * 0.06);
@@ -107,10 +66,8 @@ void main(){
   float macroWave3 = sin(dot(pF, vec3(1.4, 1.1, 1.6)));
   float macroField = macroWave1 * macroWave2 + macroWave3 * 0.42;
   float spatialDensity = smoothstep(-0.65, 0.65, macroField) * 0.35 + 0.75;
-
   alpha *= breathAlpha * chiaroscuro * lightSweep * spatialDensity;
   sz *= breathSize;
-
   // Selected cluster highlighting: focused cluster remains crisp, rich in color and legible;
   // background clusters and ambient deep space are gently dimmed
   // Selected cluster highlighting: focused cluster remains luminous, rich in color and legible;
@@ -140,7 +97,6 @@ void main(){
       sz *= 0.70;
     }
   }
-
   // Node selection highlighting modes (lineage chain)
   if (aMode > 2.5) {
     col = mix(col, vec3(1.0, 0.92, 0.78), 0.20);
@@ -151,7 +107,6 @@ void main(){
     alpha = min(1.0, alpha * 1.5);
     sz *= 1.35;
   }
-
   // Node hover / selection focus:
   // "只要当前选中或者hover的比其它的亮一些就好"
   float activeFocusNode = (uHoverNode >= -0.5) ? uHoverNode : uSelectedNode;
@@ -177,16 +132,13 @@ void main(){
       sz *= 0.95;
     }
   }
-
   if (uHoverCluster > -0.5 && abs(aCluster - uHoverCluster) < 0.5) {
     alpha *= 1.20;
     sz *= 1.12;
   }
-
   alpha *= (1.0 + pulse * 1.4);
   sz *= (1.0 + pulse * 1.1);
   alpha *= clamp(1.65 - dz / 2600.0, 0.40, 1.0);
-
   gl_PointSize = clamp(sz * uScale / dz, 0.0, 240.0);
   gl_Position = projectionMatrix * mv;
   vColor = col;
@@ -194,17 +146,14 @@ void main(){
   vStar = aStar;
 }
 `;
-
 const FSH = `
 varying vec3 vColor;
 varying float vAlpha;
 varying float vStar;
-
 void main(){
   vec2 uv = gl_PointCoord - 0.5;
   float d = length(uv) * 2.0;
   float a;
-  
   if (vStar > 0.5) {
     // Star nodes: crystalline diamond core + soft chromatic corona + delicate cross diffraction
     float starCore = exp(-d * d * 28.0) * 1.45;
@@ -221,9 +170,7 @@ void main(){
     float outerVeil = exp(-d * 1.0) * 0.32;
     a = (innerGlow + smoothHalo + outerVeil) * vAlpha;
   }
-  
   if (a < 0.002) discard;
-
   vec3 col = vColor;
   if (vStar > 0.5) {
     // Specular warm highlight only at the absolute pinpoint center
@@ -232,11 +179,9 @@ void main(){
     // Ethereal chromatic preservation: keep rich vibrant hue without white wash
     col = mix(col, vec3(1.0, 0.98, 0.94), clamp(exp(-d * d * 16.0) * 0.20, 0.0, 0.25));
   }
-  
   gl_FragColor = vec4(col * a, a);
 }
 `;
-
 const RET_V = `
 attribute float aSize;
 uniform float uScale;
@@ -246,7 +191,6 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }
 `;
-
 const RET_F = `
 uniform vec3 uColor;
 uniform float uOpacity;
@@ -258,25 +202,16 @@ void main(){
   gl_FragColor = vec4(uColor * a, a);
 }
 `;
-
-// Pre-allocated scratch vectors and objects to eliminate per-frame allocations (P2-07)
 const _scratchPv = new THREE.Vector3();
 const _scratchProj = new THREE.Vector3();
 const _scratchScreenPt = { x: 0, y: 0 };
-
 export const GalaxyView: React.FC<GalaxyViewProps> = ({
   onSelectGenre,
   onOpenStudio,
   onOpenHelp,
 }) => {
   const { language, isZh, t } = useLanguage();
-  /**
-   * Phone surface. The render loop below has its own local `isMobile` (a pixel-ratio decision); this
-   * one is the capability, and the chips row and the replay button size themselves from it —
-   * measured at 390×664 the category chips were 29 px tall and the replay button 28×28.
-   */
   const { isMobile } = useDeviceCapabilities();
-  /** The loop below writes `pointerEvents` per frame; a ref keeps it phone-aware without re-running. */
   const phoneSurfaceRef = useRef(isMobile);
   phoneSurfaceRef.current = isMobile;
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -284,11 +219,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
   const labelsContainerRef = useRef<HTMLDivElement | null>(null);
   const tagRef = useRef<HTMLDivElement | null>(null);
   const pinRef = useRef<HTMLDivElement | null>(null);
-
-  // Graph data initialized once
   const graphData = useMemo(() => buildNebulaGraph(), []);
-
-  // UI state
   const [selectedCluster, setSelectedCluster] = useState<MajorCluster | null>(null);
   const [selectedNode, setSelectedNode] = useState<NebulaNode | null>(null);
   const [hoveredNode, setHoveredNode] = useState<NebulaNode | null>(null);
@@ -299,8 +230,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
   const [isSubgenresPanelOpen, setIsSubgenresPanelOpen] = useState<boolean>(false);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [displayMode, setDisplayMode] = useState<"3d" | "list">("3d");
-
-  // Timeline state (P2-07: currentYear removed from React state to eliminate 60fps re-renders)
   const Y_MIN = 1850;
   const Y_MAX = 2025;
   const currentYearRef = useRef<number>(Y_MAX);
@@ -312,27 +241,20 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>("");
   const slowFrameCountRef = useRef<number>(0);
   const hasDowngradedRef = useRef<boolean>(false);
-
   const [isPlayingYear, setIsPlayingYear] = useState<boolean>(false);
   const yearPlayRef = useRef<{ from: number; to: number; t: number; dur: number } | null>(null);
-
-  // References for render loop to access without recreating WebGL context
   const selectedClusterRef = useRef<MajorCluster | null>(null);
   selectedClusterRef.current = selectedCluster;
   const selectedNodeRef = useRef<NebulaNode | null>(null);
   selectedNodeRef.current = selectedNode;
   const hoveredNodeRef = useRef<NebulaNode | null>(null);
   hoveredNodeRef.current = hoveredNode;
-
-  // Subgenres of currently selected cluster
   const clusterSubgenres = useMemo(() => {
     if (!selectedCluster) return [];
     return graphData.nodes.filter(
       (n) => n.type === "sub" && n.cluster === selectedCluster.id
     );
   }, [selectedCluster, graphData]);
-
-  // Filtered subgenres for bottom showcase panel
   const filteredSubgenres = useMemo(() => {
     if (!subgenreFilter.trim()) return clusterSubgenres;
     const q = subgenreFilter.toLowerCase();
@@ -343,8 +265,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         (s.genre?.origin_year && s.genre.origin_year.includes(q))
     );
   }, [clusterSubgenres, subgenreFilter]);
-
-  // Three.js internal references
   const threeRef = useRef<{
     renderer: THREE.WebGLRenderer;
     scene: THREE.Scene;
@@ -391,8 +311,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     flowCount: number;
     pendingPick: boolean;
   } | null>(null);
-
-  // Screen space projection (P2-07: zero-allocation screen space projection)
   const project = useCallback((p: THREE.Vector3, out?: { x: number; y: number }) => {
     const th = threeRef.current;
     if (!th) return null;
@@ -407,8 +325,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     res.y = (-_scratchProj.y * 0.5 + 0.5) * h;
     return res;
   }, []);
-
-  // Smooth flyTo camera helper (P2-19: reduced-motion support)
   const flyTo = useCallback((target: THREE.Vector3, radius: number, dur = 1.25, theta?: number) => {
     const th = threeRef.current;
     if (!th) return;
@@ -429,8 +345,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       toTg: target.clone(),
     };
   }, []);
-
-  // Lineage calculation for a node
   const lineageOf = useCallback((n: NebulaNode) => {
     const chain = new Set<NebulaNode>();
     chain.add(n);
@@ -447,26 +361,20 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       });
     };
     down(n);
-
     const eIds: number[] = [];
     graphData.edges.forEach((e) => {
       if (chain.has(e.from) || chain.has(e.to)) eIds.push(e.i);
     });
     return { self: n, chain, edges: eIds, edgeSet: new Set(eIds) };
   }, [graphData]);
-
-  // Select a specific node (subgenre or core)
   const selectNode = useCallback((n: NebulaNode, openCard = true) => {
     setSelectedNode(n);
     setLiveAnnouncement(t("galaxy_announce_selected", { name: isZh ? (n.zhName || n.name) : (n.en || n.name) }));
     const th = threeRef.current;
     if (!th) return;
-
     th.selectTime = performance.now();
     th.lastInteract = performance.now();
     th.uniforms.uSelectedNode.value = n.idx;
-
-    // If subgenre belongs to a cluster and that cluster isn't active, activate cluster view
     if (n.cluster && n.cluster !== "origin") {
       const cluster = graphData.clusters.find((c) => c.id === n.cluster);
       if (cluster && (!selectedClusterRef.current || selectedClusterRef.current.id !== cluster.id)) {
@@ -474,13 +382,9 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         th.uniforms.uSelectedCluster.value = graphData.clusters.findIndex((c) => c.id === cluster.id);
       }
     }
-
-    // Apply shader mode highlights
     const lin = lineageOf(n);
     const modeArr = th.modeAttr.array as Float32Array;
     modeArr.fill(0);
-    
-    // Fill self
     const fillRanges = (id: number, val: number) => {
       th.ranges.forEach((r) => {
         if (r.node === id) {
@@ -488,7 +392,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         }
       });
     };
-
     fillRanges(n.idx, 2);
     lin.chain.forEach((c) => {
       if (c !== n) fillRanges(c.idx, 3);
@@ -497,27 +400,20 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       fillRanges(1000 + eIdx, 3);
     });
     th.modeAttr.needsUpdate = true;
-
     if (openCard) {
       setIsCardOpen(true);
     }
-
-    // Center camera on node
     const radius = n.type === "sub" ? 210 : n.type === "core" ? 420 : 260;
     flyTo(n.pos.clone(), radius, 1.2);
   }, [flyTo, graphData, isZh, lineageOf]);
-
-  // Select Major Genre Nebula (移动到屏幕中心，清晰美观呈现大曲风下的各种子曲风)
   const selectMajorCluster = useCallback((cluster: MajorCluster | null) => {
     setSelectedCluster(cluster);
     setSubgenreFilter("");
     setIsSubgenresPanelOpen(false);
     const th = threeRef.current;
     if (!th) return;
-
     if (!cluster) {
       setLiveAnnouncement(t("galaxy_announce_overview"));
-      // Reset to whole galaxy overview
       th.uniforms.uSelectedCluster.value = -1;
       th.uniforms.uSelectedNode.value = -1;
       const modeArr = th.modeAttr.array as Float32Array;
@@ -528,33 +424,21 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       flyTo(new THREE.Vector3(0, 0, 0), 1250, 1.3);
       return;
     }
-
     setLiveAnnouncement(t("galaxy_announce_entered_category", { name: isZh ? cluster.name : cluster.en }));
-
-    // Set shader uniform to highlight this cluster and softly dim the rest
     const clusterIdx = graphData.clusters.findIndex((c) => c.id === cluster.id);
     th.uniforms.uSelectedCluster.value = clusterIdx;
     th.uniforms.uSelectedNode.value = -1;
-
-    // Reset mode buffer to normal, so entire cluster shines cleanly
     const modeArr = th.modeAttr.array as Float32Array;
     modeArr.fill(0);
     th.modeAttr.needsUpdate = true;
-
-    // Target is the cluster core anchor
     const coreNode = graphData.byId[`${cluster.id}-core`];
     const targetPos = coreNode ? coreNode.pos.clone() : new THREE.Vector3(...cluster.anchor);
-
-    // Smoothly fly camera to center of this cluster at distance ~420
     flyTo(targetPos, 420, 1.25);
     th.lastInteract = performance.now();
   }, [flyTo, graphData]);
-
-  // Setup WebGL Scene ONCE on mount
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     let renderer: THREE.WebGLRenderer;
     try {
       const testCanvas = document.createElement("canvas");
@@ -566,29 +450,20 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         setWebglError(t("galaxy_webgl_unsupported"));
         return;
       }
-      renderer = new THREE.WebGLRenderer({
-        canvas,
-        antialias: false,
-        powerPreference: "high-performance",
-      });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     } catch (err: any) {
       console.error("[GalaxyView] Failed to initialize WebGLRenderer:", err);
-      setWebglError(
-        err?.message || t("galaxy_webgl_init_failed")
-      );
+      setWebglError(err?.message || t("galaxy_webgl_init_failed"));
       return;
     }
-
     renderer.setClearColor(0x04060a, 1);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, 1, 1, 5000);
-
     const isMobile =
       (typeof window !== "undefined" &&
         window.matchMedia &&
         window.matchMedia("(pointer:coarse)").matches) ||
       (typeof window !== "undefined" && window.innerWidth < 768);
-    // Mobile particle count <= 50% of desktop (P2-09)
     const Q = isMobile ? 0.45 : 1.0;
     const WHITE = new THREE.Color(1, 1, 1);
     const _tint = new THREE.Color();
@@ -602,8 +477,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       if (white > 0) _tint.lerp(WHITE, white);
       return [_tint.r * bright, _tint.g * bright, _tint.b * bright];
     }
-
-    // Particle buffers
     const EDGE_BASE = 1000;
     const B = {
       pos: [] as number[],
@@ -619,7 +492,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       n: 0,
       ranges: [] as Array<{ node: number; s: number; e: number }>,
     };
-
     function push(
       x: number, y: number, z: number,
       r: number, g: number, b: number,
@@ -638,35 +510,26 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       B.star.push(star);
       B.n++;
     }
-
     function span(id: number, fn: () => void) {
       const s = B.n;
       fn();
       B.ranges.push({ node: id, s, e: B.n });
     }
-
     const UPV = new THREE.Vector3(0, 1, 0);
     const V = new THREE.Vector3();
     const W = new THREE.Vector3();
     const mixA = new THREE.Color();
     const mixB = new THREE.Color();
-
-    // 1. Generate particles for 14 major genre nebulae cores & dust clouds
     graphData.clusters.forEach((c, ci) => {
       const core = graphData.byId[`${c.id}-core`];
       if (!core) return;
       const R = c.spiral ? 92 : 78;
-
       span(core.idx, () => {
-        // Radiant luminous cluster heart aura
         push(core.pos.x, core.pos.y, core.pos.z, 1.0, 0.98, 0.92, 26, Math.random() * 100, core.year, 0, core.idx, ci, 1);
         const coreAuraColor = tint(c.color, 0.15, 1.25, 0);
         push(core.pos.x, core.pos.y, core.pos.z, coreAuraColor[0], coreAuraColor[1], coreAuraColor[2], 48, Math.random() * 100, core.year, 0, core.idx, ci, 0);
-
-        // High-density stellar nursery: organic ring / eye distribution rather than a single solid clump (空心气眼与有机流光)
         const nurseryN = Math.round(85 * Q);
         for (let i = 0; i < nurseryN; i++) {
-          // Hollow central eye: distribution peaks at r = 8 ~ 26, avoiding an opaque solid clump in the center
           const rn = 7.5 + Math.pow(Math.random(), 1.25) * (R * 0.32);
           const an = Math.random() * Math.PI * 2;
           const yn = gauss() * (R * 0.10);
@@ -674,29 +537,22 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           const tcCore = tint(c.color, 0.25, 0.95, (Math.random() - 0.5) * 0.05);
           push(V.x, V.y, V.z, tcCore[0], tcCore[1], tcCore[2], 2.8 + Math.random() * 2.6, Math.random() * 100, core.year, 0, core.idx, ci, Math.random() < 0.35 ? 1 : 0);
         }
-
-        // Main cluster dust envelope with dramatic density waves and dark void spaces (疏密悬殊的气态星际网络)
         const nd = Math.round(720 * Q);
         for (let i = 0; i < nd; i++) {
           const tArm = Math.random();
           const armIdx = i % 3;
           const armAngle = armIdx * (Math.PI * 2 / 3) + tArm * 3.8 + ci * 1.1;
           const r = 8 + Math.pow(tArm, 1.15) * (R * 1.25) + gauss() * 6.0;
-          
-          // Density wave void filtering: produces organic filaments with balanced transparency
           const densityRidge = Math.sin(armAngle * 2.2 + r * 0.048);
           if (densityRidge < -0.55 && Math.random() < 0.45) {
             continue;
           }
-
           const yv = gauss() * (R * 0.26) * (1.0 + densityRidge * 0.25);
           V.set(Math.cos(armAngle) * r, yv, Math.sin(armAngle) * r).add(core.pos);
           const rr = Math.random();
           const tc = tint(c.color, clamp(1 - rr, 0.05, 0.55), 0.72 + Math.random() * 0.55, (Math.random() - 0.5) * 0.08);
           push(V.x, V.y, V.z, tc[0], tc[1], tc[2], 2.2 + Math.random() * 3.2, Math.random() * 100, core.year, 0, core.idx, ci);
         }
-
-        // Outlying faint stellar halo
         const nh = Math.round(220 * Q);
         for (let i = 0; i < nh; i++) {
           V.set(gauss(), gauss() * 0.4, gauss()).multiplyScalar(R * 1.65).add(core.pos);
@@ -705,8 +561,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         }
       });
     });
-
-    // 2. Generate particles for individual Subgenre Stars & Micro-nebulae
     graphData.nodes.forEach((n) => {
       if (n.type !== "sub") return;
       const c = graphData.clusters.find((cl) => cl.id === n.cluster);
@@ -714,26 +568,10 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       const ci = graphData.clusters.indexOf(c);
       const isHero = n.idx % 5 === 0;
       const prominence = isHero ? 1.0 : 0.65;
-
       span(n.idx, () => {
-        // Bright primary subgenre star
-        push(
-          n.pos.x, n.pos.y, n.pos.z,
-          1, 0.98, 0.90,
-          isHero ? 11.0 : 7.0,
-          Math.random() * 100, n.year, 0, n.idx, ci, 1
-        );
-
-        // Core star aura halo
+        push(n.pos.x, n.pos.y, n.pos.z, 1, 0.98, 0.90, isHero ? 11.0 : 7.0, Math.random() * 100, n.year, 0, n.idx, ci, 1);
         const haloColor = tint(c.color, 0.15, 1.10, 0);
-        push(
-          n.pos.x, n.pos.y, n.pos.z,
-          haloColor[0], haloColor[1], haloColor[2],
-          isHero ? 26 : 16,
-          Math.random() * 100, n.year, 0, n.idx, ci, 1
-        );
-
-        // Hero subgenre spangle sparks
+        push(n.pos.x, n.pos.y, n.pos.z, haloColor[0], haloColor[1], haloColor[2], isHero ? 26 : 16, Math.random() * 100, n.year, 0, n.idx, ci, 1);
         if (isHero) {
           const spangleCount = Math.round(6 * Q);
           for (let k = 0; k < spangleCount; k++) {
@@ -742,8 +580,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
             push(W.x, W.y, W.z, spkCol[0], spkCol[1], spkCol[2], 2.2 + Math.random() * 1.4, Math.random() * 100, n.year, 0, n.idx, ci, 1);
           }
         }
-
-        // Surrounding micro-nebula stardust
         const nd = Math.round(45 * Q);
         for (let i = 0; i < nd; i++) {
           V.set(gauss(), gauss(), gauss()).multiplyScalar(13 * prominence).add(n.pos);
@@ -752,8 +588,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         }
       });
     });
-
-    // 3. Origin Singularity particles
     const originNode = graphData.byId["origin"];
     span(originNode.idx, () => {
       push(0, 0, 0, 1, 0.95, 0.85, 28, 0, 0, 0, originNode.idx, -1, 1);
@@ -766,8 +600,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         push(gauss() * 30, gauss() * 30, gauss() * 30, 0.65, 0.55, 0.38, 52, Math.random() * 100, 0, 0, originNode.idx, -1);
       }
     });
-
-    // 4. Gravitational filaments static dust
     graphData.edges.forEach((e) => {
       const fromCluster = graphData.clusters.find((cl) => cl.id === e.from.cluster);
       const toCluster = graphData.clusters.find((cl) => cl.id === e.to.cluster);
@@ -777,7 +609,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       const clI = toCluster ? graphData.clusters.indexOf(toCluster) : -1;
       const bright = e.note ? 1.45 : e.kind === "inner" ? 0.95 : 1.15;
       const bornAttr = e.born - 8;
-
       span(EDGE_BASE + e.i, () => {
         const nPts = e.pts.length;
         for (let k = 0; k < nPts; k++) {
@@ -796,14 +627,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         }
       });
     });
-
-    // 5. Deep space background stars, Milky Way River, Island Galaxies, and Vast Nebular Fogs
-    const heroCols = [
-      [0.85, 0.92, 1.0],
-      [1.0, 0.94, 0.8],
-      [1.0, 0.86, 0.84],
-      [0.82, 0.95, 1.0],
-    ];
+    const heroCols = [[0.85, 0.92, 1.0], [1.0, 0.94, 0.8], [1.0, 0.86, 0.84], [0.82, 0.95, 1.0]];
     const nb = Math.round(2600 * Q);
     for (let i = 0; i < nb; i++) {
       V.set(gauss(), gauss(), gauss()).normalize().multiplyScalar(700 + Math.random() * 850);
@@ -815,8 +639,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         push(V.x, V.y, V.z, 0.78 + w * 0.2, 0.83 + w * 0.13, 0.96, 0.7 + Math.random() * 1.7, Math.random() * 100, 0, 0, -1, -1, 0);
       }
     }
-
-    // Grand Milky Way River (银河主轴星带)
     const ax = new THREE.Vector3(0.62, 0.3, -0.72).normalize();
     const c0 = new THREE.Vector3(-430, 190, 320);
     const p1 = new THREE.Vector3().crossVectors(ax, UPV).normalize();
@@ -839,8 +661,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       V.copy(c0).addScaledVector(ax, t).addScaledVector(p1, gauss() * 58).addScaledVector(p2, gauss() * 20);
       push(V.x, V.y, V.z, 0.05, 0.07, 0.13, 26 + Math.random() * 46, Math.random() * 100, 0, 0, -1, -1, 0);
     }
-
-    // Distant Island Galaxies (远方岛状星系)
     const galaxies = [
       [ 820,  260, -700, 26, 0.72, 0.78, 0.95, 60],
       [-900, -180,  500, 34, 0.95, 0.85, 0.72, 70],
@@ -857,8 +677,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         push(V.x, V.y, V.z, g[4] * 0.4, g[5] * 0.4, g[6] * 0.4, 0.9 + Math.random() * 1.1, Math.random() * 100, 0, 0, -1, -1, 0);
       }
     });
-
-    // 8 Vast Atmospheric Nebular Fogs (宏大深空星际云气)
     const fogs = [
       [-560, -280, -360, 0.030, 0.042, 0.095],
       [ 640,  200, -460, 0.020, 0.062, 0.075],
@@ -874,8 +692,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         push(f[0] + gauss() * 90, f[1] + gauss() * 90, f[2] + gauss() * 90, f[3], f[4], f[5], 120 + Math.random() * 70, Math.random() * 100, 0, 0, -1, -1, 0);
       }
     });
-
-    // 6. Flowing pulse packets (all contiguous at the end of B buffer - P2-06 per-frame upload <= 64KB)
     const flowStartIndex = B.n;
     graphData.edges.forEach((e) => {
       const fromCluster = graphData.clusters.find((cl) => cl.id === e.from.cluster);
@@ -884,7 +700,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       const ct = toCluster ? toCluster.color : 0xD8B988;
       const target = e.to;
       const clI = toCluster ? graphData.clusters.indexOf(toCluster) : -1;
-
       e.flowIdx = [];
       span(EDGE_BASE + e.i, () => {
         for (let k = 0; k < e.flowN; k++) {
@@ -901,8 +716,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       });
     });
     const flowCount = B.n - flowStartIndex;
-
-    // Create BufferGeometry
     const geo = new THREE.BufferGeometry();
     function mkA(arr: number[], sz: number, dynamic = false) {
       const a = new THREE.BufferAttribute(new Float32Array(arr), sz);
@@ -920,7 +733,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     geo.setAttribute("aStar", mkA(B.star, 1, false));
     const modeAttr = mkA(B.mode, 1, true);
     geo.setAttribute("aMode", modeAttr);
-
     const uniforms = {
       uTime: { value: 0 },
       uYear: { value: Y_MAX },
@@ -930,27 +742,13 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       uSelectedCluster: { value: -1 },
       uSelectedNode: { value: -1 },
     };
-
-    const mat = new THREE.ShaderMaterial({
-      uniforms,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexShader: VSH,
-      fragmentShader: FSH,
-    });
+    const mat = new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VSH, fragmentShader: FSH });
     const points = new THREE.Points(geo, mat);
     points.frustumCulled = false;
     scene.add(points);
-
-    // 6. Dual Reticle Ring & Shockwave
     function glowMat(op: number) {
       return new THREE.ShaderMaterial({
-        uniforms: {
-          uScale: uniforms.uScale,
-          uColor: { value: new THREE.Color(1.0, 0.85, 0.6) },
-          uOpacity: { value: op },
-        },
+        uniforms: { uScale: uniforms.uScale, uColor: { value: new THREE.Color(1.0, 0.85, 0.6) }, uOpacity: { value: op } },
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
@@ -958,7 +756,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         fragmentShader: RET_F,
       });
     }
-
     const RING_N = 64, IN_N = 36, RN = RING_N + IN_N, SHOCK_N = 48;
     const ringGeo = new THREE.BufferGeometry();
     const ringPos = new Float32Array(RN * 3);
@@ -968,7 +765,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     const shockPos = new Float32Array(SHOCK_N * 3);
     const shockAng = new Float32Array(SHOCK_N);
     const shockSize = new Float32Array(SHOCK_N);
-
     for (let i = 0; i < RN; i++) {
       ringAng[i] = (i / RN) * Math.PI * 2;
       if (i < RING_N) ringSize[i] = i % 16 === 0 ? 2.6 : 0.9 + Math.random() * 0.6;
@@ -978,7 +774,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       shockAng[i] = (i / SHOCK_N) * Math.PI * 2;
       shockSize[i] = 1.4;
     }
-
     ringGeo.setAttribute("position", new THREE.BufferAttribute(ringPos, 3).setUsage(THREE.DynamicDrawUsage));
     ringGeo.setAttribute("aSize", new THREE.BufferAttribute(ringSize, 1));
     const ringMat = glowMat(0.55);
@@ -986,7 +781,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     ringPts.frustumCulled = false;
     ringPts.visible = false;
     scene.add(ringPts);
-
     shockGeo.setAttribute("position", new THREE.BufferAttribute(shockPos, 3).setUsage(THREE.DynamicDrawUsage));
     shockGeo.setAttribute("aSize", new THREE.BufferAttribute(shockSize, 1));
     const shockMat = glowMat(0.5);
@@ -994,11 +788,8 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     shockPts.frustumCulled = false;
     shockPts.visible = false;
     scene.add(shockPts);
-
-    // Camera orbit controls state
     const orbit = { theta: 0.9, phi: 1.12, radius: 960, target: new THREE.Vector3() };
     const vel = { t: 0, p: 0 };
-
     threeRef.current = {
       renderer,
       scene,
@@ -1034,8 +825,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       flowCount,
       pendingPick: false,
     };
-
-    // Resize handler (P0-14: container bounds instead of window; P2-09: mobile DPR cap)
     const handleResize = () => {
       const w = containerRef.current ? containerRef.current.clientWidth : window.innerWidth;
       const h = containerRef.current ? containerRef.current.clientHeight : (window.innerHeight - 64);
@@ -1056,17 +845,10 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       resizeObserver.observe(containerRef.current);
     }
     handleResize();
-
-    // Helper for canvas relative coordinates
     const getCanvasCoords = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
-      return {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-      };
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
-
-    // Node raycast picker (P2-07: uses currentYearRef and zero-allocation project)
     const pickNode = (mx: number, my: number) => {
       if (mx < 0 || my < 0) return null;
       let best: NebulaNode | null = null;
@@ -1085,8 +867,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       }
       return best;
     };
-
-    // Pointer events
     const handlePointerDown = (e: PointerEvent) => {
       const th = threeRef.current;
       if (!th) return;
@@ -1105,7 +885,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         canvas.setPointerCapture(e.pointerId);
       } catch (err) {}
     };
-
     const handlePointerMove = (e: PointerEvent) => {
       const th = threeRef.current;
       if (!th) return;
@@ -1133,7 +912,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           th.vel.p = -dy * k * 0.4;
           th.mx = pt.x;
           th.my = pt.y;
-          // While dragging or rotating, completely skip hover detection (P2-08)
           return;
         }
       }
@@ -1141,13 +919,11 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       th.my = pt.y;
       th.pendingPick = true;
     };
-
     const handlePointerUp = (e: PointerEvent) => {
       const th = threeRef.current;
       if (!th) return;
       th.pointers.delete(e.pointerId);
       if (th.pointers.size < 2) th.pinch = null;
-
       if (th.down && !th.down.moved && e.type === "pointerup") {
         const clicked = pickNode(th.mx, th.my);
         if (clicked) {
@@ -1158,7 +934,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
             selectNode(clicked, true);
           }
         } else {
-          // Deselect node on clicking empty space
           setSelectedNode(null);
           setIsCardOpen(false);
           th.uniforms.uSelectedNode.value = -1;
@@ -1169,7 +944,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       }
       if (th.pointers.size === 0) th.down = null;
     };
-
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
       const th = threeRef.current;
@@ -1178,26 +952,20 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       th.fly = null;
       th.orbit.radius = clamp(th.orbit.radius * (1 + e.deltaY * 0.0011), 100, 2800);
     };
-
     canvas.addEventListener("pointerdown", handlePointerDown);
     canvas.addEventListener("pointermove", handlePointerMove);
     canvas.addEventListener("pointerup", handlePointerUp);
     canvas.addEventListener("pointercancel", handlePointerUp);
     canvas.addEventListener("wheel", handleWheel, { passive: false });
-
-    // Main animation loop
     const flowTmp = new THREE.Vector3();
     const posArr = geo.attributes.position.array as Float32Array;
     let prev = performance.now();
-
-    // WebGL Context Loss & Recovery Guard (P1-04)
     const handleContextLost = (e: Event) => {
       e.preventDefault();
       if (threeRef.current) {
         cancelAnimationFrame(threeRef.current.animId);
       }
     };
-
     const handleContextRestored = () => {
       if (threeRef.current) {
         const dom = threeRef.current.renderer.domElement;
@@ -1206,11 +974,8 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         threeRef.current.animId = requestAnimationFrame(renderLoop);
       }
     };
-
     canvas.addEventListener("webglcontextlost", handleContextLost, false);
     canvas.addEventListener("webglcontextrestored", handleContextRestored, false);
-
-    // Tab visibility change: pause RAF when hidden to preserve GPU/battery (P1-04)
     const handleVisibilityChange = () => {
       const th = threeRef.current;
       if (!th) return;
@@ -1222,22 +987,17 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
-
     const renderLoop = (now: number) => {
       const th = threeRef.current;
       if (!th) return;
       th.animId = requestAnimationFrame(renderLoop);
-
       const dt = Math.min((now - prev) / 1000, 0.05);
       prev = now;
       const time = now / 1000;
-
       const prefersReducedMotion =
         typeof window !== "undefined" &&
         (document.documentElement.classList.contains("reduced-motion") ||
           window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-
-      // Dynamic performance monitoring & auto-downgrade (P2-09)
       if (dt > 0.040) {
         slowFrameCountRef.current++;
         if (slowFrameCountRef.current > 60 && !hasDowngradedRef.current) {
@@ -1247,8 +1007,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       } else {
         slowFrameCountRef.current = Math.max(0, slowFrameCountRef.current - 1);
       }
-
-      // Timeline automated replay (P2-07: direct DOM updates without React re-render)
       if (yearPlayRef.current) {
         yearPlayRef.current.t += dt * 1000;
         const p = clamp(yearPlayRef.current.t / yearPlayRef.current.dur, 0, 1);
@@ -1263,8 +1021,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           setIsPlayingYear(false);
         }
       }
-
-      // Camera motion update (P2-19: reduced motion stops idle drift & breathing)
       if (th.fly) {
         th.fly.t += dt / th.fly.dur;
         const k = th.fly.ease(Math.min(th.fly.t, 1));
@@ -1277,7 +1033,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         th.orbit.phi = clamp(th.orbit.phi + th.vel.p, 0.2, Math.PI - 0.2);
         th.vel.t *= 0.93;
         th.vel.p *= 0.93;
-        // Idle drifting rotation & living camera breathing
         if (!prefersReducedMotion && performance.now() - th.lastInteract > 4000) {
           th.idleRamp = Math.min(th.idleRamp + dt / 3, 1);
           th.orbit.theta += dt * 0.018 * th.idleRamp;
@@ -1286,11 +1041,8 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           th.idleRamp = 0;
         }
       }
-
-      // Subtle breathing in camera distance when idle
       const idleBreathingR = (!prefersReducedMotion && !th.fly) ? Math.sin(now * 0.0008) * 4.5 * th.idleRamp : 0;
       const currentRadius = th.orbit.radius + idleBreathingR;
-
       th.camera.position.set(
         th.orbit.target.x + currentRadius * Math.sin(th.orbit.phi) * Math.cos(th.orbit.theta),
         th.orbit.target.y + currentRadius * Math.cos(th.orbit.phi),
@@ -1298,8 +1050,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       );
       th.camera.lookAt(th.orbit.target);
       th.camera.updateMatrixWorld();
-
-      // Flowing edge pulse packets: serene, calm cosmic flow (星系间流动更慢更梦幻)
       for (let e = 0; e < graphData.edges.length; e++) {
         const ed = graphData.edges[e];
         ed.clock += dt * ed.speed * 0.42;
@@ -1316,16 +1066,12 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           }
         }
       }
-
-      // Per-frame upload optimization: only update contiguous flow packet buffer range (P2-06 <= 64KB)
       const posAttr = geo.attributes.position as any;
       if (posAttr.clearUpdateRanges && posAttr.addUpdateRange) {
         posAttr.clearUpdateRanges();
         posAttr.addUpdateRange(th.flowStartIndex * 3, th.flowCount * 3);
       }
       posAttr.needsUpdate = true;
-
-      // Hover detection scheduled inside rAF (P2-08)
       if (th.pendingPick && !th.down) {
         th.pendingPick = false;
         const hovered = pickNode(th.mx, th.my);
@@ -1336,8 +1082,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           th.uniforms.uHoverNode.value = hovered ? hovered.idx : -1;
         }
       }
-
-      // Reticle rings and shockwave
       const curSel = selectedNodeRef.current;
       if (curSel) {
         th.ringPts.visible = true;
@@ -1347,7 +1091,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         const m = th.camera.matrixWorld.elements;
         const rx = m[0], ry = m[1], rz = m[2];
         const ux = m[4], uy = m[5], uz = m[6];
-
         for (let i = 0; i < RN; i++) {
           let a: number, rr: number;
           if (i < RING_N) {
@@ -1365,8 +1108,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         }
         th.ringGeo.attributes.position.needsUpdate = true;
         th.ringMat.uniforms.uOpacity.value = 0.4 + 0.25 * (0.5 + 0.5 * Math.sin(t * 1.8));
-
-        // Shockwave expansion
         const st = (now - th.selectTime) / 900;
         if (st >= 0 && st < 1) {
           th.shockPts.visible = true;
@@ -1389,8 +1130,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         th.ringPts.visible = false;
         th.shockPts.visible = false;
       }
-
-      // Update 3D projected HTML labels (P2-07: map iteration without querySelectorAll; P2-11: translate3d)
       const labelsBox = labelsContainerRef.current;
       if (labelsBox) {
         const selCluster = selectedClusterRef.current;
@@ -1398,9 +1137,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         const curSel = selectedNodeRef.current;
         const w = labelsBox.clientWidth || window.innerWidth;
         const h = labelsBox.clientHeight || (window.innerHeight - 64);
-
         if (!selCluster) {
-          // 1. Cluster overview labels
           coreElementsMapRef.current.forEach((el, coreId) => {
             const node = graphData.byId[coreId];
             if (!node) {
@@ -1420,10 +1157,8 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
             el.style.transform = `translate3d(${s.x}px, ${s.y - 28}px, 0) translate(-50%, -100%)`;
           });
         } else {
-          // 2. Subgenre 3D labels
           const hasFocus = Boolean(curHover || curSel);
           const focusedId = curHover ? curHover.id : curSel ? curSel.id : null;
-
           subElementsMapRef.current.forEach((el, subId) => {
             const node = graphData.byId[subId];
             if (!node || node.cluster !== selCluster.id) {
@@ -1456,8 +1191,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
             el.style.pointerEvents = phoneSurfaceRef.current ? "none" : "auto";
           });
         }
-
-        // 3. Pin target anchor
         const pinEl = pinRef.current;
         if (pinEl) {
           if (curSel) {
@@ -1472,8 +1205,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
             pinEl.style.display = "none";
           }
         }
-
-        // 4. Hover tag tooltip
         const tagEl = tagRef.current;
         if (tagEl) {
           if (curHover && (!curSel || curSel.id !== curHover.id)) {
@@ -1489,13 +1220,10 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           }
         }
       }
-
       th.uniforms.uTime.value = prefersReducedMotion ? 0 : time;
       renderer.render(scene, camera);
     };
-
     threeRef.current.animId = requestAnimationFrame(renderLoop);
-
     return () => {
       window.removeEventListener("resize", handleResize);
       if (resizeObserver) resizeObserver.disconnect();
@@ -1519,8 +1247,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       }
     };
   }, [graphData, project, selectMajorCluster, selectNode]);
-
-  // Timeline year scrubber (P2-07: ref and direct DOM updates without React re-render)
   const handleTimelineChange = (year: number) => {
     currentYearRef.current = year;
     if (yearBadgeRef.current) {
@@ -1533,7 +1259,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       threeRef.current.uniforms.uYear.value = year;
     }
   };
-
   const handleToggleReplay = () => {
     if (isPlayingYear) {
       yearPlayRef.current = null;
@@ -1547,8 +1272,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       setLiveAnnouncement(t("galaxy_announce_replay_evolution"));
     }
   };
-
-  // Keyboard Accessibility: Esc key closes modal / card or resets cluster (P2-16)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -1564,7 +1287,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isCardOpen, selectedNode, selectedCluster, selectMajorCluster]);
-
   if (webglError || displayMode === "list") {
     return (
       <ExploreListView
@@ -1579,24 +1301,10 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       />
     );
   }
-
-  // A-07: dvh tracks the mobile URL bar; 100vh left a strip of the canvas hidden
-  // behind browser chrome on phones.
   return (
     <div ref={containerRef} className="relative w-full h-[calc(100dvh-64px)] overflow-hidden bg-[#04060a] select-none text-[#eae6dc]">
       {/* 3D WebGL Canvas */}
-      <canvas
-        ref={canvasRef}
-        /**
-         * The galaxy is a picture, so it says so and describes itself. Its labels and its list are rendered as real DOM
-         * beside it (`labelsContainerRef` below), which is what a screen reader reads; this role stops the canvas being
-         * announced as nothing at all.
-         */
-        role="img"
-        aria-label={t("galaxy_canvas_label")}
-        className="absolute inset-0 w-full h-full block cursor-grab active:cursor-grabbing"
-      />
-
+      <canvas ref={canvasRef} role="img" aria-label={t("galaxy_canvas_label")} className="absolute inset-0 w-full h-full block cursor-grab active:cursor-grabbing" />
       {/* 3D Projected Screen Labels Container */}
       <div ref={labelsContainerRef} className="absolute inset-0 pointer-events-none overflow-hidden z-10">
         {/* Major Clusters Overview Labels */}
@@ -1617,13 +1325,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                 selectMajorCluster(c);
               }}
               aria-label={`${c.name} ${c.en}`}
-              /**
-               * Visual only on a phone. These labels are projected onto the canvas and anchored by
-               * their bottom edge (`translate(-50%, -100%)`), so they cannot be grown without moving
-               * the text — and measured at 390×664 they were 39×29 px, i.e. not tappable anyway. The
-               * phone picks a cluster from the chips row or the list view (`galaxy_switch_list`),
-               * both of which are real 44 px controls; here the label stays a label.
-               */
               tabIndex={isMobile ? -1 : undefined}
               aria-hidden={isMobile || undefined}
               style={{ opacity: 0 }}
@@ -1634,20 +1335,16 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
               <b className="block font-light text-xs sm:text-[13px] tracking-[0.32em] text-[#eae6dc]/80 group-hover:text-white drop-shadow-[0_0_12px_rgba(0,0,0,0.9)] transition-colors">
                 {c.name}
               </b>
-              <em className="block not-italic font-[Space_Grotesk] font-medium text-[8.5px] tracking-[0.25em] text-[#d8b988]/80 group-hover:text-accent transition-colors">
-                {c.en}
-              </em>
+              <em className="block not-italic font-[Space_Grotesk] font-medium text-[8.5px] tracking-[0.25em] text-[#d8b988]/80 group-hover:text-accent transition-colors">{c.en}</em>
             </button>
           );
         })}
-
         {/* Selected Cluster: 3D Floating Subgenre Constellation Labels (clean, dot-free, non-intrusive) */}
         {selectedCluster && clusterSubgenres.map((sub) => {
           const isCurrentActive = selectedNode?.id === sub.id;
           const isHovered = hoveredNode?.id === sub.id;
           const isHighlighted = isCurrentActive || isHovered;
           const displayName = isZh ? (sub.zhName || sub.name) : (sub.en || sub.name);
-
           return (
             <button
               type="button"
@@ -1673,7 +1370,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                 if (th) th.uniforms.uHoverNode.value = -1;
               }}
               style={{ opacity: 0 }}
-              /* Same as the cluster labels above: a projected label, not a phone target. */
               tabIndex={isMobile ? -1 : undefined}
               aria-hidden={isMobile || undefined}
               className={`nlab-sub absolute select-none text-left transition-opacity duration-150 bg-transparent border-0 p-0 outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg ${
@@ -1700,25 +1396,15 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
             </button>
           );
         })}
-
         {/* Dynamic Target Pin Ring */}
         <div ref={pinRef} className="absolute pointer-events-none hidden -translate-x-1/2 -translate-y-1/2">
           <div className="w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#d8b988] shadow-[0_0_16px_rgba(216,185,136,0.6)] animate-pulse" />
         </div>
-
         {/* Floating Hover Tooltip Tag */}
         <div ref={tagRef} className="absolute pointer-events-none hidden whitespace-nowrap z-30">
           {hoveredNode && (
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#06090f]/90 border border-[#eae6dc]/20 backdrop-blur-md shadow-2xl">
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{
-                  backgroundColor:
-                    hoveredNode.type === "origin"
-                      ? "#d8b988"
-                      : graphData.clusters.find((c) => c.id === hoveredNode.cluster)?.hexColor || "#f5b73d",
-                }}
-              />
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: hoveredNode.type === "origin" ? "#d8b988" : graphData.clusters.find((c) => c.id === hoveredNode.cluster)?.hexColor || "#f5b73d", }} />
               <span className="text-xs font-semibold text-white">{hoveredNode.name}</span>
               {hoveredNode.year > 0 && (
                 <span className="text-[10px] font-mono text-[#d8b988]">{hoveredNode.year}</span>
@@ -1730,10 +1416,8 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           )}
         </div>
       </div>
-
       {/* Radial Vignette Veil */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_50%_48%,transparent_62%,rgba(2,3,6,0.35)_100%)]" />
-
       {/* Top Left: Masthead */}
       <div className="absolute top-5 left-6 z-20 pointer-events-auto flex items-start gap-4">
         <div className="hidden sm:flex flex-col gap-1 border-r border-[#eae6dc]/15 pr-3 text-[10px] font-light tracking-[0.35em] text-[#eae6dc]/55 uppercase">
@@ -1742,9 +1426,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         </div>
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-light tracking-[0.25em] text-[#eae6dc] drop-shadow-[0_0_20px_rgba(216,185,136,0.35)] m-0 font-[Space_Grotesk]">
-              {t("galaxy_title")}
-            </h1>
+            <h1 className="text-2xl sm:text-3xl font-light tracking-[0.25em] text-[#eae6dc] drop-shadow-[0_0_20px_rgba(216,185,136,0.35)] m-0 font-[Space_Grotesk]">{t("galaxy_title")}</h1>
             {onOpenHelp && (
               <button
                 type="button"
@@ -1786,10 +1468,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                   <List className="w-3 h-3" />
                   <span>{isSubgenresPanelOpen ? t("galaxy_close_subgenres") : t("galaxy_open_subgenres")}</span>
                 </button>
-                <button
-                  onClick={() => selectMajorCluster(null)}
-                  className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-[#eae6dc]/80 hover:text-white transition-colors"
-                >
+                <button onClick={() => selectMajorCluster(null)} className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-[#eae6dc]/80 hover:text-white transition-colors">
                   {t("galaxy_back_overview")}
                 </button>
               </>
@@ -1799,7 +1478,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           </div>
         </div>
       </div>
-
       {/* Top Center: Major Nebula Quick Switcher Chips */}
       <div className="absolute top-[4.85rem] left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[92vw] overflow-x-auto no-scrollbar flex items-center gap-1.5 bg-[#080b12]/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
         <button
@@ -1831,10 +1509,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                 boxShadow: isSelected ? `0 0 14px ${c.hexColor}80` : undefined,
               }}
             >
-              <span
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: isSelected ? "#000" : c.hexColor }}
-              />
+              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: isSelected ? "#000" : c.hexColor }} />
               <span>{isZh ? c.name : c.en}</span>
             </button>
           );
@@ -1849,15 +1524,12 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           <span className="hidden sm:inline">{t("galaxy_list_view")}</span>
         </button>
       </div>
-
       {/* Top Right: Era Timeline (纪元 1850 - 2025) (P2-07: ref-based DOM updates) */}
       <div className="absolute top-6 right-6 z-20 pointer-events-auto flex flex-col items-end text-right">
         <div ref={yearBadgeRef} className="text-3xl sm:text-4xl font-bold font-[Space_Grotesk] tabular-nums text-[#eae6dc] drop-shadow-[0_0_24px_rgba(216,185,136,0.35)] leading-none">
           {Y_MAX}
         </div>
-        <div className="text-[10px] tracking-[0.4em] text-[#eae6dc]/50 mt-1 uppercase">
-          {t("galaxy_era_timeline")}
-        </div>
+        <div className="text-[10px] tracking-[0.4em] text-[#eae6dc]/50 mt-1 uppercase">{t("galaxy_era_timeline")}</div>
         <div className="w-48 sm:w-56 mt-2 relative py-1 cursor-pointer">
           <input
             ref={yearSliderRef}
@@ -1871,9 +1543,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           />
         </div>
         <div className="flex items-center gap-3 mt-1 text-xs text-[#eae6dc]/50">
-          <span className="text-[9.5px] tracking-wider">
-            {t("galaxy_drag_era")}
-          </span>
+          <span className="text-[9.5px] tracking-wider">{t("galaxy_drag_era")}</span>
           <button
             onClick={handleToggleReplay}
             className={`${isMobile ? "w-11 h-11" : "w-7 h-7"} rounded-full border border-[#eae6dc]/20 flex items-center justify-center transition-colors ${
@@ -1886,13 +1556,10 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           </button>
         </div>
       </div>
-
       {/* Left Bottom: Major Clusters Legend (Overview Mode) (P2-15: semantic button) */}
       {!selectedCluster && (
         <div className="absolute bottom-8 left-6 z-20 pointer-events-auto hidden md:flex flex-col gap-1 bg-[#05070c]/70 backdrop-blur-md p-3.5 rounded-xl border border-[#eae6dc]/15 shadow-2xl max-h-[48vh] overflow-y-auto no-scrollbar">
-          <div className="text-[10px] tracking-[0.4em] text-[#eae6dc]/45 uppercase pb-1 border-b border-[#eae6dc]/10 mb-1">
-            {t("galaxy_nebulae")}
-          </div>
+          <div className="text-[10px] tracking-[0.4em] text-[#eae6dc]/45 uppercase pb-1 border-b border-[#eae6dc]/10 mb-1">{t("galaxy_nebulae")}</div>
           {graphData.clusters.map((c) => (
             <button
               type="button"
@@ -1906,14 +1573,11 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                 style={{ backgroundColor: c.hexColor, boxShadow: `0 0 8px ${c.hexColor}` }}
               />
               <span className="text-xs">{isZh ? c.name : c.en}</span>
-              <span className="text-[9.5px] font-[Space_Grotesk] tracking-wider opacity-60 ml-auto">
-                {isZh ? c.en : c.name}
-              </span>
+              <span className="text-[9.5px] font-[Space_Grotesk] tracking-wider opacity-60 ml-auto">{isZh ? c.en : c.name}</span>
             </button>
           ))}
         </div>
       )}
-
       {/* Bottom Center: Operational Hint */}
       {!selectedCluster && (
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-center text-xs text-[#eae6dc]/50 tracking-[0.2em] font-light hidden lg:block bg-[#05070c]/60 px-4 py-1.5 rounded-full border border-[#eae6dc]/10 backdrop-blur-sm">
@@ -1922,7 +1586,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           </>
         </div>
       )}
-
       {/* Bottom Floating Trigger: Expand Subgenre Branch Panel (默认隐藏状态，可点击展开) */}
       {selectedCluster && !isSubgenresPanelOpen && (
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 pointer-events-auto animate-fade-in">
@@ -1933,14 +1596,11 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
             <div className="relative flex items-center justify-center w-2.5 h-2.5 shrink-0">
               <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: selectedCluster.hexColor, boxShadow: `0 0 8px ${selectedCluster.hexColor}` }} />
             </div>
-            <span className="font-semibold tracking-tight whitespace-nowrap">
-              {t("galaxy_explore_subgenres", { count: clusterSubgenres.length })}
-            </span>
+            <span className="font-semibold tracking-tight whitespace-nowrap">{t("galaxy_explore_subgenres", { count: clusterSubgenres.length })}</span>
             <ChevronUp className="w-3.5 h-3.5 text-[#d8b988] group-hover:-translate-y-0.5 transition-transform" />
           </button>
         </div>
       )}
-
       {/* Selected Major Cluster: Subgenre Constellation Showcase Panel (清晰美观呈现大曲风下的各种子曲风) */}
       {selectedCluster && isSubgenresPanelOpen && (
         <div className="absolute bottom-6 inset-x-4 sm:inset-x-6 z-30 pointer-events-auto bg-[#080c16]/95 backdrop-blur-2xl border border-white/[0.1] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] p-4 sm:p-5 flex flex-col gap-3.5 max-h-[48vh] overflow-hidden animate-slide-up">
@@ -1948,7 +1608,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-3 min-w-0">
               {/* Luminous Cluster Gem */}
-              <div 
+              <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border shadow-md"
                 style={{
                   backgroundColor: `${selectedCluster.hexColor}20`,
@@ -1967,12 +1627,9 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                     {t("galaxy_subgenres_count", { count: clusterSubgenres.length })}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-400 mt-1 line-clamp-1 max-w-2xl font-normal leading-relaxed">
-                  {selectedCluster.desc[language]}
-                </p>
+                <p className="text-xs text-zinc-400 mt-1 line-clamp-1 max-w-2xl font-normal leading-relaxed">{selectedCluster.desc[language]}</p>
               </div>
             </div>
-
             {/* Controls & Return */}
             <div className="flex items-center gap-2 shrink-0">
               {/* Filter search in cluster */}
@@ -1986,7 +1643,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                   className="w-36 lg:w-44 pl-8 pr-2.5 py-1.5 text-xs bg-white/[0.04] border border-white/[0.1] rounded-xl text-white placeholder:text-zinc-500 focus:outline-none focus:border-accent transition-colors"
                 />
               </div>
-
               {/* View mode toggle */}
               <div className="flex items-center bg-white/[0.04] border border-white/[0.08] rounded-xl p-0.5">
                 <button
@@ -2004,7 +1660,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                   <Grid className="w-3.5 h-3.5" />
                 </button>
               </div>
-
               {/* Collapse Subgenres Panel Button */}
               <button
                 onClick={() => setIsSubgenresPanelOpen(false)}
@@ -2014,7 +1669,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                 <ChevronDown className="w-3.5 h-3.5 text-accent" />
                 <span className="whitespace-nowrap">{t("fold")}</span>
               </button>
-
               <button
                 onClick={() => selectMajorCluster(null)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-xs text-zinc-300 hover:text-white transition-all shadow-sm"
@@ -2025,16 +1679,9 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
               </button>
             </div>
           </div>
-
           {/* Subgenres Cards Showcase */}
           <div className="overflow-y-auto no-scrollbar max-h-[32vh]">
-            <div
-              className={
-                viewMode === "rail"
-                  ? "flex items-stretch gap-3.5 overflow-x-auto no-scrollbar pb-1.5 min-w-max"
-                  : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 pb-1.5"
-              }
-            >
+            <div className={ viewMode === "rail" ? "flex items-stretch gap-3.5 overflow-x-auto no-scrollbar pb-1.5 min-w-max" : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 pb-1.5" }>
               {filteredSubgenres.map((sub) => {
                 const isCurrentActive = selectedNode?.id === sub.id;
                 return (
@@ -2064,10 +1711,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                         {/* Luminous Glow Micro Indicator */}
                         <div className="flex items-center gap-1.5 min-w-0">
                           <div className="relative flex items-center justify-center w-3 h-3 shrink-0">
-                            <span
-                              className="absolute w-2.5 h-2.5 rounded-full opacity-35"
-                              style={{ backgroundColor: selectedCluster.hexColor }}
-                            />
+                            <span className="absolute w-2.5 h-2.5 rounded-full opacity-35" style={{ backgroundColor: selectedCluster.hexColor }} />
                             <span
                               className="relative w-1.5 h-1.5 rounded-full"
                               style={{
@@ -2076,40 +1720,26 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                               }}
                             />
                           </div>
-                          <span className="text-[10px] font-mono text-zinc-400 truncate tracking-wide">
-                            {sub.genre?.origin_place ? sub.genre.origin_place[language] : selectedCluster.name}
-                          </span>
+                          <span className="text-[10px] font-mono text-zinc-400 truncate tracking-wide">{sub.genre?.origin_place ? sub.genre.origin_place[language] : selectedCluster.name}</span>
                         </div>
-
                         {/* Year & BPM metrics pill */}
                         <div className="flex items-center gap-1 font-mono text-[10px] shrink-0">
-                          <span className="px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-accent font-semibold">
-                            {sub.year > 0 ? sub.year : "ROOT"}
-                          </span>
+                          <span className="px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-accent font-semibold">{sub.year > 0 ? sub.year : "ROOT"}</span>
                           {sub.bpm && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.06] text-zinc-400">
-                              {sub.bpm} BPM
-                            </span>
+                            <span className="px-1.5 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.06] text-zinc-400">{sub.bpm} BPM </span>
                           )}
                         </div>
                       </div>
-
                       {/* Title & Subtitle */}
                       <div className="flex flex-col gap-0.5">
                         <h3 className="text-sm font-bold text-white tracking-tight truncate group-hover:text-accent transition-colors font-[Space_Grotesk]">
                           {isZh ? (sub.zhName || sub.name) : (sub.en || sub.name)}
                         </h3>
-                        <div className="text-[11px] text-zinc-400 truncate font-normal tracking-normal">
-                          {isZh ? (sub.en || sub.name) : (sub.zhName || sub.name)}
-                        </div>
+                        <div className="text-[11px] text-zinc-400 truncate font-normal tracking-normal">{isZh ? (sub.en || sub.name) : (sub.zhName || sub.name)}</div>
                       </div>
-
                       {/* Curated Description Snippet */}
-                      <p className="text-[11px] text-zinc-400/90 line-clamp-2 mt-2 leading-relaxed font-normal">
-                        {sub.desc[language] || sub.artists}
-                      </p>
+                      <p className="text-[11px] text-zinc-400/90 line-clamp-2 mt-2 leading-relaxed font-normal">{sub.desc[language] || sub.artists}</p>
                     </div>
-
                     {/* Pro Action Buttons */}
                     <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-white/[0.06]">
                       <button
@@ -2122,7 +1752,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                         <Compass className="w-3 h-3 text-[#d8b988]" />
                         <span className="whitespace-nowrap">{t("galaxy_focus")}</span>
                       </button>
-
                       <div className="flex items-center gap-1.5">
                         {sub.genre && (
                           <button
@@ -2158,7 +1787,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           </div>
         </div>
       )}
-
       {/* Right Drawer: Genre Dossier Card (`#card`) */}
       {selectedNode && isCardOpen && (
         <aside
@@ -2173,7 +1801,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
             >
               <X className="w-4 h-4" />
             </button>
-
             {/* Chip Header */}
             <div className="flex items-center gap-2 mb-3">
               <span
@@ -2197,25 +1824,14 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                   })}
               </span>
             </div>
-
             {/* Title */}
             <h2 className="text-2xl sm:text-3xl font-normal tracking-wide text-white m-0 font-[Space_Grotesk] drop-shadow-[0_0_20px_rgba(216,185,136,0.25)]">
               {isZh ? selectedNode.name : selectedNode.en}
             </h2>
-            <div className="font-[Space_Grotesk] text-xs font-medium tracking-wider text-[#d8b988] mt-1 mb-3">
-              {isZh ? selectedNode.en : selectedNode.name}
-            </div>
-
+            <div className="font-[Space_Grotesk] text-xs font-medium tracking-wider text-[#d8b988] mt-1 mb-3">{isZh ? selectedNode.en : selectedNode.name}</div>
             {/* Year & Place */}
             <div className="flex items-center gap-2 text-xs text-text-sub mb-4 pb-3 border-b border-[#1f222a]">
-              <span>
-                {t("galaxy_origin_label", {
-                  value:
-                    selectedNode.year > 0
-                      ? t("galaxy_origin_year", { year: selectedNode.year })
-                      : t("galaxy_origin_prerecording"),
-                })}
-              </span>
+              <span>{t("galaxy_origin_label", { value: selectedNode.year > 0 ? t("galaxy_origin_year", { year: selectedNode.year }) : t("galaxy_origin_prerecording") })}</span>
               {selectedNode.genre?.origin_place && (
                 <>
                   <span>·</span>
@@ -2223,12 +1839,8 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
                 </>
               )}
             </div>
-
             {/* Description */}
-            <p className="text-xs sm:text-sm font-light leading-relaxed text-[#eae6dc]/85 mb-5">
-              {selectedNode.desc[language]}
-            </p>
-
+            <p className="text-xs sm:text-sm font-light leading-relaxed text-[#eae6dc]/85 mb-5">{selectedNode.desc[language]}</p>
             {/* Lineage Chain */}
             {(() => {
               const lin = lineageOf(selectedNode);
@@ -2241,75 +1853,51 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
               if (parents.length === 0) return null;
               return (
                 <div className="mb-5">
-                  <span className="block text-[9.5px] tracking-[0.3em] text-text-dim uppercase mb-2">
-                    {t("galaxy_lineage")}
-                  </span>
+                  <span className="block text-[9.5px] tracking-[0.3em] text-text-dim uppercase mb-2">{t("galaxy_lineage")}</span>
                   <div className="flex items-center gap-1.5 flex-wrap text-xs text-[#eae6dc]">
                     {parents.map((par) => (
                       <React.Fragment key={par.id}>
-                        <button
-                          onClick={() => selectNode(par, true)}
-                          className="hover:text-[#d8b988] underline underline-offset-4 decoration-dashed transition-colors"
-                        >
-                          {isZh ? par.name : par.en}
-                        </button>
+                        <button onClick={() => selectNode(par, true)} className="hover:text-[#d8b988] underline underline-offset-4 decoration-dashed transition-colors">{isZh ? par.name : par.en}</button>
                         <span className="text-[#d8b988]/60 text-xs">⟶</span>
                       </React.Fragment>
                     ))}
-                    <span className="font-bold text-accent">
-                      {isZh ? selectedNode.name : selectedNode.en}
-                    </span>
+                    <span className="font-bold text-accent">{isZh ? selectedNode.name : selectedNode.en}</span>
                   </div>
                 </div>
               );
             })()}
-
             {/* Sub-branches */}
             {selectedNode.children.length > 0 && (
               <div className="mb-5">
-                <span className="block text-[9.5px] tracking-[0.3em] text-text-dim uppercase mb-2">
-                  {t("galaxy_evolutionary_branches")}
-                </span>
+                <span className="block text-[9.5px] tracking-[0.3em] text-text-dim uppercase mb-2">{t("galaxy_evolutionary_branches")}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedNode.children.map((k) => (
-                    <button
-                      key={k.id}
-                      onClick={() => selectNode(k, true)}
-                      className="px-2.5 py-1 rounded bg-[#13161f] hover:bg-[#1f2330] border border-[#242735] hover:border-[#d8b988] text-xs text-[#eae6dc] transition-colors"
-                    >
+                    <button key={k.id} onClick={() => selectNode(k, true)} className="px-2.5 py-1 rounded bg-[#13161f] hover:bg-[#1f2330] border border-[#242735] hover:border-[#d8b988] text-xs text-[#eae6dc] transition-colors">
                       {isZh ? k.name : k.en}
                     </button>
                   ))}
                 </div>
               </div>
             )}
-
             {/* Sound design & Chords */}
             {selectedNode.genre && (
               <div className="mb-5 p-3.5 rounded-xl bg-[#0a0d14] border border-[#1d2029] space-y-2">
                 <div className="text-xs text-[#a0a5b2] leading-relaxed">
-                  <span className="text-[#d8b988] font-semibold mr-1">
-                    {t("galaxy_sound_design")}
-                  </span>
+                  <span className="text-[#d8b988] font-semibold mr-1">{t("galaxy_sound_design")}</span>
                   {selectedNode.genre.sound_design[language]}
                 </div>
                 {selectedNode.genre.common_chords.length > 0 && (
                   <div className="text-xs text-[#a0a5b2] leading-relaxed">
-                    <span className="text-[#45e0c9] font-semibold mr-1">
-                      {t("galaxy_common_chords")}
-                    </span>
+                    <span className="text-[#45e0c9] font-semibold mr-1">{t("galaxy_common_chords")}</span>
                     <code className="font-mono text-accent">{selectedNode.genre.common_chords.join(" → ")}</code>
                   </div>
                 )}
               </div>
             )}
-
             {/* Representative tracks */}
             {selectedNode.genre?.representative_tracks && selectedNode.genre.representative_tracks.length > 0 && (
               <div className="mb-5">
-                <span className="block text-[9.5px] tracking-[0.3em] text-text-dim uppercase mb-2">
-                  {t("galaxy_key_artists")}
-                </span>
+                <span className="block text-[9.5px] tracking-[0.3em] text-text-dim uppercase mb-2">{t("galaxy_key_artists")}</span>
                 <div className="space-y-1.5">
                   {selectedNode.genre.representative_tracks.slice(0, 4).map((t, i) => (
                     <div key={i} className="flex justify-between items-center text-xs py-1 border-b border-[#171920]">
@@ -2323,7 +1911,6 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
               </div>
             )}
           </div>
-
           {/* Action Dock */}
           <div className="pt-4 border-t border-[#1f222a] flex items-center gap-2 mt-4">
             {selectedNode.genre && (
@@ -2351,5 +1938,4 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     </div>
   );
 };
-
 export default GalaxyView;

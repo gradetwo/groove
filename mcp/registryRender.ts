@@ -1,8 +1,3 @@
-/**
- * ⭐ **The render, audition and stem tools, gathered out of the registry grab bag.**
- *
- * ⚠️ Moved, not rewritten; helpers come from `./toolKit`.
- */
 import path from "node:path";
 import { legatoGapNote, legatoGapsFor } from "../src/data/legatoGaps";
 import { chordChangeReattackNote, chordChangeReattacks } from "../src/data/stringTechniques";
@@ -12,7 +7,6 @@ import { HEADLESS_POINTER_SENTENCE, headlessParameterDescription, renderBudgetSe
 import { auditionInstrumentNote, renderStems } from "./render/worker";
 import { ToolDefinition, failure } from "./toolKit";
 import { z } from "zod";
-
 export const RENDER_TOOLS: ToolDefinition[] = [
   {
     name: "render_instrument_note",
@@ -66,25 +60,12 @@ export const RENDER_TOOLS: ToolDefinition[] = [
     },
     handler: async (args, ctx) => {
       try {
-        /**
-         * ⭐ **The span the other two arrangement tools take, so a part can be judged on a passage rather than the whole
-         * piece.** It travels through the same notes-map seam (`flattenMcpArrangement`'s range), so this is not a second
-         * definition of what a span means; with no span the call is byte for byte what it was.
-         */
         const range =
           args.startBar !== undefined && args.endBar !== undefined
             ? { startBar: args.startBar as number, endBar: args.endBar as number }
             : undefined;
         const { flattened, bars } = flattenMcpArrangement(String(args.arrangementId), range);
-        /**
-         * ⭐ **The cold start says something** (MCP deep test of v2.35.9: the first render took **126 s** for 14.6 s of
-         * audio, "用戶視角接近卡死"). Everything before the engine exists is silent: the child process, `chromium.launch()`
-         * and the app's module graph — and for a short piece that silence *is* the render. `ProgressReporter.report`'s own
-         * doc calls this case out ("`total` is omitted … **a cold start**, before a context exists"), so this is the call it
-         * was written for: one phase, at budget 0, before the waiting begins.
-         */
         ctx?.progress?.report(0, "starting the render engine — a first render in this session also starts a browser, which is the slow part");
-
         const patternToRender = args.dry === true ? makeDryPattern(flattened.pattern) : flattened.pattern;
         const effectsToRender = args.dry === true
           ? makeDryEffectsOverrides(effectsOverridesForRender(String(args.arrangementId)))
@@ -101,34 +82,10 @@ export const RENDER_TOOLS: ToolDefinition[] = [
           ...(ctx?.progress ? { progress: ctx?.progress } : {}),
         });
         const audioLanes = result.audioLanes;
-        /**
-         * ⭐ **The arrangement's own problems travel with the stems too.** `render_arrangement` has carried them as
-         * `arrangementProblems` since the starter-content report; the stems reply did not, so "this track sounds through
-         * the built-in synth preset, and here is the sampler call that would sound a real instrument" was visible in the
-         * mix reply and invisible in the per-track one — exactly the asymmetry the arrangement problems exist to remove.
-         */
         const summary = summariseArrangement(String(args.arrangementId), getMcpArrangement(String(args.arrangementId))!);
-        /**
-         * ⭐ **The seams in a sustained part are reported with the stems, which is where a part is judged on its own.**
-         *
-         * A string bed whose notes end exactly where the next chord begins sounds detached, and the three numbers that
-         * decide it — `startBeats`, `lengthBeats` and the next `startBeats` — were already in the arrangement. This says
-         * so once, in the reply that exists for listening to one part at a time, and **changes nothing**: the notes are
-         * the composer's, and a diagnostic that edited them would be deciding the music.
-         */
         const arrangement = getMcpArrangement(String(args.arrangementId))!;
         const legatoGaps = legatoGapsFor(arrangement);
         const legatoNote = legatoGapNote(legatoGaps);
-        /**
-         * ⭐ **And the other half of a sustained part's join: where it overlaps and still re-attacks.**
-         *
-         * `legatoGaps` reports the chords that fail to reach the next one. The owner's own project reports **nothing**
-         * there — its chords are held 8.5 beats and are 8 beats apart, so every one is still sounding when the next
-         * begins — and the owner still heard the strings break, at an instant that measures to a chord change. The
-         * distinction the ear was making is that **overlap is not legato**: a note that starts its own attack re-strikes
-         * however much it overlaps. This travels beside `legatoGaps` for the same reason it does: it is a diagnostic
-         * about the composer's notes, and it changes nothing.
-         */
         const reattacks = chordChangeReattacks(arrangement, arrangement.bpm ?? 120);
         const reattackNote = chordChangeReattackNote(reattacks);
         return {

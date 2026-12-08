@@ -1,31 +1,9 @@
-/**
- * ⭐ **The note tools, split out of `registryArrangement` to keep that file under its measured ceiling.**
- *
- * Nothing changed but the address: these five tools add, remove, move, resize and report on an arrangement's notes, and every one of them
- * reads or writes `notesByTrack`. They live here so the timeline, track and import tools in `registryArrangement` are not pushed over the
- * 1500-line bucket by work that belongs together anyway. The registry spreads both modules into the same array, so the surface a caller
- * sees is identical.
- */
 import { z } from "zod";
 import { failure } from "./toolKit";
 import type { ToolDefinition } from "./toolKit";
 import { addMcpNote, addMcpTrackNotes, moveMcpNote, quantizeMcpNoteLengths, removeMcpNote, setMcpNoteLength, setMcpNoteVelocity, transposeMcpNotes, varyMcpNotes } from "./arrangement";
 import { getMcpArrangement } from "./arrangement";
 import { noteName } from "../src/data/pitchTruth";
-
-/**
- * ⭐ **The delta reply: what changed, not the arrangement.**
- *
- * The independent evaluation measured one `add_arrangement_notes` returning **182,065 bytes (~45,500 tokens)** on an
- * eight-track, 900-note arrangement, growing linearly with the piece, because every note-edit reply carried the whole
- * arrangement as `summary`. Reproduced here: 32-note batches climbed ~5 KB each. A caller that edits one note and pays
- * for the entire arrangement is the shape this fixes.
- *
- * The default is the **delta** — the arrangement's identity, its length, and one entry per track with a **count** rather
- * than an array — and `verbose: true` still returns exactly what it always did, so nothing that needed the full dump
- * lost it. `requested`, `problems`, the pitch ranges and `widenedTrackRange` travel in both, because they are the
- * fields a caller acts on ("the lane declined my notes", "this call reached past the range").
- */
 function noteReply(result: unknown, verbose: boolean | undefined): unknown {
   if (verbose === true) return result;
   const r = result as {
@@ -53,13 +31,10 @@ function noteReply(result: unknown, verbose: boolean | undefined): unknown {
     ...(r?.addedPitchRange === undefined ? {} : { addedPitchRange: r.addedPitchRange }),
     ...(r?.trackPitchRange === undefined ? {} : { trackPitchRange: r.trackPitchRange }),
     ...(r?.widenedTrackRange === undefined ? {} : { widenedTrackRange: r.widenedTrackRange }),
-    /** ⭐ What the call actually changed, so a batch caller does not have to remember the before-count (section 6). */
     ...(r?.changedNotes === undefined ? {} : { changedNotes: r.changedNotes }),
     note: "full note lists omitted; pass verbose: true for the previous reply",
   };
 }
-
-
 export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
   {
     name: "add_arrangement_notes",
@@ -71,26 +46,12 @@ export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
       arrangementId: z.string(),
       verbose: z.boolean().optional().describe("return the arrangement's full note lists as before; omitted, the reply is a delta"),
       trackId: z.string().describe("the lane to add to; `fx` and `folder` lanes decline notes"),
-      notes: z
-        .array(
-          z.object({
-            pitch: z.number().int().min(0).max(127),
-            startBeats: z.number().min(0),
-            lengthBeats: z.number().min(0),
-            velocity: z.number().min(0).max(127),
-          })
-        )
-        .min(1)
+      notes: z .array(z.object({ pitch: z.number().int().min(0).max(127), startBeats: z.number().min(0), lengthBeats: z.number().min(0), velocity: z.number().min(0).max(127) })) .min(1)
         .describe("the notes to add, in any order"),
     },
     handler: (args) => {
       try {
         const notes = args.notes as readonly { pitch: number; startBeats: number; lengthBeats: number; velocity: number }[];
-        /**
-         * ⭐ **The track's range is read *before* the notes land.** Reading it afterwards would make `widenedTrackRange` always false: the
-         * new notes are already inside the range being compared with, so the question "did this call reach further" could never be answered
-         * yes. The criterion in `arrangementNoteAbilities.test.ts` is what caught that.
-         */
         const before = (getMcpArrangement(String(args.arrangementId))?.notesByTrack ?? {})[String(args.trackId)] ?? [];
         let priorLow = Number.POSITIVE_INFINITY;
         let priorHigh = Number.NEGATIVE_INFINITY;
@@ -99,15 +60,6 @@ export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
           if (note.pitch > priorHigh) priorHigh = note.pitch;
         }
         const result = addMcpTrackNotes(String(args.arrangementId), String(args.trackId), notes as never);
-        /**
-         * ⭐ **The pitch range the call wrote, and the track's own range afterwards, reported together.**
-         *
-         * A wrong octave is the mistake this catches, and catching it here is what makes the reply useful: the whole part arrives at once, so
-         * the range is in hand at the moment it is written rather than at the next listen. It is a report and nothing else -- a range that
-         * widens the track is stated, never refused, because a part that reaches past its neighbours is a choice a composer may be making on
-         * purpose. Both bounds are found by looping: a spread over a few hundred thousand pitches overflows the stack, and that is exactly the
-         * kind of part this tool exists for.
-         */
         let addedLow = notes[0]!.pitch;
         let addedHigh = notes[0]!.pitch;
         for (const note of notes) {
@@ -124,19 +76,8 @@ export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
         return noteReply({
           ...result,
           requested: notes.length,
-          addedPitchRange: {
-            lowest: addedLow,
-            highest: addedHigh,
-            lowestName: noteName(addedLow),
-            highestName: noteName(addedHigh),
-          },
-          trackPitchRange: {
-            lowest,
-            highest,
-            lowestName: noteName(lowest),
-            highestName: noteName(highest),
-          },
-          /** ⭐ True when this call is what made the track reach further, in either direction. An empty track cannot be widened. */
+          addedPitchRange: { lowest: addedLow, highest: addedHigh, lowestName: noteName(addedLow), highestName: noteName(addedHigh) },
+          trackPitchRange: { lowest, highest, lowestName: noteName(lowest), highestName: noteName(highest) },
           widenedTrackRange:
             before.length > 0 && (addedLow < priorLow || addedHigh > priorHigh),
         }, args.verbose === true);
@@ -145,7 +86,6 @@ export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
       }
     },
   },
-
   {
     name: "add_arrangement_note",
     title: "Write a note",
@@ -175,7 +115,6 @@ export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
       }
     },
   },
-
   {
     name: "remove_arrangement_note",
     title: "Remove a note",
@@ -196,7 +135,6 @@ export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
       }
     },
   },
-
   {
     name: "move_arrangement_note",
     title: "Move a note",
@@ -224,7 +162,6 @@ export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
       }
     },
   },
-
   {
     name: "set_arrangement_note_velocity",
     title: "Change one note's velocity",
@@ -307,15 +244,6 @@ export const ARRANGEMENT_NOTE_TOOLS: ToolDefinition[] = [
       semitones: z.number().int().describe("positive raises, negative lowers"),
     },
     handler: (args) =>
-      noteReply(
-        transposeMcpNotes(
-          String(args.arrangementId),
-          String(args.trackId),
-          Number(args.fromBeats),
-          Number(args.toBeats),
-          Number(args.semitones)
-        ),
-        args.verbose === true
-      ),
+      noteReply(transposeMcpNotes(String(args.arrangementId), String(args.trackId), Number(args.fromBeats), Number(args.toBeats), Number(args.semitones)), args.verbose === true),
   },
 ];

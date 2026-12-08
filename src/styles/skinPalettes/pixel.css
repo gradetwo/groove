@@ -1,15 +1,3 @@
-/**
- * Skin palette source: "pixel" — 8-bit / 像素 (8-bit pixel art).
- *
- * **A source, not a stylesheet.** Nothing imports this file, so no selector here ever ships to a
- * browser: it is the one place the skin's values are written, and `scripts/desktop_skins.mjs` reads
- * it (`npm run skins:gen` writes, `npm run check:skins` verifies) to derive the desktop's `--d-*`
- * palette. See `minimal.css` for why the palette moved out of the deleted phone shell.
- *
- * One of the two dark skins. The accent is a mint that reads on the indigo ground and carries the
- * near-black `--m-on-gold`; antialiasing is deliberately off (`font-smooth: never`) so the pixel
- * faces stay crisp.
- */
 :root[data-skin="pixel"] {
   --m-bg: #10121c;
   --m-card: #1a1d2e;

@@ -5,7 +5,6 @@ import { techniqueSwitchFor, type KeyswitchState } from "./keyswitch";
 import { isAbsolutePath, samplePathRelativeToProgram } from "./defaultPath";
 import type { SfzRegion, SwitchGate } from "./parse";
 import type { SampleAsset } from "../../data/sampleCatalogue";
-
 export interface ResolvedInstrumentNote {
   samplePath: string;
   rootKey: number;
@@ -25,14 +24,7 @@ export interface ResolvedInstrumentNote {
   switchLabel?: string;
   sourcePath?: string;
 }
-
-export interface InstrumentResolution {
-  ok: boolean;
-  note?: ResolvedInstrumentNote;
-  reason?: string;
-  regions: SfzRegion[];
-}
-
+export interface InstrumentResolution { ok: boolean; note?: ResolvedInstrumentNote; reason?: string; regions: SfzRegion[]; }
 export function loopModeOf(value: string | undefined): "loop_continuous" | "loop_sustain" | "one_shot" | "no_loop" | undefined {
   if (value === undefined) return undefined;
   switch (value.trim().toLowerCase()) {
@@ -48,20 +40,17 @@ export function loopModeOf(value: string | undefined): "loop_continuous" | "loop
       return undefined;
   }
 }
-
 function loopFrameOf(value: string | undefined): number | undefined {
   const trimmed = value?.trim();
   if (trimmed === undefined || !/^\d+$/.test(trimmed)) return undefined;
   const parsed = Number.parseInt(trimmed, 10);
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
-
 function asInt(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
-
 interface ProgramFacts {
   text: string;
   regions: SfzRegion[];
@@ -76,11 +65,9 @@ interface ProgramFacts {
   noteCache: Map<number, InstrumentResolution>;
   techniqueCache: Map<string, Map<number, InstrumentResolution>>;
 }
-
 const programFactsByAsset = new WeakMap<object, ProgramFacts>();
 let lastAssetRef: object | undefined;
 let lastFactsRef: ProgramFacts | undefined;
-
 function getCachedProgram(asset: object): ProgramFacts | undefined {
   if (asset === lastAssetRef) return lastFactsRef;
   const f = programFactsByAsset.get(asset);
@@ -90,7 +77,6 @@ function getCachedProgram(asset: object): ProgramFacts | undefined {
   }
   return f;
 }
-
 function buildPlayableIndex(playable: SfzRegion[]): (SfzRegion[] | undefined)[] {
   const byKey: (SfzRegion[] | undefined)[] = new Array(128);
   for (let i = 0; i < playable.length; i++) {
@@ -108,7 +94,6 @@ function buildPlayableIndex(playable: SfzRegion[]): (SfzRegion[] | undefined)[] 
   }
   return byKey;
 }
-
 function programFactsFor(
   asset: object,
   sfzText: string,
@@ -147,20 +132,12 @@ function programFactsFor(
   if (sources === undefined) { programFactsByAsset.set(asset, facts); lastAssetRef = asset; lastFactsRef = facts; }
   return facts;
 }
-
 export function resolveInstrumentNote(
   asset: Pick<SampleAsset, "assetId" | "sfz">,
   sfzText: string,
   note: number,
-  options?: {
-    velocity?: number;
-    nth?: number;
-    sources?: ReadonlyArray<{ from: number; to: number; file: string }>;
-    technique?: string;
-    keyswitch?: KeyswitchState;
-  }
+  options?: { velocity?: number; nth?: number; sources?: ReadonlyArray<{ from: number; to: number; file: string }>; technique?: string; keyswitch?: KeyswitchState; }
 ): InstrumentResolution {
-  // Ultra-fast O(1) monomorphic hot path: MRU program + flat 128x128 note/velocity LUT
   if (
     asset === lastAssetRef &&
     lastFactsRef !== undefined &&
@@ -182,7 +159,6 @@ export function resolveInstrumentNote(
   if (!sfzText) {
     return { ok: false, regions: [], reason: `instrument "${asset.assetId}" has empty SFZ text` };
   }
-
   const cachedProgram = opts.sources === undefined ? getCachedProgram(asset) : undefined;
   const canCache = opts.sources === undefined && opts.keyswitch === undefined;
   const vel = opts.velocity ?? 100;
@@ -201,10 +177,8 @@ export function resolveInstrumentNote(
       return { ok: false, regions: [], reason: `instrument "${asset.assetId}" has empty SFZ text` };
     }
   }
-
   const facts = cachedProgram !== undefined && cachedProgram.text === sfzText ? cachedProgram : programFactsFor(asset, sfzText, opts.sources);
   const { regions, audible, playable, playableByKey, regionBySample, switchDefault, controlValues } = facts;
-
   const useFlat = canCache && validRange && opts.technique === undefined && !facts.hasRoundRobin;
   const flatIdx = (note << 7) | vel;
   let cacheBucket: Map<number, InstrumentResolution> | undefined;
@@ -223,28 +197,24 @@ export function resolveInstrumentNote(
     const hit = cacheBucket.get(cacheKey);
     if (hit !== undefined) return hit;
   }
-
   if (regions.length === 0) {
     return { ok: false, regions, reason: `instrument "${asset.assetId}" defines no regions` };
   }
   if (audible.length === 0) {
     return { ok: false, regions, reason: `instrument "${asset.assetId}" has ${regions.length} region(s) and none of them sound at the controller values the file declares` };
   }
-
   const chosen = opts.technique === undefined ? undefined : techniqueSwitchFor(audible, opts.technique);
   if (chosen !== undefined && !chosen.ok) {
     const fail: InstrumentResolution = { ok: false, regions, reason: `instrument "${asset.assetId}": ${chosen.reason}` };
     if (useFlat) facts.flatNoteCache[flatIdx] = fail; else if (cacheBucket) cacheBucket.set(cacheKey, fail);
     return fail;
   }
-
   let gate: SwitchGate | undefined;
   if (opts.keyswitch) {
     const learned = opts.keyswitch.observe(audible, opts.technique);
     if (!learned.ok) return { ok: false, regions, reason: `instrument "${asset.assetId}": ${learned.reason}` };
     gate = opts.keyswitch.gate();
   }
-
   if (playable.length === 0) {
     return {
       ok: false,
@@ -252,27 +222,19 @@ export function resolveInstrumentNote(
       reason: `instrument "${asset.assetId}": every region is gated or triggered away from note-on, so no note can sound; ${audible.length} region(s) read, ${audible.filter((region) => region.trigger === "unknown").length} with a \`trigger\` this project does not know`,
     };
   }
-
   const candidates = note >= 0 && note <= 127 && (note | 0) === note ? (playableByKey[note] ?? []) : playable;
-  const playback = playbackForNote(candidates, note, {
-    ...opts,
-    ...(gate ?? {}),
-    ...(chosen === undefined ? {} : { switch: chosen.switch }),
-    ...(gate === undefined ? { switchDefault } : {}),
-  });
+  const playback = playbackForNote(candidates, note, { ...opts, ...(gate ?? {}), ...(chosen === undefined ? {} : { switch: chosen.switch }), ...(gate === undefined ? { switchDefault } : {}) });
   if (!playback) {
     const fail: InstrumentResolution = { ok: false, regions, reason: playbackGap(playable, note) };
     if (useFlat) facts.flatNoteCache[flatIdx] = fail; else if (cacheBucket) cacheBucket.set(cacheKey, fail);
     return fail;
   }
-
   const answered = regionBySample.get(playback.sample);
   if (answered?.defaultPathProblem) {
     const fail: InstrumentResolution = { ok: false, regions, reason: `instrument "${asset.assetId}": ${answered.defaultPathProblem}` };
     if (useFlat) facts.flatNoteCache[flatIdx] = fail; else if (cacheBucket) cacheBucket.set(cacheKey, fail);
     return fail;
   }
-
   const group = asInt(answered?.opcodes.group);
   const offBy = asInt(answered?.opcodes.off_by);
   const loopMode = loopModeOf(answered?.opcodes.loop_mode);
@@ -281,7 +243,6 @@ export function resolveInstrumentNote(
   const loopEndFrames = loopFrameOf(answered?.opcodes.loop_end);
   const notePolyphony = asInt(answered?.opcodes.note_polyphony);
   const polyphonyCap = notePolyphony !== undefined && notePolyphony > 0 ? notePolyphony : undefined;
-
   let gainScale = 1;
   if (answered) {
     for (const [opcode, value] of Object.entries(answered.opcodes)) {
@@ -295,7 +256,6 @@ export function resolveInstrumentNote(
       gainScale *= (Math.max(0, Math.min(127, cc)) / 127) * (percent / 100);
     }
   }
-
   const result: InstrumentResolution = {
     ok: true,
     regions,
@@ -322,18 +282,10 @@ export function resolveInstrumentNote(
   if (useFlat) facts.flatNoteCache[flatIdx] = result; else if (cacheBucket) cacheBucket.set(cacheKey, result);
   return result;
 }
-
-export interface InstrumentAddresses {
-  programUrl: string;
-  programFallbackUrl?: string;
-  declaredIn?: string;
-  libraryPath?: string;
-}
-
+export interface InstrumentAddresses { programUrl: string; programFallbackUrl?: string; declaredIn?: string; libraryPath?: string; }
 function encodeSamplePath(samplePath: string): string {
   return samplePath.replace(/#/g, "%23").replace(/\?/g, "%3F");
 }
-
 export function sampleAssetForPath(samplePath: string, addresses: InstrumentAddresses): SampleAsset {
   const adjusted =
     addresses.declaredIn === undefined || addresses.libraryPath === undefined || isAbsolutePath(samplePath)
@@ -342,12 +294,5 @@ export function sampleAssetForPath(samplePath: string, addresses: InstrumentAddr
   const escaped = encodeSamplePath(adjusted);
   const primary = new URL(escaped, addresses.programUrl).toString();
   const mirror = addresses.programFallbackUrl ? new URL(escaped, addresses.programFallbackUrl).toString() : undefined;
-  return {
-    assetId: samplePath,
-    name: samplePath,
-    kind: "one-shot",
-    seconds: 0,
-    url: primary,
-    ...(mirror && mirror !== primary ? { fallbackUrl: mirror } : {}),
-  };
+  return { assetId: samplePath, name: samplePath, kind: "one-shot", seconds: 0, url: primary, ...(mirror && mirror !== primary ? { fallbackUrl: mirror } : {}) };
 }

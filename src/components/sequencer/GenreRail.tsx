@@ -1,19 +1,7 @@
 import React, { memo } from "react";
 import { Shuffle } from "lucide-react";
-
-/**
- * A-01: the rail only needs display metadata, so it must not require full `Genre`
- * objects. StudioView feeds it the lightweight `GENRE_INDEX` entries and loads the
- * full genre (with its sequencer pattern) only when a chip is actually clicked.
- * This is what keeps the 14 genre data chunks out of the first paint.
- */
-/**
- * The shape lives in `src/features/sequencer/genreRail.ts`; re-exported so existing importers keep
- * working. Imported as well as re-exported, because this component uses it in its own props.
- */
 import type { GenreRailItem } from "../../features/sequencer/genreRail";
 export type { GenreRailItem };
-
 export interface GenreRailProps {
   currentGenreId: string;
   activeCategoryFilter: string;
@@ -27,7 +15,6 @@ export interface GenreRailProps {
   getGenreAccent: (genre: GenreRailItem) => string;
   getGenreChipTag: (genre: GenreRailItem) => string;
 }
-
 export const GenreRail = memo<GenreRailProps>(function GenreRail({
   currentGenreId,
   activeCategoryFilter,
@@ -52,18 +39,14 @@ export const GenreRail = memo<GenreRailProps>(function GenreRail({
         aria-label={isZh ? "按大类筛选风格" : "Filter genres by category"}
       >
         {categories.map((cat) => (
-          <option key={cat} value={cat}>
-            {cat === "ALL" ? (isZh ? "全部大类 (159)" : "All Categories (159)") : cat}
-          </option>
+          <option key={cat} value={cat}>{cat === "ALL" ? (isZh ? "全部大类 (159)" : "All Categories (159)") : cat}</option>
         ))}
       </select>
-
       {/* Horizontal Scrolling Chips Rail (.rail) */}
       <div className="flex-1 flex gap-2.5 overflow-x-auto py-1 scrollbar-none">
         {railGenres.map((g) => {
           const isCurrent = g.id === currentGenreId;
           const accent = getGenreAccent(g);
-
           return (
             <button
               key={g.id}
@@ -76,7 +59,6 @@ export const GenreRail = memo<GenreRailProps>(function GenreRail({
               }`}
               style={{
                 ["--g" as any]: accent,
-                // The chip's label is type; the chip's own border goes on using `--g`.
                 ["--g-ink" as any]: `color-mix(in srgb, ${accent} 38%, var(--d-ink))`,
               }}
             >
@@ -98,7 +80,6 @@ export const GenreRail = memo<GenreRailProps>(function GenreRail({
           );
         })}
       </div>
-
       {/* Dice Random Button (#dice). 44×44 like every other phone target: it was 36×36. */}
       <button
         onClick={onRandomGenre}

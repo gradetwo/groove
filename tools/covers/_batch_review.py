@@ -1,6 +1,5 @@
 #!/home/crow/.venv/bin/python
 """Automated triage + contact sheets for the genre-cover batch.
-
 Cheap, GPU-free, runs over every finished image. Triage only points at suspects;
 the verdict is the visual review of the contact sheets.
 """
@@ -9,14 +8,10 @@ import json
 import os
 from datetime import datetime, timezone
 from PIL import Image, ImageDraw, ImageFont
-
 Image.MAX_IMAGE_PIXELS = None
-
 COVERS = "/home/crow/music/groove/public/covers"
 REVIEW = os.path.join(COVERS, "_review")
 SKINS = ["default", "minimal", "comic", "soviet", "sovietYears", "pixel"]
-
-# ART_DIRECTION.md section 0.6 / Appendix A palettes.
 PALETTE = {
     "default":     {"ground": "#0b0b14", "ink": "#f3f3f9", "accent": "#5eead4"},
     "minimal":     {"ground": "#fafafa", "ink": "#141414", "accent": "#2358e6"},
@@ -25,8 +20,6 @@ PALETTE = {
     "sovietYears": {"ground": "#f4f1e1", "ink": "#111111", "accent": "#cc0000"},
     "pixel":       {"ground": "#10121c", "ink": "#e8e8f0", "accent": "#4ce0b3"},
 }
-
-# Thresholds. Tuned so none of the 18 approved pilot images are flagged.
 THRESHOLDS = {
     "min_file_bytes": 20000,
     "min_std_luma": 12.0,        # near_blank: luminance std below this ...
@@ -40,22 +33,15 @@ THRESHOLDS = {
     "text_edge_density": 0.30,   # bottom-band edge density suspect
     "text_small_components": 12,
 }
-
-
 def _hex2rgb(value):
     value = value.lstrip("#")
     return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
-
-
 def _hue_light(rgb):
     r, g, b = [c / 255.0 for c in rgb]
     h, l, s = colorsys.rgb_to_hls(r, g, b)
     return h, l, s
-
-
 def palette_distance(rgb, palette):
     """Mean distance from the nearest of the three skin colours, in hue+lightness.
-
     Weighted to punish wrong-lightness (grey cover in a dark skin) and wrong hue.
     """
     h, l, s = _hue_light(rgb)
@@ -69,8 +55,6 @@ def palette_distance(rgb, palette):
         dl = abs(l - pl)
         best = min(best, 0.55 * dl + 0.45 * dh)
     return round(best, 4)
-
-
 def average_hash(img, size=8):
     small = img.convert("L").resize((size, size), Image.LANCZOS)
     px = list(small.getdata())
@@ -80,8 +64,6 @@ def average_hash(img, size=8):
         if v >= avg:
             bits |= (1 << i)
     return bits
-
-
 def dhash(img, size=8):
     small = img.convert("L").resize((size + 1, size), Image.LANCZOS)
     px = list(small.getdata())
@@ -93,8 +75,6 @@ def dhash(img, size=8):
                 bits |= (1 << i)
             i += 1
     return bits
-
-
 def pixdiff(a_img, b_img, grid=16):
     """Mean absolute RGB difference on a coarse grid — a real visual distance."""
     a = a_img.convert("RGB").resize((grid, grid), Image.LANCZOS)
@@ -104,15 +84,10 @@ def pixdiff(a_img, b_img, grid=16):
     for ca, cb in zip(pa, pb):
         total += abs(ca[0] - cb[0]) + abs(ca[1] - cb[1]) + abs(ca[2] - cb[2])
     return round(total / (len(pa) * 3), 2)
-
-
 def hamming(a, b):
     return bin(a ^ b).count("1")
-
-
 def edge_hardness(img):
     """Fraction of adjacent-pixel gradient that is 'hard' (large single-pixel jump).
-
     Pixel art has many full-amplitude edges and near-zero intermediate values.
     """
     g = img.convert("L").resize((512, 512), Image.NEAREST)
@@ -127,8 +102,6 @@ def edge_hardness(img):
                 mid += 1
     total = hard + mid
     return round(hard / total, 4) if total else 0.0
-
-
 def bottom_band_text_suspect(img):
     """Weak heuristic: many small isolated high-contrast components in the bottom band."""
     band = img.convert("L").crop((0, int(img.height * 0.90), img.width, img.height))
@@ -142,8 +115,6 @@ def bottom_band_text_suspect(img):
             if abs(px[x, y] - px[x - 1, y]) > 40:
                 edges += 1
     return round(edges / total, 4) if total else 0.0
-
-
 def measure(path, skin):
     rec = {"flags": [], "metrics": {}}
     if not os.path.exists(path):
@@ -165,7 +136,6 @@ def measure(path, skin):
         return rec
     if size < THRESHOLDS["min_file_bytes"]:
         rec["flags"].append("invalid")
-
     stat = rgb.convert("L").resize((256, 256), Image.LANCZOS)
     px = list(stat.getdata())
     mean = sum(px) / len(px)
@@ -178,7 +148,6 @@ def measure(path, skin):
     })
     if std < THRESHOLDS["min_std_luma"] and unique_colors < THRESHOLDS["max_unique_colors_blank"]:
         rec["flags"].append("near_blank")
-
     small = rgb.resize((64, 64), Image.LANCZOS)
     spx = list(small.getdata())
     mean_rgb = tuple(sum(c[i] for c in spx) / len(spx) for i in range(3))
@@ -189,10 +158,8 @@ def measure(path, skin):
         rec["flags"].append("palette_drift")
     elif dist >= THRESHOLDS["palette_distance_warn"]:
         rec["flags"].append("palette_drift_warn")
-
     rec["metrics"]["ahash"] = average_hash(rgb)
     rec["metrics"]["dhash"] = dhash(rgb)
-
     if skin == "pixel":
         small = rgb.resize((160, 160), Image.LANCZOS)
         uniq160 = len(small.getcolors(maxcolors=1 << 24) or [])
@@ -202,20 +169,13 @@ def measure(path, skin):
         mad = sum(abs(x - y) for x, y in zip(a64, b64)) / len(a64)
         rec["metrics"]["unique_colors_160"] = uniq160
         rec["metrics"]["pixel_roundtrip_mad"] = round(mad, 3)
-        # Report-only evidence: every pixel cover is post-pixelated at 160px by
-        # construction, and low-level metrics do not separate smooth from chunky
-        # reliably (both score ~0.4 MAD). Flag only extreme outliers.
         if uniq160 > THRESHOLDS["pixel_max_unique_smooth"]:
             rec["flags"].append("not_pixelated")
-
     tb = bottom_band_text_suspect(rgb)
     rec["metrics"]["text_band_edge_density"] = tb
     if tb > THRESHOLDS["text_edge_density"]:
         rec["flags"].append("text_or_signature_suspect")
-
     return rec
-
-
 def triage_skin(skin):
     os.makedirs(REVIEW, exist_ok=True)
     skin_dir = os.path.join(COVERS, skin)
@@ -229,9 +189,6 @@ def triage_skin(skin):
         results[g] = rec
         if "ahash" in rec["metrics"]:
             thumbs[g] = path
-
-    # duplicate detection: pixel difference on a coarse grid (aHash alone is too
-    # coarse — dark centred covers collide at hamming<=6 while looking distinct).
     keys = list(thumbs)
     opened = {}
     try:
@@ -258,7 +215,6 @@ def triage_skin(skin):
         if near:
             near.sort(key=lambda p: p[1])
             results[g]["metrics"]["pixdiff_nearest"] = near[:3]
-
     flag_counts = {}
     flagged = {}
     for g, rec in results.items():
@@ -267,7 +223,6 @@ def triage_skin(skin):
             flagged[g] = rec["flags"]
         for f in rec["flags"]:
             flag_counts[f] = flag_counts.get(f, 0) + 1
-
     report = {
         "_header": {
             "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -298,8 +253,6 @@ def triage_skin(skin):
     with open(path, "w") as fh:
         json.dump(report, fh, indent=2)
     return report
-
-
 def _font(size):
     for candidate in (
         "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
@@ -309,8 +262,6 @@ def _font(size):
         if os.path.exists(candidate):
             return ImageFont.truetype(candidate, size)
     return ImageFont.load_default()
-
-
 def contact_sheets(skin, tile=320, cols=8, per_sheet=40, flagged_only_marker=True):
     """One sheet = per_sheet tiles in an 8-column grid, each labelled with its genre id."""
     os.makedirs(REVIEW, exist_ok=True)
@@ -322,7 +273,6 @@ def contact_sheets(skin, tile=320, cols=8, per_sheet=40, flagged_only_marker=Tru
     if os.path.exists(tri_path) and flagged_only_marker:
         with open(tri_path) as fh:
             flagged = json.load(fh).get("flagged", {})
-
     label_h = 30
     pad = 6
     font = _font(20)
@@ -352,8 +302,6 @@ def contact_sheets(skin, tile=320, cols=8, per_sheet=40, flagged_only_marker=Tru
         sheet.save(out, "JPEG", quality=90)
         sheet_paths.append(out)
     return sheet_paths
-
-
 if __name__ == "__main__":
     import sys
     skins = sys.argv[1:] or SKINS

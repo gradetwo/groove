@@ -1,68 +1,11 @@
 #!/usr/bin/env node
-/**
- * Genre timbre-fingerprint baseline measurement (V-10, `AUDIO_QUALITY_AND_SYNTH_PLAN.md`
- * §4.4). For every genre this renders that genre's arranged default pattern through the
- * app's OWN offline renderer (`renderPatternOffline` in `src/audio/WavExporter.ts`) and
- * fingerprints the result with `fingerprintChannels()` from
- * `src/test/helpers/timbre.ts` — the same module the unit suite validates, not a copy.
- * Then it writes `scripts/timbre.baseline.json`.
- *
- * Why a Vite dev server instead of `dist` + a static server: reaching
- * `renderPatternOffline` from a built page would need a test hook shipped in the
- * production bundle, which is exactly what this project forbids. The dev server serves
- * `src/**` as native ES modules, so the page can `await import("/src/audio/WavExporter.ts")`
- * and friends with zero production surface. (Same architecture as
- * `scripts/measure_genre_loudness.mjs`.)
- *
- * WHAT IS MEASURED
- *  - the full `TimbreFingerprint` per genre (`bandDb[13]`, `centroidHz`, `rolloffBand`,
- *    `correlation`, `rmsDb`), spread in unchanged so a new field added to the helper
- *    cannot be silently dropped here;
- *  - `roleChainDigest` — sha256 (16 hex) of `JSON.stringify` of the eight resolved
- *    `resolveTrackInsertForGenre(role, genreId)` chains, so the gate can tell that the
- *    insert defaults moved without re-rendering (the chains are resolved *in the page*
- *    against the real `src/data/genreInsert.ts`; only the hashing is done in Node,
- *    because `node:crypto` is the digest the gate recomputes);
- *  - `instrumentDigest` — the same idea over the genre's declared
- *    `sequencer_pattern.tracks[].instrument` list, plus the raw list itself, so a timbre
- *    change caused by a data edit is attributable to a genre;
- *  - library-level `distinctness` (via the helper's real `fingerprintDistance`) and
- *    `spread` of `centroidHz` / `rmsDb`.
- *
- * Usage:
- *   node scripts/measure_genre_timbre.mjs                    # full run -> timbre.baseline.json
- *   node scripts/measure_genre_timbre.mjs --limit=8          # quick iteration -> timbre.partial.json
- *   node scripts/measure_genre_timbre.mjs --genres=jazz-fusion,reggae --out=scripts/timbre.partial.json
- *   node scripts/measure_genre_timbre.mjs --bars=4 --repeats=3 --port=3160
- *
- * Anti-clobber discipline: a run that does not cover the whole library (either `--limit`
- * or `--genres`) is written to `scripts/timbre.partial.json` by default and the report
- * carries `subset: true` + `limit`, so a subset can never masquerade as the committed
- * baseline. (The loudness script keys this only off `--limit`; keying it off `--genres`
- * too is a deliberate strengthening, because a `--genres` run with the default `--out`
- * would otherwise overwrite the committed baseline.)
- *
- * Port: defaults to 3160, NOT the loudness script's 3150, so the two Chromium render
- * farms can run concurrently; `PORT` is deliberately not consulted for the same reason.
- */
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import {
-  TIMBRE_THRESHOLDS,
-  insertSourceReport,
-  instrumentSourceReport,
-  readGenreIds,
-  readGenreInstruments,
-  readInsertEntries,
-  shortDigest,
-  spreadOf,
-} from "./timbreSource.mjs";
-
+import { TIMBRE_THRESHOLDS, insertSourceReport, instrumentSourceReport, readGenreIds, readGenreInstruments, readInsertEntries, shortDigest, spreadOf } from "./timbreSource.mjs";
 const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
-
 function loadPlaywright() {
   try {
     return require("playwright");
@@ -79,38 +22,23 @@ function loadPlaywright() {
     process.exit(1);
   }
 }
-
 const { chromium } = loadPlaywright();
-
 const argv = process.argv.slice(2);
-/** Accepts both `--flag value` and `--flag=value`. */
 const argValue = (flag, fallback) => {
   const inline = argv.find((a) => a.startsWith(`${flag}=`));
   if (inline) return inline.slice(flag.length + 1);
   const i = argv.indexOf(flag);
   return i !== -1 && argv[i + 1] ? argv[i + 1] : fallback;
 };
-
 const limit = Number(argValue("--limit", "0")) || 0;
-/** Optional explicit genre list (`--genres=a,b,c`) — handy for repeat/noise checks. */
-const genreFilter = (argValue("--genres", "") || "")
-  .split(",")
+const genreFilter = (argValue("--genres", "") || "") .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
 const bars = Math.max(1, Number(argValue("--bars", "3")) || 3);
 const repeats = Math.max(1, Number(argValue("--repeats", "2")) || 2);
 const port = Number(argValue("--port", "3160")) || 3160;
-/** Any run that does not cover the whole library is a subset run. */
 const isSubset = limit > 0 || genreFilter.length > 0;
-const outPath = path.resolve(
-  ROOT,
-  argValue("--out", isSubset ? "scripts/timbre.partial.json" : "scripts/timbre.baseline.json")
-);
-
-/**
- * Source-side ground truth, read before the browser starts so a broken reader fails in
- * milliseconds instead of after a multi-minute render.
- */
+const outPath = path.resolve(ROOT, argValue("--out", isSubset ? "scripts/timbre.partial.json" : "scripts/timbre.baseline.json"));
 const allGenreIds = readGenreIds(ROOT);
 const insertEntries = readInsertEntries(ROOT);
 const sourceInstruments = readGenreInstruments(ROOT);
@@ -122,8 +50,6 @@ if (missingInsertEntries.length > 0) {
   );
   process.exit(1);
 }
-
-/** Renders + fingerprints one genre in the page. Runs inside Chromium, so plain JS. */
 async function measureGenre(page, genreId) {
   return page.evaluate(
     async ({ genreId: id, bars: barsArg, repeats: repeatsArg }) => {
@@ -135,24 +61,15 @@ async function measureGenre(page, genreId) {
         import("/src/data/genreInsert.ts"),
         import("/src/utils/trackUtils.ts"),
       ]);
-
       const genre = genresModule.ALL_GENRES.find((g) => g.id === id);
       if (!genre) throw new Error(`unknown genre id: ${id}`);
-
       const drumKit = trackUtils.getDefaultDrumKitForGenre(genre);
       const fingerprints = [];
       let sampleRate = 0;
       let channelCount = 0;
       let durationSec = 0;
-
       for (let r = 0; r < repeatsArg; r++) {
-        // Same call shape as scripts/measure_genre_loudness.mjs: the arranged genre
-        // pattern, the genre's default drum kit, unity master trim. The mixer defaults
-        // are re-derived each repeat so the renderer never sees a mutated pattern.
-        const buffer = await wav.renderPatternOffline(
-          mixModule.applyGenreMixDefaults(genre.sequencer_pattern, genre.id),
-          { bars: barsArg, drumKit, loudnessTrimDb: 0 }
-        );
+        const buffer = await wav.renderPatternOffline(mixModule.applyGenreMixDefaults(genre.sequencer_pattern, genre.id), { bars: barsArg, drumKit, loudnessTrimDb: 0 });
         const channels = [];
         for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
         fingerprints.push(timbre.fingerprintChannels(channels, buffer.sampleRate));
@@ -160,24 +77,16 @@ async function measureGenre(page, genreId) {
         channelCount = buffer.numberOfChannels;
         durationSec = buffer.duration;
       }
-
-      // The renderer is seeded (V-01), so repeats should be bit-identical. Recording the
-      // spread makes that claim checkable per genre instead of assumed.
       let repeatMaxBandDeltaDb = 0;
       for (let r = 1; r < fingerprints.length; r++) {
         for (let k = 0; k < timbre.TIMBRE_BAND_COUNT; k++) {
-          repeatMaxBandDeltaDb = Math.max(
-            repeatMaxBandDeltaDb,
-            Math.abs(fingerprints[r].bandDb[k] - fingerprints[0].bandDb[k])
-          );
+          repeatMaxBandDeltaDb = Math.max(repeatMaxBandDeltaDb, Math.abs(fingerprints[r].bandDb[k] - fingerprints[0].bandDb[k]));
         }
       }
-
       const roleChains = {};
       for (const role of genreInsert.GENRE_INSERT_ROLES) {
         roleChains[role] = genreInsert.resolveTrackInsertForGenre(role, genre.id);
       }
-
       return {
         fingerprint: fingerprints[0],
         fingerprintCount: fingerprints.length,
@@ -194,16 +103,11 @@ async function measureGenre(page, genreId) {
     { genreId, bars, repeats }
   );
 }
-
-/** Library-level distinctness, computed in the page so the REAL `fingerprintDistance` is used. */
 async function computeDistinctness(page, rows) {
   return page.evaluate(async (rowsArg) => {
-    const { fingerprintDistance, TIMBRE_BAND_COUNT } = await import(
-      "/src/test/helpers/timbre.ts"
-    );
+    const { fingerprintDistance, TIMBRE_BAND_COUNT } = await import("/src/test/helpers/timbre.ts");
     const keys = new Set();
     for (const row of rowsArg) keys.add(row.bandDb.map((v) => v.toFixed(2)).join(","));
-
     let closestPair = null;
     let sum = 0;
     let pairs = 0;
@@ -219,42 +123,25 @@ async function computeDistinctness(page, rows) {
         }
       }
     }
-    return {
-      distinctFingerprints: keys.size,
-      bandCount: TIMBRE_BAND_COUNT,
-      closestPair,
-      meanPairDistance: pairs > 0 ? sum / pairs : 0,
-      maxPairDistance,
-      pairCount: pairs,
-    };
+    return { distinctFingerprints: keys.size, bandCount: TIMBRE_BAND_COUNT, closestPair, meanPairDistance: pairs > 0 ? sum / pairs : 0, maxPairDistance, pairCount: pairs };
   }, rows);
 }
-
 async function listGenreIds(page) {
   return page.evaluate(async () => {
     const { ALL_GENRES } = await import("/src/data/genres/index.ts");
     return ALL_GENRES.map((g) => ({ id: g.id, category: g.category }));
   });
 }
-
 async function readBandGeometry(page) {
   return page.evaluate(async () => {
     const timbre = await import("/src/test/helpers/timbre.ts");
-    return {
-      bandCentresHz: [...timbre.TIMBRE_BAND_CENTRES_HZ],
-      bandCount: timbre.TIMBRE_BAND_COUNT,
-    };
+    return { bandCentresHz: [...timbre.TIMBRE_BAND_CENTRES_HZ], bandCount: timbre.TIMBRE_BAND_COUNT };
   });
 }
-
 function startDevServer() {
   return new Promise((resolve, reject) => {
     const viteBin = path.join(ROOT, "node_modules/vite/bin/vite.js");
-    const child = spawn(process.execPath, [viteBin, "--port", String(port), "--strictPort"], {
-      cwd: ROOT,
-      env: { ...process.env, PORT: String(port) },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = spawn(process.execPath, [viteBin, "--port", String(port), "--strictPort"], { cwd: ROOT, env: { ...process.env, PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     const onData = (chunk) => {
       output += chunk.toString();
@@ -269,7 +156,6 @@ function startDevServer() {
     setTimeout(() => reject(new Error(`vite did not become ready in 60s:\n${output}`)), 60000);
   });
 }
-
 async function waitForServer(url) {
   for (let attempt = 0; attempt < 120; attempt++) {
     try {
@@ -282,7 +168,6 @@ async function waitForServer(url) {
   }
   throw new Error(`dev server never answered at ${url}`);
 }
-
 (async () => {
   const baseUrl = `http://127.0.0.1:${port}`;
   console.log("===============================================================");
@@ -293,12 +178,10 @@ async function waitForServer(url) {
   );
   console.log(`  output: ${path.relative(ROOT, outPath)}${isSubset ? "   (SUBSET run)" : ""}`);
   console.log("===============================================================\n");
-
   const server = await startDevServer();
   const browser = await chromium.launch({ args: ["--no-sandbox"] });
   const results = [];
   const failures = [];
-
   try {
     await waitForServer(baseUrl);
     const context = await browser.newContext();
@@ -306,19 +189,10 @@ async function waitForServer(url) {
     page.on("console", (msg) => {
       if (msg.type() === "error") process.stderr.write(`  [page error] ${msg.text()}\n`);
     });
-    // A bare same-origin document instead of the app shell: the app boots React and a
-    // service worker that can navigate/reload and destroy the evaluate context mid-run.
     await page.route("**/__timbre_probe__.html", (route) =>
-      route.fulfill({
-        contentType: "text/html",
-        body: '<!doctype html><html><head><meta charset="utf-8"><title>groove timbre probe</title></head><body></body></html>',
-      })
+      route.fulfill({ contentType: "text/html", body: '<!doctype html><html><head><meta charset="utf-8"><title>groove timbre probe</title></head><body></body></html>' })
     );
-    await page.goto(`${baseUrl}/__timbre_probe__.html`, {
-      waitUntil: "domcontentloaded",
-      timeout: 60000,
-    });
-
+    await page.goto(`${baseUrl}/__timbre_probe__.html`, { waitUntil: "domcontentloaded", timeout: 60000 });
     const geometry = await readBandGeometry(page);
     let catalog = await listGenreIds(page);
     if (genreFilter.length > 0) {
@@ -332,14 +206,11 @@ async function waitForServer(url) {
       `Measuring ${catalog.length} genre(s), ${geometry.bandCount} bands from ` +
         `${geometry.bandCentresHz[0]} Hz to ${geometry.bandCentresHz[geometry.bandCount - 1]} Hz...\n`
     );
-
     for (const [index, entry] of catalog.entries()) {
       const startedAt = Date.now();
       try {
         const measured = await measureGenre(page, entry.id);
         results.push({ ...entry, ...measured });
-        // Flush progress every few genres: a long run that writes only at the end is
-        // indistinguishable from a hang from the outside, and an interrupted run leaves nothing.
         if (results.length % 5 === 0) {
           fs.writeFileSync(`${outPath}.progress.json`, `${JSON.stringify({ generatedBy: "measure_genre_timbre.mjs", partial: true, done: results.length, total: catalog.length, genres: results }, null, 0)}\n`);
         }
@@ -359,12 +230,7 @@ async function waitForServer(url) {
         );
       }
     }
-
     if (results.length === 0) throw new Error("no genre could be measured");
-
-    // The offline instrument reader must agree with the page's own read of the data, or
-    // the gate would compare a baseline against a misread source and cry wolf. Fail the
-    // measurement rather than write a baseline the gate cannot trust.
     const instrumentMismatches = [];
     for (const result of results) {
       const fromSource = sourceInstruments.get(result.id);
@@ -378,7 +244,6 @@ async function waitForServer(url) {
           `${instrumentMismatches.length} genre(s): ${instrumentMismatches.slice(0, 8).join(", ")}`
       );
     }
-
     const distinctnessRaw = await computeDistinctness(
       page,
       results.map((r) => ({ id: r.id, bandDb: r.fingerprint.bandDb }))
@@ -400,13 +265,11 @@ async function waitForServer(url) {
       meanPairDistance: round4(distinctnessRaw.meanPairDistance),
       maxPairDistance: round4(distinctnessRaw.maxPairDistance),
     };
-
     const sampleRates = new Set(results.map((r) => r.sampleRate));
     if (sampleRates.size !== 1) {
       throw new Error(`renders disagree on sample rate: ${[...sampleRates].join(", ")}`);
     }
     const sampleRate = results[0].sampleRate;
-
     const report = {
       generatedBy: "scripts/measure_genre_timbre.mjs",
       generatedAt: new Date().toISOString(),
@@ -439,14 +302,11 @@ async function waitForServer(url) {
             result.id,
             {
               category: result.category,
-              // The full TimbreFingerprint, spread in so a new helper field is recorded
-              // here automatically instead of being dropped by a hand-picked subset.
               ...f,
               bandDb: f.bandDb.map((v) => Number(v.toFixed(6))),
               centroidHz: Number(f.centroidHz.toFixed(4)),
               correlation: Number(f.correlation.toFixed(6)),
               rmsDb: Number(f.rmsDb.toFixed(4)),
-              // Gate bookkeeping -------------------------------------------------------
               roleChainDigest: shortDigest(result.roleChainJson),
               rolePatchDigest: insertEntries.get(result.id)?.digest ?? null,
               instrumentDigest: shortDigest(JSON.stringify(result.instruments)),
@@ -461,9 +321,7 @@ async function waitForServer(url) {
       ),
       unmeasured: failures,
     };
-
     fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
-
     console.log("\n---------------------------------------------------------------");
     console.log(
       `  genres measured      : ${report.genreCount}${failures.length ? ` (${failures.length} failure(s))` : ""}`
@@ -508,7 +366,6 @@ async function waitForServer(url) {
     await browser.close();
     server.kill("SIGTERM");
   }
-
   if (failures.length > 0) {
     console.error(`\n⚠️  ${failures.length} measurement(s) failed — see report.unmeasured`);
   }

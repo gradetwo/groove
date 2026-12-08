@@ -2,29 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Activity, Radio } from "lucide-react";
 import { useDeviceCapabilities } from "../../hooks/useDeviceCapabilities";
 import { canvasRgba } from "../../utils/canvasPalette";
-import {
-  DESKTOP_CANVAS_FALLBACKS,
-  useCanvasPalette,
-  type CanvasPaletteFallbacks,
-} from "./useCanvasPalette";
-
-/**
- * The desktop palette this beam painted with before a skin could reach the canvas.
- *
- * `signal` is the amber beam and the reticle flash, `peak` the white overdrive on a hit, `grid` the
- * graticule and corner read-outs (always drawn at a low alpha, which is why the literal here is
- * opaque white), and `ground` the near-black the phosphor decays back onto.
- *
- * These are also what is painted *today*: the hook's skin lookup cannot hit on this app's single
- * surface (no element renders the class it looks for, and no shipped stylesheet declares the tokens
- * it reads — see `useCanvasPalette.ts`), so every role stays on the literal it replaced and the
- * desktop render is unchanged.
- */
-const PALETTE_FALLBACKS: CanvasPaletteFallbacks = {
-  ...DESKTOP_CANVAS_FALLBACKS,
-  ground: "#040508",
-};
-
+import { DESKTOP_CANVAS_FALLBACKS, useCanvasPalette, type CanvasPaletteFallbacks } from "./useCanvasPalette";
+const PALETTE_FALLBACKS: CanvasPaletteFallbacks = { ...DESKTOP_CANVAS_FALLBACKS, ground: "#040508" };
 interface PhosphorOscilloscopeProps {
   analyser: AnalyserNode | null;
   plv: number;
@@ -33,7 +12,6 @@ interface PhosphorOscilloscopeProps {
   onToggleMode?: () => void;
   className?: string;
 }
-
 export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
   analyser,
   plv,
@@ -42,41 +20,31 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
   onToggleMode,
   className = "",
 }) => {
-  /** Phone surface: measured at 390×664 the mode toggle was 57×33. */
   const { isMobile } = useDeviceCapabilities();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  /** The beam's colours: an ancestor's tokens when one declares them, otherwise the literals above — today always the literals. */
   const paletteRef = useCanvasPalette(canvasRef, PALETTE_FALLBACKS);
   const [internalMode, setInternalMode] = useState<"time" | "lissajous">(mode);
   const shockRef = useRef(0);
-
-  // Sync mode
   useEffect(() => {
     setInternalMode(mode);
   }, [mode]);
-
-  // Kinetic shock trigger
   useEffect(() => {
     if (lastHitTime > 0) {
       shockRef.current = 1.0;
     }
   }, [lastHitTime]);
-
   useEffect(() => {
     let animationFrameId: number;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
     let bufferLength = 1024;
     if (analyser) {
       bufferLength = analyser.fftSize;
     }
     const dataArray = new Float32Array(bufferLength);
-
     let lastRender = 0;
-    /** The palette the last frame painted with: a skin change must repaint at once, not wait out the 25 ms floor. */
     let lastPalette = paletteRef.current;
     const render = (now: number) => {
       animationFrameId = requestAnimationFrame(render);
@@ -86,20 +54,11 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
       lastPalette = paletteRef.current;
       const width = canvas.width;
       const height = canvas.height;
-      /** The palette resolved for this skin; read per frame but *resolved* only on mount / skin / resize. */
       const colours = paletteRef.current;
-
-      // Exponential decay of shockwave
       shockRef.current *= 0.88;
       const currentShock = shockRef.current;
-
-      // Phosphor persistence: the skin's ground with a semi-transparent sweep
       ctx.fillStyle = canvasRgba(colours.ground, 0.26);
       ctx.fillRect(0, 0, width, height);
-
-      // Draw Precision Reticle & Scale Markings.
-      // Idle, the graticule is the skin's dim ink; on a hit it flashes with the signal, so the grid
-      // says "this is the transient" in the same accent the beam uses.
       ctx.save();
       ctx.strokeStyle =
         currentShock > 0.08
@@ -107,8 +66,6 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
           : canvasRgba(colours.grid, 0.05);
       ctx.lineWidth = 1;
       ctx.setLineDash([2, 4]);
-
-      // Grid columns (time divisions)
       const cols = 8;
       for (let i = 1; i < cols; i++) {
         const x = (width / cols) * i;
@@ -117,8 +74,6 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
         ctx.lineTo(x, height);
         ctx.stroke();
       }
-
-      // Grid rows (voltage divisions)
       const rows = 6;
       for (let j = 1; j < rows; j++) {
         const y = (height / rows) * j;
@@ -127,8 +82,6 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
         ctx.lineTo(width, y);
         ctx.stroke();
       }
-
-      // Center crosshairs
       ctx.setLineDash([]);
       ctx.strokeStyle =
         currentShock > 0.08
@@ -142,8 +95,6 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
       ctx.moveTo(midX, midY - 12);
       ctx.lineTo(midX, midY + 12);
       ctx.stroke();
-
-      // Corner technical calibrations
       ctx.font = "9px 'JetBrains Mono', monospace";
       ctx.fillStyle = canvasRgba(colours.grid, 0.35);
       ctx.fillText("+1.0V", 6, 14);
@@ -152,10 +103,7 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
       ctx.fillText("0ms", 28, height - 6);
       ctx.fillText("25ms", midX - 10, height - 6);
       ctx.fillText("50ms", width - 36, height - 6);
-
       ctx.restore();
-
-      // Get audio data
       let hasSignal = false;
       if (analyser) {
         analyser.getFloatTimeDomainData(dataArray);
@@ -166,10 +114,6 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
           }
         }
       }
-
-      // Draw Phosphor Beam.
-      // A hit overdrives the trace into the surface's most prominent tone (`peak`), the steady beam
-      // is the signal accent, and the glow around it is that same accent.
       ctx.save();
       const beamGlow = currentShock > 0.05 ? colours.peak : colours.signal;
       ctx.strokeStyle = canvasRgba(beamGlow);
@@ -181,16 +125,13 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
         ctx.shadowColor = canvasRgba(colours.signal);
       }
       ctx.lineWidth = 2 + currentShock * 1.5;
-
       if (!hasSignal) {
-        // Idle flat beam with subtle vacuum cathode noise
         ctx.beginPath();
         const idleY = midY + (Math.random() - 0.5) * 1.2;
         ctx.moveTo(0, idleY);
         ctx.lineTo(width, idleY);
         ctx.stroke();
       } else if (internalMode === "time") {
-        // Time Domain (YT) Waveform
         ctx.beginPath();
         const sliceWidth = width / (bufferLength / 2);
         let x = 0;
@@ -206,7 +147,6 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
         }
         ctx.stroke();
       } else {
-        // Lissajous / Phase Vectorscope Mode (X = data[i], Y = data[i + offset])
         ctx.beginPath();
         const offset = Math.floor(bufferLength / 8);
         const scale = height * 0.38;
@@ -221,35 +161,20 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
         }
         ctx.stroke();
       }
-
       ctx.restore();
     };
-
-    /**
-     * One opaque coat of the ground before the loop starts.
-     *
-     * The sweep above is a semi-transparent film that converges *toward* the ground, and the element
-     * still carries the shell's `bg-black` plate underneath — a near-black on every skin. On a
-     * light-skinned phone the first frames would therefore be a dark plate fading to paper. The
-     * colour laid down here is exactly the one the sweep settles on, so the animation is unchanged
-     * and the desktop (ground `#040508`) is untouched.
-     */
     ctx.fillStyle = canvasRgba(paletteRef.current.ground);
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
     render(performance.now());
-
     return () => {
       cancelAnimationFrame(animationFrameId);
     };
   }, [analyser, internalMode]);
-
   const handleToggle = () => {
     const next = internalMode === "time" ? "lissajous" : "time";
     setInternalMode(next);
     if (onToggleMode) onToggleMode();
   };
-
   return (
     <div className={`relative bg-black rounded-lg border border-line/60 overflow-hidden font-mono shadow-[0_0_20px_rgba(0,0,0,0.8)] ${className}`}>
       {/* Header Bar with Academic Indicators */}
@@ -276,32 +201,15 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
           </button>
         </div>
       </div>
-
       {/* High-Resolution Canvas */}
       <div className="relative w-full aspect-[16/9] sm:aspect-[21/9] max-h-[280px]">
-        <canvas
-          /**
-           * A canvas has no text, so without a role and a label it is announced as nothing at all. This component takes no
-           * language hook (its parent does), so the label is written once in English rather than threading i18n through the
-           * DSP visualisers.
-           */
-          role="img"
-          aria-label="Oscilloscope of the kick waveform: amplitude over time."
-          ref={canvasRef}
-          width={800}
-          height={340}
-          className="w-full h-full block cursor-crosshair bg-black"
-        />
+        <canvas role="img" aria-label="Oscilloscope of the kick waveform: amplitude over time." ref={canvasRef} width={800} height={340} className="w-full h-full block cursor-crosshair bg-black" />
         {/* Subtle CRT Phosphor Scanline Overlay */}
         <div
           className="absolute inset-0 pointer-events-none opacity-20 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-transparent via-transparent to-black"
-          style={{
-            backgroundImage: "linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%)",
-            backgroundSize: "100% 4px",
-          }}
+          style={{ backgroundImage: "linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%)", backgroundSize: "100% 4px" }}
         />
       </div>
-
       {/* Footer calibration notes */}
       <div className="flex items-center justify-between px-3 py-1 bg-[#06070a] border-t border-line/30 text-[9px] text-text-dim">
         <span>SAMPLING: 48.0 kHz · 32-BIT FLOAT</span>

@@ -50,7 +50,6 @@ import {
 import { UI_MANUAL_ITEMS, UI_MANUAL_CATEGORIES } from "../../data/uiManualItems";
 import type { NavTab } from "../Header";
 import { QuickStartRunItYourselfCard } from "./QuickStartRunItYourselfCard";
-
 export interface HelpCenterModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -60,18 +59,7 @@ export interface HelpCenterModalProps {
   onStartTutorial?: (tutorialId: string, initialStep?: number) => void;
   onOpenOnboarding?: () => void;
 }
-
-export type HelpCategory =
-  | "quickstart"
-  | "tutorials"
-  | "interface"
-  | "sequencer"
-  | "mixing"
-  | "theory"
-  | "export"
-  | "faq"
-  | "shortcuts";
-
+export type HelpCategory = | "quickstart" | "tutorials" | "interface" | "sequencer" | "mixing" | "theory" | "export" | "faq" | "shortcuts";
 export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   isOpen,
   onClose,
@@ -83,11 +71,9 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const isZh = language === "zh";
-
   const [activeCategory, setActiveCategory] = useState<HelpCategory>(initialCategory ?? "quickstart");
   const [searchQuery, setSearchQuery] = useState("");
   const [uiManualCategory, setUiManualCategory] = useState<string>("all");
-
   const renderManualIcon = (iconName: string) => {
     switch (iconName) {
       case "Play": return <Play className="w-4 h-4 text-accent" />;
@@ -128,7 +114,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       default: return <Sliders className="w-4 h-4 text-accent" />;
     }
   };
-
   const filteredUiItems = useMemo(() => {
     return UI_MANUAL_ITEMS.filter((item) => {
       const matchesCat = uiManualCategory === "all" || item.category === uiManualCategory;
@@ -146,28 +131,14 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       );
     });
   }, [uiManualCategory, searchQuery]);
-
   useEffect(() => {
     if (initialCategory) {
       setActiveCategory(initialCategory);
     }
   }, [initialCategory, isOpen]);
-
-  // Tutorial progression state for interactive step-throughs
-  const [tutorialStep, setTutorialStep] = useState<Record<string, number>>({
-    drum: 0,
-    piano: 0,
-    mixer: 0,
-    acoustics: 0,
-    maker: 0,
-    chords: 0,
-    masterclass: 0,
-    galaxy: 0,
-  });
-
+  const [tutorialStep, setTutorialStep] = useState<Record<string, number>>({ drum: 0, piano: 0, mixer: 0, acoustics: 0, maker: 0, chords: 0, masterclass: 0, galaxy: 0 });
   const [playingTutorialId, setPlayingTutorialId] = useState<string | null>(null);
   const auditionTimerRef = useRef<any>(null);
-
   const handleAudition = (tutorialId: string) => {
     if (playingTutorialId === tutorialId) {
       stopTutorialAudition();
@@ -175,30 +146,25 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       if (auditionTimerRef.current) clearTimeout(auditionTimerRef.current);
       return;
     }
-
     if (auditionTimerRef.current) clearTimeout(auditionTimerRef.current);
     setPlayingTutorialId(tutorialId);
     auditionTutorialSound(tutorialId);
-
     auditionTimerRef.current = setTimeout(() => {
       setPlayingTutorialId((curr) => (curr === tutorialId ? null : curr));
     }, 2800);
   };
-
   const handleModalClose = () => {
     stopTutorialAudition();
     if (auditionTimerRef.current) clearTimeout(auditionTimerRef.current);
     setPlayingTutorialId(null);
     onClose();
   };
-
   const handleNavigate = (tab: NavTab) => {
     handleModalClose();
     if (onSelectTab) {
       onSelectTab(tab);
     }
   };
-
   const handleStartHandsOnTutorial = (tutId: string, stepIdx?: number) => {
     if (onStartTutorial) {
       handleModalClose();
@@ -212,7 +178,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       }
     }
   };
-
   const categories: Array<{ id: HelpCategory; label: string; icon: React.ReactNode }> = [
     { id: "quickstart", label: t("help_tab_quickstart"), icon: <BookOpen className="w-4 h-4" /> },
     { id: "tutorials", label: t("help_tab_tutorials"), icon: <Sparkles className="w-4 h-4" /> },
@@ -224,14 +189,12 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     { id: "faq", label: t("help_tab_faq"), icon: <HelpCircle className="w-4 h-4" /> },
     { id: "shortcuts", label: t("help_tab_shortcuts"), icon: <Keyboard className="w-4 h-4" /> },
   ];
-
   useEffect(() => {
     return () => {
       stopTutorialAudition();
       if (auditionTimerRef.current) clearTimeout(auditionTimerRef.current);
     };
   }, []);
-
   interface TutorialCourse {
     id: string;
     title: string;
@@ -242,7 +205,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     secondaryBtn?: string;
     steps: Array<{ label: string; tip?: string }>;
   }
-
   const tutorialsData: TutorialCourse[] = [
     {
       id: "drum",
@@ -348,7 +310,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       ],
     },
   ];
-
   const shortcutsList = [
     { category: isZh ? "全局导航" : "Navigation", keys: ["G", "S"], desc: isZh ? "跳转至工作台" : "Go to Sequencer Studio" },
     { category: isZh ? "全局导航" : "Navigation", keys: ["G", "C"], desc: isZh ? "跳转至和弦工坊" : "Go to Chord Progressions" },
@@ -366,13 +327,10 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     { category: isZh ? "编曲操作" : "Sequencing", keys: ["E"], desc: isZh ? "打开欧几里得律动生成器" : "Open Euclidean generator" },
     { category: isZh ? "编曲操作" : "Sequencing", keys: ["⌥ / Alt", "K"], desc: isZh ? "打开虚拟打字键盘" : "Toggle Musical Typing" },
   ];
-
-  // Search filter
   const isMatch = (text: string) => {
     if (!searchQuery.trim()) return true;
     return text.toLowerCase().includes(searchQuery.toLowerCase().trim());
   };
-
   const filteredTutorials = useMemo(() => {
     if (!searchQuery.trim()) return tutorialsData;
     return tutorialsData.filter(
@@ -382,7 +340,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         t.steps.some((s) => isMatch(s.label) || (s.tip ? isMatch(s.tip) : false))
     );
   }, [searchQuery, tutorialsData]);
-
   const filteredShortcuts = useMemo(() => {
     if (!searchQuery.trim()) return shortcutsList;
     return shortcutsList.filter(
@@ -392,7 +349,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         s.keys.some((k) => isMatch(k))
     );
   }, [searchQuery, shortcutsList]);
-
   return (
     <Modal
       isOpen={isOpen}
@@ -410,11 +366,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         {/* Top bar: Subtitle & Real-time Search */}
         <div className="p-4 sm:p-5 border-b border-line/60 bg-[#0d0f17] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-text-sub max-w-xl">
-              {t("help_center_subtitle")}
-            </p>
+            <p className="text-xs text-text-sub max-w-xl">{t("help_center_subtitle")}</p>
           </div>
-
           <div className="relative w-full sm:w-72">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-dim pointer-events-none" />
             <input
@@ -426,24 +379,16 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
               data-testid="help-center-search-input"
             />
             {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim hover:text-text"
-              >
+              <button type="button" onClick={() => setSearchQuery("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim hover:text-text">
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         </div>
-
         {/* Main Body: Category Sidebar (or horizontal wrap) + Content Pane */}
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
           {/* Category Tabs Sidebar */}
-          <nav
-            aria-label={t("help_quick_nav")}
-            className="w-full md:w-56 p-2 md:p-3 border-b md:border-b-0 md:border-r border-line/60 bg-[#0b0c13] flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto shrink-0"
-          >
+          <nav aria-label={t("help_quick_nav")} className="w-full md:w-56 p-2 md:p-3 border-b md:border-b-0 md:border-r border-line/60 bg-[#0b0c13] flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto shrink-0">
             {categories.map((cat) => {
               const isActive = activeCategory === cat.id && !searchQuery.trim();
               return (
@@ -466,7 +411,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
               );
             })}
           </nav>
-
           {/* Content Pane */}
           <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6 bg-[#090a0f]" data-testid="help-center-content-pane">
             {/* Search results view if searching */}
@@ -476,18 +420,10 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                   <span className="text-xs font-mono text-accent font-semibold">
                     {isZh ? `搜索结果: "${searchQuery}"` : `Search Results for "${searchQuery}"`}
                   </span>
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="text-[11px] text-text-dim hover:text-accent underline"
-                  >
-                    {isZh ? "清除筛选" : "Clear Filter"}
-                  </button>
+                  <button onClick={() => setSearchQuery("")} className="text-[11px] text-text-dim hover:text-accent underline">{isZh ? "清除筛选" : "Clear Filter"}</button>
                 </div>
-
                 {filteredTutorials.length === 0 && filteredShortcuts.length === 0 ? (
-                  <div className="py-12 text-center text-text-dim text-xs">
-                    {t("help_search_no_results")}
-                  </div>
+                  <div className="py-12 text-center text-text-dim text-xs">{t("help_search_no_results")}</div>
                 ) : (
                   <>
                     {filteredTutorials.length > 0 && (
@@ -530,7 +466,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                         </div>
                       </div>
                     )}
-
                     {filteredShortcuts.length > 0 && (
                       <div className="space-y-3 pt-4 border-t border-line/40">
                         <div className="text-xs font-bold uppercase tracking-wider text-[#45e0c9] flex items-center gap-1.5">
@@ -543,9 +478,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                               <span className="text-xs text-text-sub">{sc.desc}</span>
                               <div className="flex items-center gap-1">
                                 {sc.keys.map((k, kIdx) => (
-                                  <kbd key={kIdx} className="px-1.5 py-0.5 text-[11px] font-mono font-bold bg-[#1b1f2e] border border-line text-text rounded">
-                                    {k}
-                                  </kbd>
+                                  <kbd key={kIdx} className="px-1.5 py-0.5 text-[11px] font-mono font-bold bg-[#1b1f2e] border border-line text-text rounded">{k}</kbd>
                                 ))}
                               </div>
                             </div>
@@ -563,14 +496,10 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                   <div className="space-y-6">
                     <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-accent/10 via-[#131726] to-[#0c0e17] border border-accent/30 space-y-3">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-[11px] font-mono font-bold">
-                          GROOVE WORKSTATION
-                        </span>
+                        <span className="px-2 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-[11px] font-mono font-bold"> GROOVE WORKSTATION </span>
                         <span className="text-xs text-text-dim">Pure Web Audio DAW</span>
                       </div>
-                      <h3 className="text-base sm:text-lg font-bold text-text">
-                        {isZh ? "欢迎来到 Groove 纯物理合成编曲工作站" : "Welcome to the Groove Pure-Synthesis DAW"}
-                      </h3>
+                      <h3 className="text-base sm:text-lg font-bold text-text">{isZh ? "欢迎来到 Groove 纯物理合成编曲工作站" : "Welcome to the Groove Pure-Synthesis DAW"}</h3>
                       <p className="text-xs text-text-sub leading-relaxed">
                         {isZh
                           ? "Groove 是一款基于 W3C Web Audio API 深度打造的全合成、零采样库依赖的专业音频工作站与音乐学探索系统。无论是经典模拟鼓机、FM 合成器还是爵士钢琴和弦，皆在您的浏览器本地由纯正 DSP 振荡器与滤波器实时渲染，提供母带级低延迟音质。"
@@ -584,10 +513,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           <span>{isZh ? "立即前往工作台" : "Open Studio Sequencer"}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          onClick={() => setActiveCategory("tutorials")}
-                          className="px-3.5 py-2 rounded-xl bg-[#1c2030] hover:bg-[#252a3f] border border-line text-text font-medium text-xs transition-all flex items-center gap-1.5"
-                        >
+                        <button onClick={() => setActiveCategory("tutorials")} className="px-3.5 py-2 rounded-xl bg-[#1c2030] hover:bg-[#252a3f] border border-line text-text font-medium text-xs transition-all flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5 text-accent" />
                           <span>{t("help_view_all_lessons")}</span>
                         </button>
@@ -599,16 +525,10 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <Sparkles className="w-4 h-4 text-accent" />
-                            <h4 className="text-sm font-bold text-text">
-                              {t("onboarding_quickstart_card_title")}
-                            </h4>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-accent/20 text-accent font-bold">
-                              NEW TOUR
-                            </span>
+                            <h4 className="text-sm font-bold text-text">{t("onboarding_quickstart_card_title")}</h4>
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-accent/20 text-accent font-bold"> NEW TOUR </span>
                           </div>
-                          <p className="text-xs text-text-sub max-w-xl">
-                            {t("onboarding_quickstart_card_desc")}
-                          </p>
+                          <p className="text-xs text-text-sub max-w-xl">{t("onboarding_quickstart_card_desc")}</p>
                         </div>
                         <button
                           type="button"
@@ -625,39 +545,31 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                         </button>
                       </div>
                     )}
-
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="p-4 rounded-xl bg-[#10131d] border border-line/60 space-y-2">
                         <div className="flex items-center gap-2 text-accent text-xs font-bold">
                           <span className="w-5 h-5 rounded-full bg-accent/15 border border-accent/40 flex items-center justify-center font-mono text-[10px]">1</span>
                           <span>{isZh ? "选择曲风或模板" : "Pick Genre"}</span>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {isZh ? "从 159 种曲风库中载入具有历史特征的真实鼓组与和声配器。" : "Load authentic drum and harmonic voicings from 159 historical genres."}
-                        </p>
+                        <p className="text-xs text-text-sub">{isZh ? "从 159 种曲风库中载入具有历史特征的真实鼓组与和声配器。" : "Load authentic drum and harmonic voicings from 159 historical genres."}</p>
                       </div>
                       <div className="p-4 rounded-xl bg-[#10131d] border border-line/60 space-y-2">
                         <div className="flex items-center gap-2 text-[#45e0c9] text-xs font-bold">
                           <span className="w-5 h-5 rounded-full bg-[#45e0c9]/15 border border-[#45e0c9]/40 flex items-center justify-center font-mono text-[10px]">2</span>
                           <span>{isZh ? "步进与钢琴卷帘创作" : "Sequence & Compose"}</span>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {isZh ? "在 16/32 步进网格与高对比黑白键卷帘中盖印和弦与展开琶音。" : "Stamp chord voicings, arpeggiate notes, and craft beats on the DAW grid."}
-                        </p>
+                        <p className="text-xs text-text-sub">{isZh ? "在 16/32 步进网格与高对比黑白键卷帘中盖印和弦与展开琶音。" : "Stamp chord voicings, arpeggiate notes, and craft beats on the DAW grid."}</p>
                       </div>
                       <div className="p-4 rounded-xl bg-[#10131d] border border-line/60 space-y-2">
                         <div className="flex items-center gap-2 text-[#a78bfa] text-xs font-bold">
                           <span className="w-5 h-5 rounded-full bg-[#a78bfa]/15 border border-[#a78bfa]/40 flex items-center justify-center font-mono text-[10px]">3</span>
                           <span>{isZh ? "调音混音与母带导出" : "Mix & Export"}</span>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {isZh ? "在独立调音台塑形声道平衡，并一键无损导出 WAV、MIDI 或 Ableton 工程。" : "Balance channel faders and export pristine WAV, MIDI, or Ableton Live .als."}
-                        </p>
+                        <p className="text-xs text-text-sub">{isZh ? "在独立调音台塑形声道平衡，并一键无损导出 WAV、MIDI 或 Ableton 工程。" : "Balance channel faders and export pristine WAV, MIDI, or Ableton Live .als."}</p>
                       </div>
                     </div>
                   </div>
                 )}
-
                 {/* 2. INTERACTIVE TUTORIALS */}
                 {activeCategory === "tutorials" && (
                   <div className="space-y-6">
@@ -666,17 +578,13 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                         <Sparkles className="w-4 h-4 text-accent" />
                         <span>{isZh ? "交互式实操教学 (按步骤体验)" : "Interactive Step-by-Step Tutorials"}</span>
                       </h3>
-                      <span className="text-[11px] font-mono text-text-dim">
-                        {t("help_lessons_count")}
-                      </span>
+                      <span className="text-[11px] font-mono text-text-dim">{t("help_lessons_count")}</span>
                     </div>
-
                     <div className="space-y-4">
                       {tutorialsData.map((tut) => {
                         const currentStepIdx = tutorialStep[tut.id] ?? 0;
                         const totalSteps = tut.steps.length;
                         const currentStep = tut.steps[currentStepIdx];
-
                         return (
                           <div
                             key={tut.id}
@@ -708,22 +616,16 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                                 </span>
                               </div>
                             </div>
-
                             {/* Current Step Display Card */}
                             <div className="p-3.5 rounded-xl bg-[#161a29] border border-line-subtle space-y-1.5">
                               <div className="flex items-start gap-2">
                                 <CheckCircle2 className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-                                <span className="text-xs font-medium text-text leading-relaxed">
-                                  {currentStep.label}
-                                </span>
+                                <span className="text-xs font-medium text-text leading-relaxed">{currentStep.label}</span>
                               </div>
                               {currentStep.tip && (
-                                <div className="pl-6 text-[11px] text-accent/80 font-mono">
-                                  💡 {currentStep.tip}
-                                </div>
+                                <div className="pl-6 text-[11px] text-accent/80 font-mono"> 💡 {currentStep.tip}</div>
                               )}
                             </div>
-
                             {/* Step Controls and Action Launch */}
                             <div className="flex items-center justify-between pt-1">
                               <div className="flex items-center gap-1.5">
@@ -731,10 +633,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                                   type="button"
                                   disabled={currentStepIdx === 0}
                                   onClick={() =>
-                                    setTutorialStep((prev) => ({
-                                      ...prev,
-                                      [tut.id]: Math.max(0, currentStepIdx - 1),
-                                    }))
+                                    setTutorialStep((prev) => ({ ...prev, [tut.id]: Math.max(0, currentStepIdx - 1) }))
                                   }
                                   className="p-1.5 rounded-lg border border-line text-text-sub hover:text-text disabled:opacity-30 disabled:pointer-events-none"
                                   title={t("help_prev_step")}
@@ -747,10 +646,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                                     <button
                                       key={dotIdx}
                                       onClick={() =>
-                                        setTutorialStep((prev) => ({
-                                          ...prev,
-                                          [tut.id]: dotIdx,
-                                        }))
+                                        setTutorialStep((prev) => ({ ...prev, [tut.id]: dotIdx }))
                                       }
                                       className={`w-2 h-2 rounded-full transition-all ${
                                         dotIdx === currentStepIdx
@@ -765,10 +661,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                                   type="button"
                                   disabled={currentStepIdx === totalSteps - 1}
                                   onClick={() =>
-                                    setTutorialStep((prev) => ({
-                                      ...prev,
-                                      [tut.id]: Math.min(totalSteps - 1, currentStepIdx + 1),
-                                    }))
+                                    setTutorialStep((prev) => ({ ...prev, [tut.id]: Math.min(totalSteps - 1, currentStepIdx + 1) }))
                                   }
                                   className="p-1.5 rounded-lg border border-line text-text-sub hover:text-text disabled:opacity-30 disabled:pointer-events-none"
                                   title={t("help_next_step")}
@@ -777,7 +670,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                                   <ChevronRight className="w-4 h-4" />
                                 </button>
                               </div>
-
                               <div className="flex items-center gap-2">
                                 {tut.secondaryTab && (
                                   <button
@@ -806,25 +698,19 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     </div>
                   </div>
                 )}
-
                 {/* INTERFACE & UI MANUAL */}
                 {activeCategory === "interface" && (
                   <div className="space-y-6">
                     <div className="border-b border-line/60 pb-3">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-[11px] font-mono font-bold">
-                          UI MANUAL
-                        </span>
+                        <span className="px-2 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-[11px] font-mono font-bold"> UI MANUAL </span>
                         <h3 className="text-base font-bold text-text flex items-center gap-2">
                           <Layout className="w-4 h-4 text-accent" />
                           <span>{t("help_ui_zones_title")}</span>
                         </h3>
                       </div>
-                      <p className="text-xs text-text-sub mt-1">
-                        {t("help_ui_zones_subtitle")}
-                      </p>
+                      <p className="text-xs text-text-sub mt-1">{t("help_ui_zones_subtitle")}</p>
                     </div>
-
                     {/* COMPREHENSIVE CONTROL & ICON DICTIONARY */}
                     <div className="space-y-4" data-testid="ui-manual-dictionary-section">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#111422] border border-line/80">
@@ -832,9 +718,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           <h4 className="text-sm font-bold text-text flex items-center gap-2">
                             <Sparkles className="w-4 h-4 text-accent" />
                             <span>{isZh ? "全界面图标与功能按键图解词典" : "Visual Dictionary of Controls & Icons"}</span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent/15 text-accent font-mono border border-accent/30 font-bold">
-                              {filteredUiItems.length} {isZh ? "项" : "items"}
-                            </span>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent/15 text-accent font-mono border border-accent/30 font-bold">{filteredUiItems.length} {isZh ? "项" : "items"}</span>
                           </h4>
                           <p className="text-[11px] text-text-sub mt-0.5">
                             {isZh
@@ -843,7 +727,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           </p>
                         </div>
                       </div>
-
                       {/* Category Filter Pills */}
                       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none" role="tablist" aria-label={isZh ? "功能分类" : "Categories"}>
                         {UI_MANUAL_CATEGORIES.map((cat) => {
@@ -874,7 +757,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           );
                         })}
                       </div>
-
                       {/* Items Grid */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid="ui-manual-grid">
                         {filteredUiItems.map((item) => (
@@ -894,52 +776,35 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                                     <div className="text-xs font-bold text-text flex items-center gap-1.5 flex-wrap">
                                       <span>{isZh ? item.nameZh : item.nameEn}</span>
                                     </div>
-                                    <div className="text-[10px] font-mono text-text-sub truncate max-w-[160px] sm:max-w-[200px]">
-                                      {isZh ? item.nameEn : item.nameZh}
-                                    </div>
+                                    <div className="text-[10px] font-mono text-text-sub truncate max-w-[160px] sm:max-w-[200px]">{isZh ? item.nameEn : item.nameZh}</div>
                                   </div>
                                 </div>
-
                                 <div className="flex items-center gap-1 shrink-0">
                                   {item.shortcut && (
-                                    <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/50 text-accent border border-accent/30 shadow-xs font-bold">
-                                      {item.shortcut}
-                                    </kbd>
+                                    <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/50 text-accent border border-accent/30 shadow-xs font-bold">{item.shortcut}</kbd>
                                   )}
                                   {item.badge && (
-                                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-text-sub border border-line-subtle">
-                                      {item.badge}
-                                    </span>
+                                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-text-sub border border-line-subtle">{item.badge}</span>
                                   )}
                                 </div>
                               </div>
-
                               {/* Description */}
-                              <p className="text-xs text-text-sub leading-relaxed">
-                                {isZh ? item.descZh : item.descEn}
-                              </p>
+                              <p className="text-xs text-text-sub leading-relaxed">{isZh ? item.descZh : item.descEn}</p>
                             </div>
-
                             {/* Practical Tips Box */}
                             <div className="p-2.5 rounded-xl bg-[#0b0e19] border border-line/40 text-[11px] text-text-sub/90 leading-relaxed font-sans">
-                              <span className="text-accent font-bold mr-1">
-                                {isZh ? "【实操要领】" : "[Pro Tip]"}
-                              </span>
+                              <span className="text-accent font-bold mr-1">{isZh ? "【实操要领】" : "[Pro Tip]"}</span>
                               <span>{isZh ? item.detailZh : item.detailEn}</span>
                             </div>
                           </div>
                         ))}
                       </div>
-
                       {filteredUiItems.length === 0 && (
                         <div className="p-8 text-center rounded-2xl bg-[#111422] border border-line/60">
-                          <p className="text-xs text-text-sub">
-                            {isZh ? "未找到匹配的功能按键或图标。" : "No matching controls or icons found."}
-                          </p>
+                          <p className="text-xs text-text-sub">{isZh ? "未找到匹配的功能按键或图标。" : "No matching controls or icons found."}</p>
                         </div>
                       )}
                     </div>
-
                     {/* ZONE ARCHITECTURE OVERVIEW */}
                     <div className="pt-4 border-t border-line/60">
                       <div className="mb-4">
@@ -947,44 +812,29 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           <Layout className="w-4 h-4 text-accent" />
                           <span>{isZh ? "六大核心功能区架构速览" : "Six Core Functional Zones Overview"}</span>
                         </h4>
-                        <p className="text-xs text-text-sub mt-0.5">
-                          {isZh
-                            ? "纵览整套 DAW 的模块划分与快速跳转导航。"
-                            : "High-level visual layout and fast navigation across all DAW workspaces."}
-                        </p>
+                        <p className="text-xs text-text-sub mt-0.5">{isZh ? "纵览整套 DAW 的模块划分与快速跳转导航。" : "High-level visual layout and fast navigation across all DAW workspaces."}</p>
                       </div>
-
                       <div className="space-y-4">
                         {/* Section 1: Header */}
                       <div className="p-4 sm:p-5 rounded-2xl bg-[#111422] border border-line/80 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="w-5 h-5 rounded-full bg-accent/20 text-accent font-mono text-xs flex items-center justify-center font-bold">1</span>
-                            <h4 className="text-sm font-bold text-text">
-                              {t("help_ui_section_header")}
-                            </h4>
+                            <h4 className="text-sm font-bold text-text">{t("help_ui_section_header")}</h4>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleNavigate("studio")}
-                            className="text-xs text-accent hover:underline flex items-center gap-1"
-                          >
+                          <button type="button" onClick={() => handleNavigate("studio")} className="text-xs text-accent hover:underline flex items-center gap-1">
                             <span>{isZh ? "查看主控栏" : "View Header"}</span>
                             <ChevronRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {t("help_ui_section_header_desc")}
-                        </p>
+                        <p className="text-xs text-text-sub">{t("help_ui_section_header_desc")}</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
                             <div className="text-xs font-bold text-accent flex items-center justify-between">
                               <span>{isZh ? "走带播放 / 暂停" : "Transport Play / Pause"}</span>
                               <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-text-sub border border-line">Space</kbd>
                             </div>
-                            <p className="text-[11px] text-text-sub leading-relaxed">
-                              {isZh ? "控制全局时钟与所有音轨同步回放，重新触发时走带指针平滑回滚。" : "Controls global transport loop. Resumes and pauses Web Audio context."}
-                            </p>
+                            <p className="text-[11px] text-text-sub leading-relaxed">{isZh ? "控制全局时钟与所有音轨同步回放，重新触发时走带指针平滑回滚。" : "Controls global transport loop. Resumes and pauses Web Audio context."}</p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
                             <div className="text-xs font-bold text-accent flex items-center justify-between">
@@ -1009,43 +859,30 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                               <span>{isZh ? "全局搜索与流派切换" : "Global Search & Genres"}</span>
                               <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-text-sub border border-line">⌘K / Ctrl+K</kbd>
                             </div>
-                            <p className="text-[11px] text-text-sub leading-relaxed">
-                              {isZh ? "在 159 种曲风与各项高级功能之间毫秒级模糊检索，支持键盘上下方向键直达。" : "Fuzzy-search 159 genres, studio tools, and hotkeys anywhere."}
-                            </p>
+                            <p className="text-[11px] text-text-sub leading-relaxed">{isZh ? "在 159 种曲风与各项高级功能之间毫秒级模糊检索，支持键盘上下方向键直达。" : "Fuzzy-search 159 genres, studio tools, and hotkeys anywhere."}</p>
                           </div>
                         </div>
                       </div>
-
                       {/* Section 2: Sequencer */}
                       <div className="p-4 sm:p-5 rounded-2xl bg-[#111422] border border-line/80 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="w-5 h-5 rounded-full bg-[#45e0c9]/20 text-[#45e0c9] font-mono text-xs flex items-center justify-center font-bold">2</span>
-                            <h4 className="text-sm font-bold text-text">
-                              {t("help_ui_section_sequencer")}
-                            </h4>
+                            <h4 className="text-sm font-bold text-text">{t("help_ui_section_sequencer")}</h4>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleNavigate("studio")}
-                            className="text-xs text-[#45e0c9] hover:underline flex items-center gap-1"
-                          >
+                          <button type="button" onClick={() => handleNavigate("studio")} className="text-xs text-[#45e0c9] hover:underline flex items-center gap-1">
                             <span>{isZh ? "进入工作台" : "Open Studio"}</span>
                             <ChevronRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {t("help_ui_section_sequencer_desc")}
-                        </p>
+                        <p className="text-xs text-text-sub">{t("help_ui_section_sequencer_desc")}</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
                             <div className="text-xs font-bold text-[#45e0c9] flex items-center justify-between">
                               <span>{isZh ? "音轨静音 (M) 与独奏 (S)" : "Mute (M) & Solo (S)"}</span>
                               <span className="font-mono text-[10px] text-text-dim">M / S</span>
                             </div>
-                            <p className="text-[11px] text-text-sub leading-relaxed">
-                              {isZh ? "独立屏蔽或单独监听某一音轨，排查声部编配与混音冲突。" : "Isolate individual tracks or silence them during arrangement."}
-                            </p>
+                            <p className="text-[11px] text-text-sub leading-relaxed">{isZh ? "独立屏蔽或单独监听某一音轨，排查声部编配与混音冲突。" : "Isolate individual tracks or silence them during arrangement."}</p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
                             <div className="text-xs font-bold text-[#45e0c9] flex items-center justify-between">
@@ -1061,9 +898,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                               <span>{isZh ? "欧几里得律动生成器" : "Euclidean Generator"}</span>
                               <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-text-sub border border-line">E</kbd>
                             </div>
-                            <p className="text-[11px] text-text-sub leading-relaxed">
-                              {isZh ? "最大公约数算法将击打均匀散布在步进中，生成非洲与现代电子特色多节拍。" : "Algorithmic pulse spacing based on Bjorklund Euclidean math."}
-                            </p>
+                            <p className="text-[11px] text-text-sub leading-relaxed">{isZh ? "最大公约数算法将击打均匀散布在步进中，生成非洲与现代电子特色多节拍。" : "Algorithmic pulse spacing based on Bjorklund Euclidean math."}</p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
                             <div className="text-xs font-bold text-[#45e0c9] flex items-center justify-between">
@@ -1076,248 +911,166 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           </div>
                         </div>
                       </div>
-
                       {/* Section 3: Piano Roll */}
                       <div className="p-4 sm:p-5 rounded-2xl bg-[#111422] border border-line/80 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="w-5 h-5 rounded-full bg-[#f59e0b]/20 text-[#f59e0b] font-mono text-xs flex items-center justify-center font-bold">3</span>
-                            <h4 className="text-sm font-bold text-text">
-                              {t("help_ui_section_piano")}
-                            </h4>
+                            <h4 className="text-sm font-bold text-text">{t("help_ui_section_piano")}</h4>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleNavigate("studio")}
-                            className="text-xs text-[#f59e0b] hover:underline flex items-center gap-1"
-                          >
+                          <button type="button" onClick={() => handleNavigate("studio")} className="text-xs text-[#f59e0b] hover:underline flex items-center gap-1">
                             <span>{isZh ? "在工作台中打开" : "Open Piano Roll"}</span>
                             <ChevronRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {t("help_ui_section_piano_desc")}
-                        </p>
+                        <p className="text-xs text-text-sub">{t("help_ui_section_piano_desc")}</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#f59e0b]">
-                              {isZh ? "3D 琴键与滑音试听" : "3D Keybed & Glissando"}
-                            </div>
-                            <p className="text-[11px] text-text-sub leading-relaxed">
-                              {isZh ? "在左侧琴键上下滑动产生流畅滑音反馈，精确感知每个半音的声学谐振。" : "Drag vertically across keybed to audition notes with smooth glissando."}
-                            </p>
+                            <div className="text-xs font-bold text-[#f59e0b]">{isZh ? "3D 琴键与滑音试听" : "3D Keybed & Glissando"}</div>
+                            <p className="text-[11px] text-text-sub leading-relaxed">{isZh ? "在左侧琴键上下滑动产生流畅滑音反馈，精确感知每个半音的声学谐振。" : "Drag vertically across keybed to audition notes with smooth glissando."}</p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#f59e0b]">
-                              {isZh ? "和弦印章与悬停虚影" : "Chord Stamps & Ghost Preview"}
-                            </div>
+                            <div className="text-xs font-bold text-[#f59e0b]">{isZh ? "和弦印章与悬停虚影" : "Chord Stamps & Ghost Preview"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "开启印章后光标悬停即呈现多音虚影，单击即可直接盖印完整三和弦、七和弦、九和弦。" : "Hovering displays full voicings before clicking to stamp chord stacks."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#f59e0b]">
-                              {isZh ? "连续琶音器 (Arp ▲ / ▼)" : "Chronological Arpeggiator"}
-                            </div>
+                            <div className="text-xs font-bold text-[#f59e0b]">{isZh ? "连续琶音器 (Arp ▲ / ▼)" : "Chronological Arpeggiator"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "框选和弦后一键按升序或降序拆解为时序连贯步进，轻松制作流动琶音副歌。" : "Unrolls selected stacked chords into ascending or descending arpeggio runs."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#f59e0b]">
-                              {isZh ? "半音与八度快速移调" : "Semitone & Octave Transpose"}
-                            </div>
-                            <p className="text-[11px] text-text-sub leading-relaxed">
-                              {isZh ? "快速 ±1 半音或 ±12 八度移调选区音符，附带实时高保真音频试听。" : "Instant ±1 semitone or ±12 octave pitch shift with audio feedback."}
-                            </p>
+                            <div className="text-xs font-bold text-[#f59e0b]">{isZh ? "半音与八度快速移调" : "Semitone & Octave Transpose"}</div>
+                            <p className="text-[11px] text-text-sub leading-relaxed">{isZh ? "快速 ±1 半音或 ±12 八度移调选区音符，附带实时高保真音频试听。" : "Instant ±1 semitone or ±12 octave pitch shift with audio feedback."}</p>
                           </div>
                         </div>
                       </div>
-
                       {/* Section 4: Hardware Console Mixer */}
                       <div className="p-4 sm:p-5 rounded-2xl bg-[#111422] border border-line/80 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="w-5 h-5 rounded-full bg-[#38bdf8]/20 text-[#38bdf8] font-mono text-xs flex items-center justify-center font-bold">4</span>
-                            <h4 className="text-sm font-bold text-text">
-                              {t("help_ui_section_mixer")}
-                            </h4>
+                            <h4 className="text-sm font-bold text-text">{t("help_ui_section_mixer")}</h4>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleNavigate("console")}
-                            className="text-xs text-[#38bdf8] hover:underline flex items-center gap-1"
-                          >
+                          <button type="button" onClick={() => handleNavigate("console")} className="text-xs text-[#38bdf8] hover:underline flex items-center gap-1">
                             <span>{isZh ? "前往独立调音台" : "Open Console"}</span>
                             <ChevronRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {t("help_ui_section_mixer_desc")}
-                        </p>
+                        <p className="text-xs text-text-sub">{t("help_ui_section_mixer_desc")}</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#38bdf8]">
-                              {isZh ? "硬件通道推子与声像" : "Faders & Pan Potentiometers"}
-                            </div>
+                            <div className="text-xs font-bold text-[#38bdf8]">{isZh ? "硬件通道推子与声像" : "Faders & Pan Potentiometers"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "双击推子重置 0dB，双击声像旋钮归中。塑造清晰的立体声分离度与动态余量。" : "Faders adjust level (-inf to +6dB). Pan pots spread tracks across the stereo field."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#38bdf8]">
-                              {isZh ? "空间混响与延迟总线" : "Reverb & Delay Aux Sends"}
-                            </div>
+                            <div className="text-xs font-bold text-[#38bdf8]">{isZh ? "空间混响与延迟总线" : "Reverb & Delay Aux Sends"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "立体声乒乓延迟制造空间回音，算法大厅混响赋予声部温润的沉浸式空间深度。" : "Stereo ping-pong delay and algorithmic reverb buses with send controls."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#38bdf8]">
-                              {isZh ? "母带真实峰值砖墙限制器" : "Master True-Peak Limiter"}
-                            </div>
+                            <div className="text-xs font-bold text-[#38bdf8]">{isZh ? "母带真实峰值砖墙限制器" : "Master True-Peak Limiter"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "纯 Web Audio 砖墙限制，杜绝 DAC 采样间破音失真，兼顾响度与通透度。" : "Inter-sample clipping protection ensures transparent, loud master output."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#38bdf8]">
-                              {isZh ? "实时峰值与均方根电平表" : "Peak & RMS Level Meters"}
-                            </div>
+                            <div className="text-xs font-bold text-[#38bdf8]">{isZh ? "实时峰值与均方根电平表" : "Peak & RMS Level Meters"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "高灵敏度 LED 电平表，直观显示每条声道的瞬间冲击与平均能量分布。" : "Dynamic LED level meters tracking transient peaks and continuous loudness."}
                             </p>
                           </div>
                         </div>
                       </div>
-
                       {/* Section 5: Acoustic Labs */}
                       <div className="p-4 sm:p-5 rounded-2xl bg-[#111422] border border-line/80 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="w-5 h-5 rounded-full bg-[#ec4899]/10 text-[#ec4899] font-mono text-xs flex items-center justify-center font-bold">5</span>
-                            <h4 className="text-sm font-bold text-text">
-                              {t("help_ui_section_acoustic")}
-                            </h4>
+                            <h4 className="text-sm font-bold text-text">{t("help_ui_section_acoustic")}</h4>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleNavigate("analyzer")}
-                              className="text-xs text-[#ec4899] hover:underline flex items-center gap-1"
-                            >
+                            <button type="button" onClick={() => handleNavigate("analyzer")} className="text-xs text-[#ec4899] hover:underline flex items-center gap-1">
                               <span>{isZh ? "声谱分析仪" : "Analyzer"}</span>
                               <ChevronRight className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleNavigate("kick")}
-                              className="text-xs text-accent hover:underline flex items-center gap-1"
-                            >
+                            <button type="button" onClick={() => handleNavigate("kick")} className="text-xs text-accent hover:underline flex items-center gap-1">
                               <span>{isZh ? "底鼓实验室" : "Kick Lab"}</span>
                               <ChevronRight className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {t("help_ui_section_acoustic_desc")}
-                        </p>
+                        <p className="text-xs text-text-sub">{t("help_ui_section_acoustic_desc")}</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#ec4899]">
-                              {isZh ? "32 频段 FFT 声谱与 3D 瀑布图" : "32-Band FFT & 3D Waterfall"}
-                            </div>
+                            <div className="text-xs font-bold text-[#ec4899]">{isZh ? "32 频段 FFT 声谱与 3D 瀑布图" : "32-Band FFT & 3D Waterfall"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "涵盖 20Hz 至 20kHz 全可闻音域，瀑布图以时间轴呈现低频驻波与混响消散痕迹。" : "Real-time FFT and time-history waterfall tracking room resonance and decay."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#ec4899]">
-                              {isZh ? "李萨如相位示波器 (Lissajous)" : "Stereo Lissajous Phase Scope"}
-                            </div>
+                            <div className="text-xs font-bold text-[#ec4899]">{isZh ? "李萨如相位示波器 (Lissajous)" : "Stereo Lissajous Phase Scope"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "通过发光光束呈现立体声相位关联：垂直为单声道，宽椭圆为立体声，水平为反相。" : "Tracks stereo correlation. Vertical indicates mono, wide ellipse indicates stereo width."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#ec4899]">
-                              {isZh ? "440Hz / 1kHz 与粉红噪声校准" : "Sine Tone & Noise Generator"}
-                            </div>
-                            <p className="text-[11px] text-text-sub leading-relaxed">
-                              {isZh ? "输出精准参考测试信号，用于耳机平衡测试、监听音箱校准与声场检测。" : "Reference signal generator for studio monitor calibration."}
-                            </p>
+                            <div className="text-xs font-bold text-[#ec4899]">{isZh ? "440Hz / 1kHz 与粉红噪声校准" : "Sine Tone & Noise Generator"}</div>
+                            <p className="text-[11px] text-text-sub leading-relaxed">{isZh ? "输出精准参考测试信号，用于耳机平衡测试、监听音箱校准与声场检测。" : "Reference signal generator for studio monitor calibration."}</p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#ec4899]">
-                              {isZh ? "底鼓物理三段解构" : "Kick Anatomy Modeling"}
-                            </div>
+                            <div className="text-xs font-bold text-[#ec4899]">{isZh ? "底鼓物理三段解构" : "Kick Anatomy Modeling"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "微调 Transient 点击瞬态、Pitch Drop 扫频包络与 Sub-body 超低频共振。" : "Sculpt click transient, pitch sweep decay, and sub resonance body."}
                             </p>
                           </div>
                         </div>
                       </div>
-
                       {/* Section 6: Chord Workshop & Galaxy */}
                       <div className="p-4 sm:p-5 rounded-2xl bg-[#111422] border border-line/80 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="w-5 h-5 rounded-full bg-[#a78bfa]/20 text-[#a78bfa] font-mono text-xs flex items-center justify-center font-bold">6</span>
-                            <h4 className="text-sm font-bold text-text">
-                              {t("help_ui_section_harmony")}
-                            </h4>
+                            <h4 className="text-sm font-bold text-text">{t("help_ui_section_harmony")}</h4>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleNavigate("chords")}
-                              className="text-xs text-[#a78bfa] hover:underline flex items-center gap-1"
-                            >
+                            <button type="button" onClick={() => handleNavigate("chords")} className="text-xs text-[#a78bfa] hover:underline flex items-center gap-1">
                               <span>{isZh ? "和弦工坊" : "Chords"}</span>
                               <ChevronRight className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleNavigate("galaxy")}
-                              className="text-xs text-accent hover:underline flex items-center gap-1"
-                            >
+                            <button type="button" onClick={() => handleNavigate("galaxy")} className="text-xs text-accent hover:underline flex items-center gap-1">
                               <span>{isZh ? "曲风星系" : "Galaxy"}</span>
                               <ChevronRight className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
-                        <p className="text-xs text-text-sub">
-                          {t("help_ui_section_harmony_desc")}
-                        </p>
+                        <p className="text-xs text-text-sub">{t("help_ui_section_harmony_desc")}</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#a78bfa]">
-                              {isZh ? "罗马数字分析与经典走向" : "Roman Analysis & Curated Chords"}
-                            </div>
+                            <div className="text-xs font-bold text-[#a78bfa]">{isZh ? "罗马数字分析与经典走向" : "Roman Analysis & Curated Chords"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "内置流行四和弦、王道走向、爵士 2-5-1 等走向，直观展示各和弦级数与和声功能。" : "Analyze diatonic functions (I, ii, IV, V) with classic progression cards."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#a78bfa]">
-                              {isZh ? "一键烘焙至工作台与卷帘" : "Bake to Sequencer & Piano Roll"}
-                            </div>
+                            <div className="text-xs font-bold text-[#a78bfa]">{isZh ? "一键烘焙至工作台与卷帘" : "Bake to Sequencer & Piano Roll"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "点击「载入工作台」直接生成轨道步进，点击「在卷帘中编辑」自动无缝展开黑白键画布。" : "Bake chord voicings into live sequencer tracks or edit directly in piano roll."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#a78bfa]">
-                              {isZh ? "4 种声学演奏风格试听" : "4 Voicing Styles Audition"}
-                            </div>
+                            <div className="text-xs font-bold text-[#a78bfa]">{isZh ? "4 种声学演奏风格试听" : "4 Voicing Styles Audition"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "支持抒情分解 (Ballad)、吉他扫弦 (Strum)、连续琶音 (Arpeggio) 与厚实柱式 (Block)。" : "Audition ballad arpeggios, guitar strums, continuous runs, and block voicings."}
                             </p>
                           </div>
                           <div className="p-3 rounded-xl bg-[#161a2b] border border-line-subtle space-y-1">
-                            <div className="text-xs font-bold text-[#a78bfa]">
-                              {isZh ? "3D 引力星系与年代谱系" : "3D Gravitational Galaxy & Lineage"}
-                            </div>
+                            <div className="text-xs font-bold text-[#a78bfa]">{isZh ? "3D 引力星系与年代谱系" : "3D Gravitational Galaxy & Lineage"}</div>
                             <p className="text-[11px] text-text-sub leading-relaxed">
                               {isZh ? "发光引力连线描摹 159 种曲风在百年历史中的衍化派生，支持点选星体直接试听。" : "Interactive 3D constellation tracing genre evolution across centuries."}
                             </p>
@@ -1328,7 +1081,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                   </div>
                 </div>
               )}
-
                 {/* 3. SEQUENCER & PIANO ROLL */}
                 {activeCategory === "sequencer" && (
                   <div className="space-y-5">
@@ -1343,12 +1095,9 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           : "Professional multi-bar DAW grid, high-contrast piano roll, velocity dynamics, and Euclidean rhythms."}
                       </p>
                     </div>
-
                     <div className="space-y-3">
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
-                        <h4 className="text-xs font-bold text-accent uppercase tracking-wider">
-                          {isZh ? "高对比度专业钢琴卷帘 (Piano Roll)" : "High-Contrast Studio Piano Roll"}
-                        </h4>
+                        <h4 className="text-xs font-bold text-accent uppercase tracking-wider">{isZh ? "高对比度专业钢琴卷帘 (Piano Roll)" : "High-Contrast Studio Piano Roll"}</h4>
                         <ul className="text-xs text-text-sub space-y-1.5 list-disc pl-4 leading-relaxed">
                           <li>
                             <strong className="text-text">{isZh ? "22 种自然音阶高亮与调式" : "22 Musical Scales & Modes"}</strong>: {isZh ? "在调式下拉框中指定主音与音阶（大调、自然小调、多利亚、弗里几亚、爵士小调、布鲁斯等），网格自然音轨道自动高亮，根音标记「ROOT」指示。" : "Select root and tonality to highlight in-scale lanes and mark ROOT boundaries."}
@@ -1367,22 +1116,16 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           </li>
                         </ul>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
-                        <h4 className="text-xs font-bold text-[#45e0c9] uppercase tracking-wider">
-                          {isZh ? "力度通道与微时值 (Velocity Lane)" : "Velocity Dynamics Lane"}
-                        </h4>
+                        <h4 className="text-xs font-bold text-[#45e0c9] uppercase tracking-wider">{isZh ? "力度通道与微时值 (Velocity Lane)" : "Velocity Dynamics Lane"}</h4>
                         <p className="text-xs text-text-sub leading-relaxed">
                           {isZh
                             ? "按键盘「V」键展开底部力度通道。每根棒棒糖推子顶部标有 fff (127)、f、mf、p 等标准音乐动态记号，悬停即可查看精确数值与步进位置。"
                             : "Press 'V' to expand the velocity lane. Lollipops indicate dynamic marks (fff 127, f, mf, p) with precise hover tooltips."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
-                        <h4 className="text-xs font-bold text-[#f59e0b] uppercase tracking-wider">
-                          {isZh ? "独立音轨循环与多节拍 (Polymeter)" : "Track Loop & Polymeter (Polyrhythms)"}
-                        </h4>
+                        <h4 className="text-xs font-bold text-[#f59e0b] uppercase tracking-wider">{isZh ? "独立音轨循环与多节拍 (Polymeter)" : "Track Loop & Polymeter (Polyrhythms)"}</h4>
                         <p className="text-xs text-text-sub leading-relaxed">
                           {isZh
                             ? "每条音轨均可设定独立的步进循环长度（例如全局为 16 步，但某轨设定为 7 步或 12 步），产生不断变换相位的多节拍复节奏。当轨道循环短于总工程时，可通过边界「展开全轨 (Extend Track)」一键同步全长。"
@@ -1392,7 +1135,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     </div>
                   </div>
                 )}
-
                 {/* 4. MIXING & LABS */}
                 {activeCategory === "mixing" && (
                   <div className="space-y-5">
@@ -1407,15 +1149,11 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           : "Explore the hardware mixer desk, acoustic spectrogram, kick physics, and custom genre maker."}
                       </p>
                     </div>
-
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-accent">{isZh ? "独立硬件调音台 (Console)" : "Console Mixer Desk"}</span>
-                          <button
-                            onClick={() => handleNavigate("console")}
-                            className="text-[11px] text-accent hover:underline flex items-center gap-1"
-                          >
+                          <button onClick={() => handleNavigate("console")} className="text-[11px] text-accent hover:underline flex items-center gap-1">
                             <span>{t("help_action_try_now")}</span>
                             <ChevronRight className="w-3 h-3" />
                           </button>
@@ -1426,14 +1164,10 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                             : "Hardware-grade channel strips with faders, pan pots, mute/solo, and dedicated FX sends."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-accent">{isZh ? "全景声谱分析仪 (Analyzer)" : "Acoustic Analyzer"}</span>
-                          <button
-                            onClick={() => handleNavigate("analyzer")}
-                            className="text-[11px] text-accent hover:underline flex items-center gap-1"
-                          >
+                          <button onClick={() => handleNavigate("analyzer")} className="text-[11px] text-accent hover:underline flex items-center gap-1">
                             <span>{t("help_action_try_now")}</span>
                             <ChevronRight className="w-3 h-3" />
                           </button>
@@ -1444,14 +1178,10 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                             : "Real-time 32-band FFT spectrogram, 3D waterfall display, Lissajous phase scope, and tone generator."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-accent">{isZh ? "底鼓解剖实验室 (Kick Anatomy)" : "Kick Anatomy Lab"}</span>
-                          <button
-                            onClick={() => handleNavigate("kick")}
-                            className="text-[11px] text-accent hover:underline flex items-center gap-1"
-                          >
+                          <button onClick={() => handleNavigate("kick")} className="text-[11px] text-accent hover:underline flex items-center gap-1">
                             <span>{t("help_action_try_now")}</span>
                             <ChevronRight className="w-3 h-3" />
                           </button>
@@ -1462,7 +1192,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                             : "Three-tier synthesized kick anatomy: Transient click, pitch sweep, and sub resonance body."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-accent">{isZh ? "母带真实峰值限制器 (True-Peak)" : "True-Peak Limiter"}</span>
@@ -1476,7 +1205,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     </div>
                   </div>
                 )}
-
                 {/* 5. HARMONY & THEORY */}
                 {activeCategory === "theory" && (
                   <div className="space-y-5">
@@ -1491,7 +1219,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           : "Explore chord progressions, Roman numeral analysis, Drop-2 voicings, and sequencer baking."}
                       </p>
                     </div>
-
                     <div className="space-y-3">
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <h4 className="text-xs font-bold text-accent">{isZh ? "和弦工坊 (Chord Progressions View)" : "Chord Progressions Workshop"}</h4>
@@ -1501,7 +1228,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                             : "Audition classic chord progressions across jazz, pop, and electronic genres. Click 'Bake to Sequencer' to translate progressions into ready-to-play step patterns."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <h4 className="text-xs font-bold text-[#45e0c9]">{isZh ? "Drop-2 爵士开离配置 (Drop-2 Voicings)" : "Drop-2 Jazz Voicings"}</h4>
                         <p className="text-xs text-text-sub leading-relaxed">
@@ -1513,7 +1239,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     </div>
                   </div>
                 )}
-
                 {/* 6. EXPORT & INTEGRATIONS */}
                 {activeCategory === "export" && (
                   <div className="space-y-5">
@@ -1528,7 +1253,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           : "Export lossless offline WAV audio, multi-track MIDI files, and native Ableton Live .als projects."}
                       </p>
                     </div>
-
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <div className="text-xs font-bold text-accent">WAV (Audio)</div>
@@ -1538,7 +1262,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                             : "Rendered via OfflineAudioContext at 44.1kHz / 16-bit studio quality with limiter protection."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <div className="text-xs font-bold text-[#45e0c9]">MIDI (.mid)</div>
                         <p className="text-xs text-text-sub leading-relaxed">
@@ -1547,7 +1270,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                             : "Standard Format 1 multi-track MIDI file with pitch, velocity, and timing preserved for any DAW."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-2">
                         <div className="text-xs font-bold text-[#a78bfa]">Ableton Live (.als)</div>
                         <p className="text-xs text-text-sub leading-relaxed">
@@ -1559,7 +1281,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     </div>
                   </div>
                 )}
-
                 {/* 7. FAQ & TROUBLESHOOTING */}
                 {activeCategory === "faq" && (
                   <div className="space-y-4">
@@ -1569,34 +1290,25 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                         <span>{isZh ? "常见问题与疑难排障 (FAQ)" : "Frequently Asked Questions & Troubleshooting"}</span>
                       </h3>
                     </div>
-
                     <div className="space-y-3">
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-1.5">
-                        <h4 className="text-xs font-bold text-text">
-                          {isZh ? "Q: 手机 Safari 或微信内置浏览器点击没有声音？" : "Q: No sound on mobile Safari or in-app browsers?"}
-                        </h4>
+                        <h4 className="text-xs font-bold text-text">{isZh ? "Q: 手机 Safari 或微信内置浏览器点击没有声音？" : "Q: No sound on mobile Safari or in-app browsers?"}</h4>
                         <p className="text-xs text-text-sub leading-relaxed">
                           {isZh
                             ? "由于 iOS Webkit 安全策略限制，首次加载需要用户点击屏幕任意位置激活 AudioContext。此外，请检查 iPhone 侧边物理静音拨片是否处于静音状态（物理静音会静音网页音频），请将其拨到响铃模式。"
                             : "iOS Webkit requires a user tap to resume the AudioContext. Also check the physical hardware mute switch on iPhone — if muted, Web Audio will be silenced."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-1.5">
-                        <h4 className="text-xs font-bold text-text">
-                          {isZh ? "Q: 导出的音频和 MIDI 可以在商业作品中使用吗？" : "Q: Can I use exported WAV and MIDI files commercially?"}
-                        </h4>
+                        <h4 className="text-xs font-bold text-text">{isZh ? "Q: 导出的音频和 MIDI 可以在商业作品中使用吗？" : "Q: Can I use exported WAV and MIDI files commercially?"}</h4>
                         <p className="text-xs text-text-sub leading-relaxed">
                           {isZh
                             ? "完全可以！Groove 所有音色均为浏览器纯 DSP 算法实时合成，不包含任何受第三方版权限制的音频采样。您通过 Groove 创作并导出的所有乐段、WAV 和 MIDI 资产均为 100% 免版税，可自由商用。"
                             : "Yes, 100%! All sounds in Groove are algorithmic pure synthesis with zero copyrighted samples. All exported WAV, MIDI, and patterns are completely royalty-free for commercial use."}
                         </p>
                       </div>
-
                       <div className="p-4 rounded-xl bg-[#111422] border border-line/70 space-y-1.5">
-                        <h4 className="text-xs font-bold text-text">
-                          {isZh ? "Q: 关闭网页后我保存的工程数据会丢失吗？" : "Q: Will my saved projects be lost after closing the browser?"}
-                        </h4>
+                        <h4 className="text-xs font-bold text-text">{isZh ? "Q: 关闭网页后我保存的工程数据会丢失吗？" : "Q: Will my saved projects be lost after closing the browser?"}</h4>
                         <p className="text-xs text-text-sub leading-relaxed">
                           {isZh
                             ? "不会。Groove 内置本地 IndexedDB 与 LocalStorage 持久化工程数据库 (Project Hub)，所有保存的工程和设置均安全保存在您的本地浏览器中。此外，还支持导出为轻量 URL 链接备份。"
@@ -1606,7 +1318,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     </div>
                   </div>
                 )}
-
                 {/* 8. KEYBOARD SHORTCUTS */}
                 {activeCategory === "shortcuts" && (
                   <div className="space-y-4">
@@ -1616,9 +1327,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           <Keyboard className="w-4 h-4 text-accent" />
                           <span>{isZh ? "键盘快捷键完整索引" : "Keyboard Shortcuts Reference"}</span>
                         </h3>
-                        <p className="text-xs text-text-sub mt-1">
-                          {isZh ? "按下「?」键随时唤出快捷键帮助。" : "Press '?' anywhere to bring up shortcuts."}
-                        </p>
+                        <p className="text-xs text-text-sub mt-1">{isZh ? "按下「?」键随时唤出快捷键帮助。" : "Press '?' anywhere to bring up shortcuts."}</p>
                       </div>
                       {onOpenShortcuts && (
                         <button
@@ -1633,27 +1342,16 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                         </button>
                       )}
                     </div>
-
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {shortcutsList.map((sc, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between p-2.5 rounded-xl bg-[#111420] border border-line/60"
-                        >
+                        <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl bg-[#111420] border border-line/60">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-mono text-text-dim px-1.5 py-0.5 rounded bg-white/5 border border-line/40">
-                              {sc.category}
-                            </span>
+                            <span className="text-[10px] font-mono text-text-dim px-1.5 py-0.5 rounded bg-white/5 border border-line/40">{sc.category}</span>
                             <span className="text-xs text-text-sub font-medium">{sc.desc}</span>
                           </div>
                           <div className="flex items-center gap-1">
                             {sc.keys.map((k, kIdx) => (
-                              <kbd
-                                key={kIdx}
-                                className="px-2 py-0.5 min-w-[22px] text-center text-xs font-mono font-bold bg-[#1b1f2e] text-text border border-line rounded shadow-sm"
-                              >
-                                {k}
-                              </kbd>
+                              <kbd key={kIdx} className="px-2 py-0.5 min-w-[22px] text-center text-xs font-mono font-bold bg-[#1b1f2e] text-text border border-line rounded shadow-sm">{k}</kbd>
                             ))}
                           </div>
                         </div>
@@ -1665,18 +1363,13 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
             )}
           </div>
         </div>
-
         {/* Footer */}
         <div className="p-3 sm:p-4 border-t border-line/60 bg-[#0c0e16] flex items-center justify-between text-xs text-text-dim">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
             <span>Pure Web Audio Workstation Manual</span>
           </div>
-          <button
-            onClick={handleModalClose}
-            className="px-4 py-1.5 rounded-xl bg-[#181c2b] hover:bg-[#202538] border border-line text-text font-medium transition-all"
-            data-testid="help-center-close-button"
-          >
+          <button onClick={handleModalClose} className="px-4 py-1.5 rounded-xl bg-[#181c2b] hover:bg-[#202538] border border-line text-text font-medium transition-all" data-testid="help-center-close-button">
             {t("help_close_btn")}
           </button>
         </div>

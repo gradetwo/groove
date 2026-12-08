@@ -1,26 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { 
-  Play, 
-  Pause, 
-  Square,
-  RotateCcw, 
-  Clock, 
-  Sliders, 
-  Volume2, 
-  Sparkles,
-  Filter,
-  GitBranch,
-  Layers,
-  Activity,
-  ChevronRight,
-  Disc,
-  Compass,
-  ArrowRight,
-  ExternalLink,
-  BookOpen
-} from "lucide-react";
+import { Play, Pause, Square, RotateCcw, Clock, Sliders, Volume2, Sparkles, Filter, GitBranch, Layers, Activity, ChevronRight, Disc, Compass, ArrowRight, ExternalLink, BookOpen } from "lucide-react";
 import { Genre, GenreCategory } from "../types/genre";
-import { 
+import {
   HOUSE_GENRES,
   TECHNO_GENRES,
   TRANCE_GENRES,
@@ -38,30 +19,16 @@ import {
 } from "../data/genres";
 import { useGenreAudition } from "../hooks/useGenreAudition";
 import { useLanguage } from "../i18n/LanguageContext";
-
-interface HorizontalTimelineViewProps {
-  onSelectGenre: (genre: Genre) => void;
-  onOpenStudio: (genre: Genre) => void;
-  onOpenHelp?: () => void;
-}
-
+interface HorizontalTimelineViewProps { onSelectGenre: (genre: Genre) => void; onOpenStudio: (genre: Genre) => void; onOpenHelp?: () => void; }
 interface LaneConfig {
   id: string;
   name: { zh: string; en: string };
   category: GenreCategory;
-  color: {
-    primary: string;       // Hex accent
-    secondary: string;     // Lighter accent
-    border: string;        // Tailwind border class
-    hoverBorder: string;
-    bgTint: string;
-    glow: string;
-  };
+  color: { primary: string; secondary: string; border: string; hoverBorder: string; bgTint: string; glow: string; };
   genres: Genre[];
-  birthDecade: number;     // e.g. 1980
+  birthDecade: number;
   predecessor: { zh: string; en: string };
 }
-
 const LANES: LaneConfig[] = [
   {
     id: "house",
@@ -77,10 +44,7 @@ const LANES: LaneConfig[] = [
     },
     genres: HOUSE_GENRES,
     birthDecade: 1980,
-    predecessor: {
-      zh: "溯源自 70s Disco、Philadelphia Soul 与 Funk 鼓机四四拍实验",
-      en: "Rooted in 70s Disco, Philadelphia Soul & Funk 4-on-the-floor drum machines"
-    },
+    predecessor: { zh: "溯源自 70s Disco、Philadelphia Soul 与 Funk 鼓机四四拍实验", en: "Rooted in 70s Disco, Philadelphia Soul & Funk 4-on-the-floor drum machines" },
   },
   {
     id: "techno",
@@ -96,10 +60,7 @@ const LANES: LaneConfig[] = [
     },
     genres: TECHNO_GENRES,
     birthDecade: 1980,
-    predecessor: {
-      zh: "溯源自 70s 德国 Krautrock (Kraftwerk) 与底特律汽车城工业电子放克",
-      en: "Rooted in 70s Krautrock (Kraftwerk) & Detroit industrial electronic funk"
-    },
+    predecessor: { zh: "溯源自 70s 德国 Krautrock (Kraftwerk) 与底特律汽车城工业电子放克", en: "Rooted in 70s Krautrock (Kraftwerk) & Detroit industrial electronic funk" },
   },
   {
     id: "trance",
@@ -115,10 +76,7 @@ const LANES: LaneConfig[] = [
     },
     genres: TRANCE_GENRES,
     birthDecade: 1990,
-    predecessor: {
-      zh: "溯源自 80s 酸性浩室 (Acid House)、早期 Euro Techno 与德国氛围合成器琶音",
-      en: "Rooted in 80s Acid House, Euro Techno & ambient synthesizer arpeggios"
-    },
+    predecessor: { zh: "溯源自 80s 酸性浩室 (Acid House)、早期 Euro Techno 与德国氛围合成器琶音", en: "Rooted in 80s Acid House, Euro Techno & ambient synthesizer arpeggios" },
   },
   {
     id: "dnb",
@@ -134,10 +92,7 @@ const LANES: LaneConfig[] = [
     },
     genres: DNB_GENRES,
     birthDecade: 1990,
-    predecessor: {
-      zh: "溯源自 英国硬核破拍 (Hardcore Breakbeat)、牙买加音响系统与 Amen Break 变速切片",
-      en: "Rooted in UK Hardcore Breakbeat, Jamaican soundsystems & Amen Break chopping"
-    },
+    predecessor: { zh: "溯源自 英国硬核破拍 (Hardcore Breakbeat)、牙买加音响系统与 Amen Break 变速切片", en: "Rooted in UK Hardcore Breakbeat, Jamaican soundsystems & Amen Break chopping" },
   },
   {
     id: "dubstep",
@@ -153,10 +108,7 @@ const LANES: LaneConfig[] = [
     },
     genres: DUBSTEP_GENRES,
     birthDecade: 2000,
-    predecessor: {
-      zh: "溯源自 90s UK Garage 2-Step、牙买加 Dub 空间混响与暗黑丛林次低音",
-      en: "Rooted in 90s UK Garage 2-Step, Jamaican Dub reverb & dark jungle sub-bass"
-    },
+    predecessor: { zh: "溯源自 90s UK Garage 2-Step、牙买加 Dub 空间混响与暗黑丛林次低音", en: "Rooted in 90s UK Garage 2-Step, Jamaican Dub reverb & dark jungle sub-bass" },
   },
   {
     id: "uk_bass",
@@ -172,10 +124,7 @@ const LANES: LaneConfig[] = [
     },
     genres: UK_BASS_GENRES,
     birthDecade: 1990,
-    predecessor: {
-      zh: "溯源自 90s 英国海盗电台文化、Speed Garage、加勒比移民音响与 2-Step 摇摆",
-      en: "Rooted in 90s UK pirate radio, Speed Garage, Caribbean soundsystems & 2-Step swing"
-    },
+    predecessor: { zh: "溯源自 90s 英国海盗电台文化、Speed Garage、加勒比移民音响与 2-Step 摇摆", en: "Rooted in 90s UK pirate radio, Speed Garage, Caribbean soundsystems & 2-Step swing" },
   },
   {
     id: "trap_drill",
@@ -191,10 +140,7 @@ const LANES: LaneConfig[] = [
     },
     genres: TRAP_DRILL_GENRES,
     birthDecade: 2000,
-    predecessor: {
-      zh: "溯源自 90s 美国南部亚特兰大脏南嘻哈、Roland TR-808 次重低音与密集三连音滚奏",
-      en: "Rooted in 90s Dirty South hip-hop, Roland TR-808 sub-bass & rapid hi-hat rolls"
-    },
+    predecessor: { zh: "溯源自 90s 美国南部亚特兰大脏南嘻哈、Roland TR-808 次重低音与密集三连音滚奏", en: "Rooted in 90s Dirty South hip-hop, Roland TR-808 sub-bass & rapid hi-hat rolls" },
   },
   {
     id: "future_downtempo",
@@ -210,10 +156,7 @@ const LANES: LaneConfig[] = [
     },
     genres: FUTURE_DOWNTEMPO_GENRES,
     birthDecade: 1990,
-    predecessor: {
-      zh: "溯源自 90s Warp Records 智能舞曲 (IDM)、环境声学与 8-bit 电玩音效芯片",
-      en: "Rooted in 90s Warp IDM, ambient soundscapes & 8-bit chiptune sound chips"
-    },
+    predecessor: { zh: "溯源自 90s Warp Records 智能舞曲 (IDM)、环境声学与 8-bit 电玩音效芯片", en: "Rooted in 90s Warp IDM, ambient soundscapes & 8-bit chiptune sound chips" },
   },
   {
     id: "hard_electro",
@@ -229,10 +172,7 @@ const LANES: LaneConfig[] = [
     },
     genres: HARD_ELECTRO_GENRES,
     birthDecade: 1980,
-    predecessor: {
-      zh: "溯源自 80s 工业 EBM、电音放克与鹿特丹 909 失真硬核大鼓风暴",
-      en: "Rooted in 80s Industrial EBM, Electro Funk & Rotterdam distorted 909 kicks"
-    },
+    predecessor: { zh: "溯源自 80s 工业 EBM、电音放克与鹿特丹 909 失真硬核大鼓风暴", en: "Rooted in 80s Industrial EBM, Electro Funk & Rotterdam distorted 909 kicks" },
   },
   {
     id: "hiphop",
@@ -248,10 +188,7 @@ const LANES: LaneConfig[] = [
     },
     genres: HIPHOP_GENRES,
     birthDecade: 1970,
-    predecessor: {
-      zh: "溯源自 70s 纽约布朗克斯街区派对、放克鼓组 Break 循环切片与牙买加 MC Toasting",
-      en: "Rooted in 70s Bronx block parties, Funk drum breaks & Jamaican MC toasting"
-    },
+    predecessor: { zh: "溯源自 70s 纽约布朗克斯街区派对、放克鼓组 Break 循环切片与牙买加 MC Toasting", en: "Rooted in 70s Bronx block parties, Funk drum breaks & Jamaican MC toasting" },
   },
   {
     id: "rock_metal",
@@ -267,10 +204,7 @@ const LANES: LaneConfig[] = [
     },
     genres: ROCK_METAL_GENRES,
     birthDecade: 1950,
-    predecessor: {
-      zh: "溯源自 50s 芝加哥电吉他蓝调、迷幻摇滚与早期重型电子管失真实验",
-      en: "Rooted in 50s Chicago electric blues, psychedelic rock & heavy tube distortion"
-    },
+    predecessor: { zh: "溯源自 50s 芝加哥电吉他蓝调、迷幻摇滚与早期重型电子管失真实验", en: "Rooted in 50s Chicago electric blues, psychedelic rock & heavy tube distortion" },
   },
   {
     id: "jazz_blues",
@@ -286,10 +220,7 @@ const LANES: LaneConfig[] = [
     },
     genres: JAZZ_BLUES_GENRES,
     birthDecade: 1900,
-    predecessor: {
-      zh: "溯源自 19世纪非裔灵歌、密西西比三角洲蓝调与新奥尔良铜管切分节奏",
-      en: "Rooted in 19th-century African-American spirituals, Delta blues & ragtime syncopation"
-    },
+    predecessor: { zh: "溯源自 19世纪非裔灵歌、密西西比三角洲蓝调与新奥尔良铜管切分节奏", en: "Rooted in 19th-century African-American spirituals, Delta blues & ragtime syncopation" },
   },
   {
     id: "pop_rnb",
@@ -305,10 +236,7 @@ const LANES: LaneConfig[] = [
     },
     genres: POP_RNB_GENRES,
     birthDecade: 1950,
-    predecessor: {
-      zh: "溯源自 50s 摩城之声、福音圣乐与 James Brown 放克重击第一拍变革",
-      en: "Rooted in 50s Motown soul, gospel rhythms & James Brown's 'The One' funk"
-    },
+    predecessor: { zh: "溯源自 50s 摩城之声、福音圣乐与 James Brown 放克重击第一拍变革", en: "Rooted in 50s Motown soul, gospel rhythms & James Brown's 'The One' funk" },
   },
   {
     id: "latin_world",
@@ -324,13 +252,9 @@ const LANES: LaneConfig[] = [
     },
     genres: LATIN_WORLD_GENRES,
     birthDecade: 1940,
-    predecessor: {
-      zh: "溯源自 西非对位复节奏 (Polyrhythm)、古巴 Clave 节奏骨架与加勒比海岛民谣",
-      en: "Rooted in West African polyrhythms, Cuban Clave framework & Caribbean folk"
-    },
+    predecessor: { zh: "溯源自 西非对位复节奏 (Polyrhythm)、古巴 Clave 节奏骨架与加勒比海岛民谣", en: "Rooted in West African polyrhythms, Cuban Clave framework & Caribbean folk" },
   },
 ];
-
 interface TimelineColumnDef {
   id: string;
   label: string;
@@ -340,8 +264,6 @@ interface TimelineColumnDef {
   filter: (g: Genre) => boolean;
   yearThreshold: number;
 }
-
-// 1. Refined Compact Adaptive Epoch scale: tight, balanced, and readable
 const NONLINEAR_EPOCHS: TimelineColumnDef[] = [
   {
     id: "roots",
@@ -398,8 +320,6 @@ const NONLINEAR_EPOCHS: TimelineColumnDef[] = [
     yearThreshold: 2024,
   },
 ];
-
-// 2. Linear equal-width decade scale (P0-24: complete decades without duplicate <=1950 filtering)
 const LINEAR_COLUMNS: TimelineColumnDef[] = [1920, 1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map((decade) => ({
   id: String(decade),
   label: `${decade}s`,
@@ -414,7 +334,6 @@ const LINEAR_COLUMNS: TimelineColumnDef[] = [1920, 1930, 1940, 1950, 1960, 1970,
   },
   yearThreshold: decade,
 }));
-
 export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
   onSelectGenre,
   onOpenStudio,
@@ -422,30 +341,15 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
 }) => {
   const { t, language, isZh } = useLanguage();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  // Scale mode: "nonlinear" (adaptive, eliminates blank space) vs "linear" (fixed decades)
   const [scaleMode, setScaleMode] = useState<"nonlinear" | "linear">("nonlinear");
-
-  // Animation timeline year
   const [animationPlaying, setAnimationPlaying] = useState(false);
   const [currentYear, setCurrentYear] = useState(2024);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
-
-  // Active category or lane filter
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [activeLaneFilter, setActiveLaneFilter] = useState<string>("ALL");
-
-  // Realtime audio audition state via shared hook
   const { playingGenreId, isPlaying, toggleAudition } = useGenreAudition();
-
-  // Floating inspection tooltip singleton
-  interface HoveredGenreTooltip {
-    genre: Genre;
-    rect: DOMRect;
-  }
+  interface HoveredGenreTooltip { genre: Genre; rect: DOMRect; }
   const [hoveredTooltip, setHoveredTooltip] = useState<HoveredGenreTooltip | null>(null);
-
-  // Filtered lanes
   const displayLanes = useMemo(() => {
     let result = LANES;
     if (selectedCategory !== "ALL") {
@@ -456,13 +360,9 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
     }
     return result;
   }, [selectedCategory, activeLaneFilter]);
-
-  // Current active columns based on scale mode
   const activeColumns = useMemo(() => {
     return scaleMode === "nonlinear" ? NONLINEAR_EPOCHS : LINEAR_COLUMNS;
   }, [scaleMode]);
-
-  // Dynamic column widths calculated by genre density (P2-12)
   const columnWidthStyles = useMemo(() => {
     const styles: Record<string, { minWidth: string; flex: string }> = {};
     for (const col of activeColumns) {
@@ -473,7 +373,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
         if (count > maxLaneCount) maxLaneCount = count;
         totalCount += count;
       }
-
       if (scaleMode === "nonlinear") {
         if (maxLaneCount <= 1) {
           styles[col.id] = { minWidth: "170px", flex: "1.2 1 0%" };
@@ -500,20 +399,15 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
     }
     return styles;
   }, [activeColumns, displayLanes, scaleMode]);
-
-  // Lane virtualization for initial DOM <= 800 & ultra-smooth 60fps scrolling
   const [visibleLaneIds, setVisibleLaneIds] = useState<Set<string>>(() => {
     return new Set(displayLanes.slice(0, 2).map((l) => l.id));
   });
-
   const laneObserverRef = useRef<IntersectionObserver | null>(null);
-
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") {
       setVisibleLaneIds(new Set(displayLanes.map((l) => l.id)));
       return;
     }
-
     laneObserverRef.current = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -532,14 +426,12 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
       },
       { rootMargin: "-160px 0px" }
     );
-
     return () => {
       if (laneObserverRef.current) {
         laneObserverRef.current.disconnect();
       }
     };
   }, [displayLanes]);
-
   useEffect(() => {
     setVisibleLaneIds((prev) => {
       const next = new Set(prev);
@@ -547,8 +439,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
       return next;
     });
   }, [displayLanes]);
-
-  // Animation player loop
   useEffect(() => {
     let timer: any = null;
     if (animationPlaying) {
@@ -566,7 +456,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
       if (timer) clearInterval(timer);
     };
   }, [animationPlaying, playbackSpeed]);
-
   const handleStartEvolution = () => {
     setCurrentYear(1920);
     setAnimationPlaying(true);
@@ -574,15 +463,12 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
       scrollContainerRef.current.scrollTo({ left: 0, behavior: "smooth" });
     }
   };
-
   const handleTogglePlay = () => {
     if (currentYear >= 2024 && !animationPlaying) {
       setCurrentYear(1920);
     }
     setAnimationPlaying(!animationPlaying);
   };
-
-  // Scroll smoothly to a column
   const scrollToColumn = (colId: string) => {
     const colElement = document.getElementById(`timeline-col-${colId}`);
     if (colElement && scrollContainerRef.current) {
@@ -592,7 +478,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
       scrollContainerRef.current.scrollTo({ left: Math.max(0, scrollOffset), behavior: "smooth" });
     }
   };
-
   return (
     <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 py-3 space-y-3">
       {/* Compact Master Deck (精致高雅主控面板) */}
@@ -604,12 +489,8 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-extrabold text-[#f5f4ef] tracking-wide">
-                {t("nav_timeline_h")}
-              </h1>
-              <span className="text-[10px] font-mono px-2 py-0.2 rounded-full bg-amber-500/15 text-accent border border-amber-500/30 font-bold">
-                159 GENRES
-              </span>
+              <h1 className="text-base font-extrabold text-[#f5f4ef] tracking-wide">{t("nav_timeline_h")}</h1>
+              <span className="text-[10px] font-mono px-2 py-0.2 rounded-full bg-amber-500/15 text-accent border border-amber-500/30 font-bold"> 159 GENRES </span>
               {onOpenHelp && (
                 <button
                   type="button"
@@ -625,7 +506,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
             </div>
           </div>
         </div>
-
         {/* Middle Toolbar: Mode Switcher & Category Dropdown */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Non-linear vs Linear Mode Toggle */}
@@ -655,7 +535,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
               <span className="text-[11px] whitespace-nowrap truncate max-w-[80px]">{t("timeline_scale_linear")}</span>
             </button>
           </div>
-
           {/* Category Filter */}
           <div className="flex items-center space-x-1.5 bg-[#090a0e] px-2.5 py-1 rounded-xl border border-white/[0.08]">
             <Filter className="w-3 h-3 text-text-dim" />
@@ -667,9 +546,7 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
               }}
               className="bg-transparent text-[#c4c7cf] text-xs font-semibold focus:outline-none cursor-pointer"
             >
-              <option value="ALL" className="bg-[#12131a]">
-                {t("all_categories_six")}
-              </option>
+              <option value="ALL" className="bg-[#12131a]">{t("all_categories_six")}</option>
               <option value="Electronic" className="bg-[#12131a]">Electronic 电子</option>
               <option value="Hip Hop" className="bg-[#12131a]">Hip Hop 嘻哈</option>
               <option value="Rock/Metal" className="bg-[#12131a]">Rock & Metal 摇滚</option>
@@ -678,24 +555,18 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
               <option value="Latin/World" className="bg-[#12131a]">Latin & World 拉丁</option>
             </select>
           </div>
-
           {/* Lane Selector */}
           <select
             value={activeLaneFilter}
             onChange={(e) => setActiveLaneFilter(e.target.value)}
             className="bg-[#090a0e] border border-white/[0.08] text-[#c4c7cf] text-xs font-semibold px-2.5 py-1 rounded-xl focus:outline-none focus:border-accent cursor-pointer max-w-[160px] truncate"
           >
-            <option value="ALL" className="bg-[#12131a]">
-              {t("timeline_all_lanes", { count: LANES.length })}
-            </option>
+            <option value="ALL" className="bg-[#12131a]">{t("timeline_all_lanes", { count: LANES.length })}</option>
             {LANES.map((l) => (
-              <option key={l.id} value={l.id} className="bg-[#12131a]">
-                {l.name[language]} ({l.genres.length})
-              </option>
+              <option key={l.id} value={l.id} className="bg-[#12131a]">{l.name[language]} ({l.genres.length}) </option>
             ))}
           </select>
         </div>
-
         {/* Right: Master Transport Console */}
         <div className="flex items-center space-x-2.5 bg-[#090a0e] px-3 py-1 rounded-xl border border-white/[0.08]">
           <button
@@ -709,7 +580,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
             {animationPlaying ? <Pause className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
             <span className="text-[11px]">{animationPlaying ? t("pause") : t("play")}</span>
           </button>
-
           <button
             type="button"
             onClick={handleStartEvolution}
@@ -719,24 +589,12 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
           >
             <RotateCcw className="w-3 h-3" />
           </button>
-
           {/* Current Year Display */}
           <div className="flex items-center space-x-1 pl-2 border-l border-white/[0.08]">
             <span className="text-[9px] text-text-dim font-mono font-bold">YEAR:</span>
-            <span className="text-sm font-mono font-extrabold text-accent w-10 text-center">
-              {currentYear}
-            </span>
+            <span className="text-sm font-mono font-extrabold text-accent w-10 text-center">{currentYear}</span>
           </div>
-
-          <input
-            type="range"
-            min="1920"
-            max="2024"
-            value={currentYear}
-            onChange={(e) => setCurrentYear(Number(e.target.value))}
-            className="w-20 sm:w-28 accent-accent cursor-pointer"
-          />
-
+          <input type="range" min="1920" max="2024" value={currentYear} onChange={(e) => setCurrentYear(Number(e.target.value))} className="w-20 sm:w-28 accent-accent cursor-pointer" />
           {/* Speed */}
           <div className="flex items-center gap-0.5 border-l border-white/[0.08] pl-1.5">
             {[1, 2].map((spd) => (
@@ -755,12 +613,9 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
           </div>
         </div>
       </div>
-
       {/* Quick Epoch Navigation Jump Line */}
       <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none px-1">
-        <span className="text-[10px] font-mono uppercase text-text-dim tracking-wider shrink-0 mr-1">
-          {t("timeline_epoch")}
-        </span>
+        <span className="text-[10px] font-mono uppercase text-text-dim tracking-wider shrink-0 mr-1">{t("timeline_epoch")}</span>
         {activeColumns.map((col) => (
           <button
             key={col.id}
@@ -772,9 +627,8 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
           </button>
         ))}
       </div>
-
       {/* Horizontal Scrollable Timeline Matrix (精致紧凑矩阵) */}
-      <div 
+      <div
         ref={scrollContainerRef}
         data-testid="timeline-scroll-container"
         onScroll={() => { if (hoveredTooltip) setHoveredTooltip(null); }}
@@ -785,20 +639,17 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
           <div className="flex items-stretch border-b border-white/[0.08] pb-2">
             {/* Sticky Corner Header */}
             <div className="sticky left-0 z-20 w-44 shrink-0 bg-[#0b0c11] border-r border-white/[0.08] pr-2.5 flex items-center justify-between">
-              <span className="text-[10px] font-mono font-extrabold uppercase text-[#8e93a0] tracking-wider">
-                {t("timeline_all_lanes", { count: displayLanes.length })}
-              </span>
+              <span className="text-[10px] font-mono font-extrabold uppercase text-[#8e93a0] tracking-wider">{t("timeline_all_lanes", { count: displayLanes.length })}</span>
               <span className="text-[9px] font-mono text-accent">ERA / DECADE</span>
             </div>
-
             {/* Active Column Headers */}
             <div className="flex-1 flex items-stretch">
               {activeColumns.map((col) => {
                 const isPast = col.yearThreshold <= currentYear;
                 const colStyle = columnWidthStyles[col.id] || { minWidth: "180px", flex: "1 1 0%" };
                 return (
-                  <div 
-                    key={col.id} 
+                  <div
+                    key={col.id}
                     id={`timeline-col-${col.id}`}
                     style={colStyle}
                     className="px-2 flex flex-col items-center justify-between relative transition-colors border-r border-white/[0.05] last:border-none"
@@ -807,11 +658,8 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                       <div className={`text-xs font-mono font-extrabold ${isPast ? "text-accent" : "text-text-dim"}`}>
                         {col.label}
                       </div>
-                      <div className="text-[9.5px] font-semibold text-[#8e93a0] uppercase tracking-wider mt-0.5">
-                        {col.tag[language]}
-                      </div>
+                      <div className="text-[9.5px] font-semibold text-[#8e93a0] uppercase tracking-wider mt-0.5">{col.tag[language]}</div>
                     </div>
-
                     {/* Tick Dot */}
                     <div className={`w-1.5 h-1.5 rounded-full mt-1.5 transition-all ${
                       isPast ? "bg-accent shadow-[0_0_6px_#f5b73d]" : "bg-[#181a24]"
@@ -821,14 +669,12 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
               })}
             </div>
           </div>
-
           {/* Swimlanes */}
           <div className="space-y-2.5">
             {displayLanes.map((lane) => {
               const isLaneVisible = visibleLaneIds.has(lane.id);
-
               return (
-                <div 
+                <div
                   key={lane.id}
                   data-lane-id={lane.id}
                   ref={(el) => {
@@ -842,14 +688,14 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                   <div className="sticky left-0 z-10 w-44 shrink-0 p-2.5 flex flex-col justify-between border-r border-white/[0.07] bg-[#0d0f17] shadow-lg rounded-l-xl">
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span 
+                        <span
                           className="w-2 h-2 rounded-full shrink-0 shadow-sm"
                           style={{ backgroundColor: lane.color.primary, boxShadow: `0 0 8px ${lane.color.glow}` }}
                         />
-                        <span 
+                        <span
                           className="text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border"
-                          style={{ 
-                            color: lane.color.secondary, 
+                          style={{
+                            color: lane.color.secondary,
                             borderColor: `${lane.color.primary}35`,
                             backgroundColor: `${lane.color.primary}12`
                           }}
@@ -857,18 +703,13 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                           {lane.category}
                         </span>
                       </div>
-
-                      <h4 className="font-bold text-[#f5f4ef] text-xs mt-1.5 leading-tight truncate" title={lane.name[language]}>
-                        {lane.name[language]}
-                      </h4>
+                      <h4 className="font-bold text-[#f5f4ef] text-xs mt-1.5 leading-tight truncate" title={lane.name[language]}>{lane.name[language]}</h4>
                     </div>
-
                     <div className="mt-1 pt-1 border-t border-white/[0.05] flex items-center justify-between text-[9.5px] text-text-dim font-mono">
                       <span>{lane.genres.length} 曲风</span>
                       <span className="font-bold text-[#9ca1ad]">{lane.birthDecade}s</span>
                     </div>
                   </div>
-
                   {/* Columns for this lane */}
                   {isLaneVisible ? (
                     <div className="flex-1 flex items-stretch divide-x divide-white/[0.04] p-1.5">
@@ -877,20 +718,13 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                         const hasGenres = colGenres.length > 0;
                         const isPreBirth = col.yearThreshold < lane.birthDecade;
                         const colStyle = columnWidthStyles[col.id] || { minWidth: "180px", flex: "1 1 0%" };
-
                         return (
-                          <div 
-                            key={col.id} 
-                            style={colStyle}
-                            className="p-1 flex flex-col justify-center"
-                          >
+                          <div key={col.id} style={colStyle} className="p-1 flex flex-col justify-center">
                             {hasGenres ? (
-                              /* Genre Chips Grid */
                               <div className="flex flex-wrap gap-1.5 items-center content-center w-full">
                                 {colGenres.map((genre) => {
                                   const isRevealed = (genre.origin_decade || 1980) <= currentYear;
                                   const isPlayingThis = isPlaying(genre.id);
-
                                   return (
                                     <div
                                       key={genre.id}
@@ -905,46 +739,29 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                                         }
                                       }}
                                       onMouseEnter={(e) => {
-                                        setHoveredTooltip({
-                                          genre,
-                                          rect: e.currentTarget.getBoundingClientRect(),
-                                        });
+                                        setHoveredTooltip({ genre, rect: e.currentTarget.getBoundingClientRect() });
                                       }}
                                       onMouseLeave={() => setHoveredTooltip(null)}
                                       className={`group/chip relative px-2.5 py-1.5 rounded-xl transition-all duration-200 flex flex-col justify-between w-[150px] sm:w-[168px] shrink-0 border text-left outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                                        isRevealed 
-                                          ? "bg-[#11131a]/90 hover:bg-[#181a24] border-white/[0.08] hover:border-white/30 shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5" 
+                                        isRevealed
+                                          ? "bg-[#11131a]/90 hover:bg-[#181a24] border-white/[0.08] hover:border-white/30 shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5"
                                           : "opacity-20 bg-[#07080b] border-white/[0.03] scale-95 pointer-events-none"
                                       } ${
-                                        isPlayingThis 
-                                          ? "ring-1.5 ring-[#f5b73d] shadow-[0_0_12px_rgba(245,183,61,0.35)] bg-[#181b28]" 
+                                        isPlayingThis
+                                          ? "ring-1.5 ring-[#f5b73d] shadow-[0_0_12px_rgba(245,183,61,0.35)] bg-[#181b28]"
                                           : ""
                                       }`}
-                                      style={{
-                                        borderLeftColor: lane.color.primary,
-                                        borderLeftWidth: 3,
-                                      }}
+                                      style={{ borderLeftColor: lane.color.primary, borderLeftWidth: 3 }}
                                       aria-label={`${genre.name} (${genre.origin_year})`}
                                     >
                                       {/* Top: Name and Year */}
                                       <div className="flex items-center justify-between gap-1">
-                                        <span 
-                                          className="font-bold text-xs text-[#f5f4ef] group-hover/chip:text-accent transition-colors truncate"
-                                          title={genre.name}
-                                        >
-                                          {genre.name}
-                                        </span>
-                                        <span className="text-[9.5px] font-mono font-bold text-[#8e93a0] shrink-0">
-                                          {genre.origin_year}
-                                        </span>
+                                        <span className="font-bold text-xs text-[#f5f4ef] group-hover/chip:text-accent transition-colors truncate" title={genre.name}>{genre.name}</span>
+                                        <span className="text-[9.5px] font-mono font-bold text-[#8e93a0] shrink-0">{genre.origin_year}</span>
                                       </div>
-
                                       {/* Bottom: BPM & Micro Action Buttons */}
                                       <div className="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-white/[0.04]">
-                                        <span className="text-[9px] font-mono text-[#8e93a0] px-1 py-0.2 rounded bg-white/[0.04]">
-                                          {genre.default_bpm || genre.bpm_range.split("-")[0]} BPM
-                                        </span>
-
+                                        <span className="text-[9px] font-mono text-[#8e93a0] px-1 py-0.2 rounded bg-white/[0.04]">{genre.default_bpm || genre.bpm_range.split("-")[0]} BPM </span>
                                         <div className="flex items-center gap-1">
                                           <button
                                             type="button"
@@ -964,7 +781,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                                               <svg className="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" /></svg>
                                             )}
                                           </button>
-
                                           <button
                                             type="button"
                                             onClick={(e) => {
@@ -984,14 +800,11 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                                 })}
                               </div>
                             ) : (
-                              /* Slim Lineage Ribbon */
                               <div className="h-full min-h-[44px] w-full flex items-center justify-center px-1.5">
                                 {isPreBirth ? (
                                   <div className="w-full flex items-center gap-1.5 py-1 px-2 rounded-lg bg-white/[0.02] border border-white/[0.04] text-[9.5px] text-text-dim font-sans">
                                     <GitBranch className="w-3 h-3 text-accent shrink-0" />
-                                    <span className="truncate max-w-[200px]" title={lane.predecessor[language]}>
-                                      {lane.predecessor[language]}
-                                    </span>
+                                    <span className="truncate max-w-[200px]" title={lane.predecessor[language]}>{lane.predecessor[language]}</span>
                                     <span className="text-accent font-mono text-[9px] shrink-0 ml-auto font-bold">➔ {lane.birthDecade}s</span>
                                   </div>
                                 ) : (
@@ -1014,7 +827,6 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
           </div>
         </div>
       </div>
-
       {/* Floating Singleton Tooltip Popover (P2-12: Uncropped by overflow-y-hidden) */}
       {hoveredTooltip && (
         <div
@@ -1034,25 +846,18 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                 <span className="text-[10px] text-[#8e93a0]">{hoveredTooltip.genre.aliases[0]}</span>
               )}
             </div>
-            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-accent border border-amber-500/30">
-              {hoveredTooltip.genre.origin_year}
-            </span>
+            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-accent border border-amber-500/30">{hoveredTooltip.genre.origin_year}</span>
           </div>
-
           <div className="mt-2 space-y-1.5 text-[10.5px]">
             <div className="text-[#8e93a0] flex items-center justify-between font-mono">
               <span>{hoveredTooltip.genre.origin_place[language]}</span>
               <span className="text-accent">{hoveredTooltip.genre.time_signature} · {hoveredTooltip.genre.bpm_range} BPM</span>
             </div>
-            <p className="text-[#c4c7cf] leading-relaxed line-clamp-2">
-              {hoveredTooltip.genre.key_characteristics[language] || hoveredTooltip.genre.rhythm_features[language]}
-            </p>
+            <p className="text-[#c4c7cf] leading-relaxed line-clamp-2">{hoveredTooltip.genre.key_characteristics[language] || hoveredTooltip.genre.rhythm_features[language]}</p>
             {hoveredTooltip.genre.instrumentation && hoveredTooltip.genre.instrumentation.length > 0 && (
               <div className="flex flex-wrap gap-1 pt-1">
                 {hoveredTooltip.genre.instrumentation.slice(0, 3).map((gear, gIdx) => (
-                  <span key={gIdx} className="px-1.5 py-0.5 rounded bg-[#181a24] text-[#9ca1ad] font-mono text-[9px] border border-white/[0.06]">
-                    {gear}
-                  </span>
+                  <span key={gIdx} className="px-1.5 py-0.5 rounded bg-[#181a24] text-[#9ca1ad] font-mono text-[9px] border border-white/[0.06]">{gear}</span>
                 ))}
               </div>
             )}

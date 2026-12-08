@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { 
-  Sliders, 
-  Orbit, 
-  Clock, 
-  Columns, 
-  HelpCircle, 
-  Search, 
-  Shuffle, 
-  Menu, 
+import {
+  Sliders,
+  Orbit,
+  Clock,
+  Columns,
+  HelpCircle,
+  Search,
+  Shuffle,
+  Menu,
   X,
   AlignVerticalJustifyStart,
   Music2,
@@ -29,15 +29,8 @@ import { useLanguage } from "../i18n/LanguageContext";
 import { collectWebDebugArchive, downloadArchive, webDebugBundleFileName } from "../features/debug/webDebugBundle";
 import { GENRE_INDEX } from "../data/index/genresIndex";
 import { CURRENT_CLIENT_VERSION } from "./UpdatesModal";
-
-/**
- * Re-exported from `src/app/navigation.ts` so existing importers keep working. New code — and
- * especially anything below the UI layer — should import the union from there: a destination is
- * shared vocabulary, not part of this component's contract.
- */
 import type { NavTab } from "../app/navigation";
 export type { NavTab };
-
 interface HeaderProps {
   currentTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
@@ -47,65 +40,19 @@ interface HeaderProps {
   onOpenShortcuts?: () => void;
   onOpenHelp?: () => void;
   onOpenOnboarding?: () => void;
-  /** Opens the global settings panel (item ⑤). */
   onOpenSettings?: () => void;
-  /**
-   * ⭐ **Where "New Project" goes when the caller can route, which is how it stops reloading the document.**
-   *
-   * The link is an anchor because "new project" is a route of its own, and an anchor click is a native navigation:
-   * a full document load that destroys the `AudioContext`, stops whatever is playing, and on iOS leaves the fresh
-   * context suspended until another gesture. `docs/AUDIT_2026-10-02_TRIAGE.md` section 6 measured that and records
-   * why the capability arrives as a prop rather than from `useRouter` here — the header criteria render this
-   * component with only a `LanguageProvider`, and a second context would take them all down with it.
-   *
-   * When it is absent the anchor keeps its native behaviour, so a caller that cannot route — or a criterion that
-   * only wants the link — is unaffected.
-   */
   onNewProject?: () => void;
-  /**
-   * ⭐ **The name of the project that is open, or absent when none is.**
-   *
-   * The owner's report was that the bar read `GROOVE LAB | Studio | New | Chords …` no matter what had been saved —
-   * because nothing ever told it. The name now arrives from the surface that owns it (`NewProjectView` reads it from
-   * the project store), which keeps this component free of storage, routing and anything else a criterion for the
-   * header would then have to provide.
-   *
-   * ⚠️ **`undefined` means "say nothing", not "Untitled".** A bar that invents a name for a project that does not exist
-   * is worse than a bar with no name: it claims something is open.
-   */
   projectName?: string;
   analyser?: AnalyserNode | null;
   isPlaying?: boolean;
 }
-
-/**
- * ⭐ One navigation button, written once.
- *
- * The desktop nav carried this markup copied per tab — the same class template, the same icon size, the
- * same truncated label — which is why the duplication measure listed two twenty-five-line blocks in this
- * file. The two neighbours that are not this shape stay as they are: `New Project` is an anchor rather
- * than a tab button, and the Explore dropdown carries `aria-expanded`/`aria-haspopup`.
- */
-/**
- * ⭐ One dropdown row, written once.
- *
- * The lab and explore dropdowns each carried their own copy of this row — the same active/class logic, the
- * same two-step click (`select the tab`, then `close the dropdown`), the same icon-plus-description layout —
- * which was the twenty-five line pair the duplication measure reported at this file.
- */
 function MenuRow({
   active,
   icon,
   labelKey,
   descKey,
   onSelect,
-}: {
-  active: boolean;
-  icon: React.ReactNode;
-  labelKey: string;
-  descKey: string;
-  onSelect: () => void;
-}) {
+}: { active: boolean; icon: React.ReactNode; labelKey: string; descKey: string; onSelect: () => void; }) {
   return (
     <button
       onClick={onSelect}
@@ -121,27 +68,13 @@ function MenuRow({
     </button>
   );
 }
-
-/**
- * ⭐ One mobile-sheet row, written once.
- *
- * This is **not** the same component as `MenuRow`: the sheet's rows carry a border and their own active
- * colours, the icon is tinted separately, and the wrapper draws the left rule. The two are easy to mistake
- * for each other because the markup rhymes, and merging them would change one of the two designs.
- */
 function MobileMenuRow({
   active,
   icon,
   labelKey,
   descKey,
   onSelect,
-}: {
-  active: boolean;
-  icon: React.ReactNode;
-  labelKey: string;
-  descKey: string;
-  onSelect: () => void;
-}) {
+}: { active: boolean; icon: React.ReactNode; labelKey: string; descKey: string; onSelect: () => void; }) {
   return (
     <button
       onClick={onSelect}
@@ -159,18 +92,12 @@ function MobileMenuRow({
     </button>
   );
 }
-
 function NavItemButton({
   active,
   title,
   onClick,
   children,
-}: {
-  active: boolean;
-  title: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
+}: { active: boolean; title: string; onClick: () => void; children: React.ReactNode; }) {
   return (
     <button
       onClick={onClick}
@@ -186,7 +113,6 @@ function NavItemButton({
     </button>
   );
 }
-
 export const Header: React.FC<HeaderProps> = ({
   currentTab,
   onSelectTab,
@@ -203,17 +129,6 @@ export const Header: React.FC<HeaderProps> = ({
   isPlaying = false,
 }) => {
   const { t, toggleLanguage, isZh } = useLanguage();
-
-  /**
-   * The header's height is a layout input, not a constant.
-   *
-   * It wraps: measured 145 px at 768, 107 px at 834–1100 and 69 px from 1194 up. Two things park
-   * under it — the studio toolbar's sticky transport strip and the dossier sidebar, both at
-   * `top: var(--app-header-h)` — so a hand-written number would put them *behind* the header at
-   * exactly the widths where the header is tallest. The stylesheet keeps 69 px as the first-paint
-   * value and this writes the measured one (and re-writes it on every header resize, which is also
-   * what a rotation is).
-   */
   const headerRef = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const el = headerRef.current;
@@ -234,8 +149,6 @@ export const Header: React.FC<HeaderProps> = ({
   const exploreRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isMac = typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-
-  // Close explore dropdown on click outside or Escape
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (exploreRef.current && !exploreRef.current.contains(e.target as Node)) {
@@ -255,22 +168,16 @@ export const Header: React.FC<HeaderProps> = ({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
-
-  // Live frequency visualizer
   useEffect(() => {
     let animationFrameId: number;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
-    // A-07: allocate once per effect instead of ~60 times per second.
     let frequencyData: Uint8Array<ArrayBuffer> | null = null;
     let lastRender = 0;
-
     const render = (now: number) => {
       if (!isPlaying) {
-        // Draw static idle ambient bars once, then stop requesting frames
         ctx.clearRect(0, 0, 192, 60);
         for (let i = 0; i < 32; i++) {
           ctx.fillStyle = "rgba(139, 143, 153, 0.15)";
@@ -278,12 +185,9 @@ export const Header: React.FC<HeaderProps> = ({
         }
         return;
       }
-
       animationFrameId = requestAnimationFrame(render);
-      // Throttle to ~40 FPS (min 25ms gap) to prevent 120Hz ProMotion overheating
       if (now - lastRender < 25) return;
       lastRender = now;
-
       ctx.clearRect(0, 0, 192, 60);
       if (analyser) {
         if (!frequencyData || frequencyData.length !== analyser.frequencyBinCount) {
@@ -299,20 +203,15 @@ export const Header: React.FC<HeaderProps> = ({
         }
       }
     };
-
     animationFrameId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(animationFrameId);
   }, [analyser, isPlaying]);
-
   const labItems: Array<{ tab: NavTab; labelKey: string; descKey: string; icon: React.ReactNode }> = [
     { tab: "console", labelKey: "console_nav_label", descKey: "console_nav_desc", icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
     { tab: "analyzer", labelKey: "nav_analyzer", descKey: "nav_analyzer_desc", icon: <Activity className="w-3.5 h-3.5" /> },
     { tab: "masterclass", labelKey: "nav_masterclass", descKey: "nav_masterclass_desc", icon: <Disc className="w-3.5 h-3.5" /> },
     { tab: "maker", labelKey: "nav_maker", descKey: "nav_maker_desc", icon: <Wand2 className="w-3.5 h-3.5" /> },
   ];
-  // ⭐ The two lists differ; the row they render does not. Writing the `map` twice was itself an
-  // eleven-line duplicate the measure could see — the honest way to learn that extracting a component
-  // is only half the job.
   type MenuItem = { tab: NavTab; labelKey: string; descKey: string; icon: React.ReactNode };
   const renderMenuRows = (items: MenuItem[]) =>
     items.map((item) => (
@@ -342,21 +241,17 @@ export const Header: React.FC<HeaderProps> = ({
         }}
       />
     ));
-
   const exploreItems: Array<{ tab: NavTab; labelKey: string; descKey: string; icon: React.ReactNode }> = [
     { tab: "galaxy", labelKey: "nav_galaxy", descKey: "nav_galaxy_desc", icon: <Orbit className="w-3.5 h-3.5" /> },
     { tab: "horizontal-timeline", labelKey: "nav_timeline_h", descKey: "nav_timeline_h_desc", icon: <Clock className="w-3.5 h-3.5" /> },
     { tab: "vertical-timeline", labelKey: "nav_timeline_v", descKey: "nav_timeline_v_desc", icon: <AlignVerticalJustifyStart className="w-3.5 h-3.5" /> },
   ];
-
   const isExploreActive = ["console", "analyzer", "maker", "masterclass", "galaxy", "horizontal-timeline", "vertical-timeline"].includes(currentTab);
-
   const handleRandom = () => {
     const randomIndex = Math.floor(Math.random() * GENRE_INDEX.length);
     const g = GENRE_INDEX[randomIndex];
     onRandomGenre(g);
   };
-
   return (
     <header
       ref={headerRef}
@@ -369,17 +264,10 @@ export const Header: React.FC<HeaderProps> = ({
     >
       {/* Brand / Logo */}
       <div className="flex items-center gap-4">
-        <button 
-          onClick={() => onSelectTab("studio")} 
-          aria-label="GROOVE LAB Home"
-          /* 44 px tall on a phone: the brand link is the header's only control there. */
-          className="flex min-h-11 items-center gap-2.5 cursor-pointer select-none group border-0 bg-transparent p-0 text-left"
-        >
+        <button onClick={() => onSelectTab("studio")} aria-label="GROOVE LAB Home" className="flex min-h-11 items-center gap-2.5 cursor-pointer select-none group border-0 bg-transparent p-0 text-left">
           {/* Glowing amber dot */}
           <span className="w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_10px_#f5b73d] shrink-0 group-hover:scale-125 transition-transform" />
-          <span className="font-[Space_Grotesk] font-bold text-base sm:text-lg tracking-[0.06em] text-text">
-            GROOVE&nbsp;LAB
-          </span>
+          <span className="font-[Space_Grotesk] font-bold text-base sm:text-lg tracking-[0.06em] text-text"> GROOVE&nbsp;LAB </span>
         </button>
         {/**
          * ⭐ **The open project's name, beside the brand and before the navigation.**
@@ -390,27 +278,17 @@ export const Header: React.FC<HeaderProps> = ({
          * than a name that ends in an ellipsis. The full name is in `title`, so nothing is lost.
          */}
         {projectName !== undefined && projectName.trim() !== "" && (
-          <span
-            data-testid="header-project-name"
-            title={projectName}
-            className="max-w-[10rem] truncate border-l border-line pl-4 text-xs font-medium text-text-sub sm:max-w-[16rem]"
-          >
+          <span data-testid="header-project-name" title={projectName} className="max-w-[10rem] truncate border-l border-line pl-4 text-xs font-medium text-text-sub sm:max-w-[16rem]">
             {projectName}
           </span>
         )}
       </div>
-
       {/* Navigation Links: Reorganized IA (P1-09) */}
       <nav className="hidden md:flex items-center gap-1.5" aria-label="Main Navigation">
         {/* 1. Studio */}
-        <NavItemButton
-          active={currentTab === "studio"}
-          title={t("nav_studio")}
-          onClick={() => onSelectTab("studio")}
-        >
+        <NavItemButton active={currentTab === "studio"} title={t("nav_studio")} onClick={() => onSelectTab("studio")}>
           <Sliders className="w-3.5 h-3.5" />
         </NavItemButton>
-
         {/* ⭐ New Project — an **anchor**, not a tab button: "new project" is a route of its own (`/new`), and `onSelectTab` can only express a tab. Its own route rather than a fourteenth nav word follows the precedent set for `/console`.
             ⚠️ **A plain left click is intercepted when the caller can route**, because the native navigation is a full document load and that destroys the `AudioContext`. A modified or middle click is deliberately left to the browser, so "open in a new tab" still works — an unconditional handler would take that away. */}
         <a
@@ -430,25 +308,14 @@ export const Header: React.FC<HeaderProps> = ({
           <Plus className="w-3.5 h-3.5" />
           <span className="truncate max-w-[84px] whitespace-nowrap select-none">{t("nav_new_project")}</span>
         </a>
-
         {/* 2. Chords */}
-        <NavItemButton
-          active={currentTab === "chords"}
-          title={t("nav_chords")}
-          onClick={() => onSelectTab("chords")}
-        >
+        <NavItemButton active={currentTab === "chords"} title={t("nav_chords")} onClick={() => onSelectTab("chords")}>
           <Music2 className="w-3.5 h-3.5" />
         </NavItemButton>
-
         {/* 3. Kick Anatomy */}
-        <NavItemButton
-          active={currentTab === "kick"}
-          title={t("nav_kick")}
-          onClick={() => onSelectTab("kick")}
-        >
+        <NavItemButton active={currentTab === "kick"} title={t("nav_kick")} onClick={() => onSelectTab("kick")}>
           <Activity className="w-3.5 h-3.5" />
         </NavItemButton>
-
         {/* 4. Explore Dropdown (P1-09 IA Reorganization) */}
         <div className="relative" ref={exploreRef}>
           <button
@@ -466,50 +333,32 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="truncate max-w-[84px] whitespace-nowrap select-none">{t("nav_explore")}</span>
             <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${exploreOpen ? "rotate-180 text-accent" : "text-text-sub"}`} />
           </button>
-
           {exploreOpen && (
             <div className="absolute top-full left-0 mt-1.5 w-56 bg-[#0d0e12] border border-line rounded-xl p-1.5 shadow-2xl z-50 animate-fade-in">
               <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-text-dim select-none flex items-center gap-1.5">
                 <Sliders className="w-3 h-3 text-accent" />
                 <span>{isZh ? "高级与实验室" : "Pro & Labs"}</span>
               </div>
-              <div className="space-y-0.5 mt-0.5 mb-1.5">
-                {renderMenuRows(labItems)}
-              </div>
-
+              <div className="space-y-0.5 mt-0.5 mb-1.5">{renderMenuRows(labItems)}</div>
               <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-text-dim select-none flex items-center gap-1.5 pt-1.5 border-t border-line/60">
                 <Compass className="w-3 h-3 text-accent" />
                 <span>{t("header_explore_title")}</span>
               </div>
-              <div className="space-y-0.5 mt-0.5">
-                {renderMenuRows(exploreItems)}
-              </div>
+              <div className="space-y-0.5 mt-0.5">{renderMenuRows(exploreItems)}</div>
             </div>
           )}
         </div>
-
         {/* 4. Compare */}
-        <NavItemButton
-          active={currentTab === "compare"}
-          title={t("nav_compare")}
-          onClick={() => onSelectTab("compare")}
-        >
+        <NavItemButton active={currentTab === "compare"} title={t("nav_compare")} onClick={() => onSelectTab("compare")}>
           <Columns className="w-3.5 h-3.5" />
         </NavItemButton>
-
         {/* 5. Challenge */}
-        <NavItemButton
-          active={currentTab === "challenge"}
-          title={t("nav_challenge")}
-          onClick={() => onSelectTab("challenge")}
-        >
+        <NavItemButton active={currentTab === "challenge"} title={t("nav_challenge")} onClick={() => onSelectTab("challenge")}>
           <HelpCircle className="w-3.5 h-3.5" />
         </NavItemButton>
       </nav>
-
       {/*
         Right Tools: Spectrum, Search, Dice, Lang, Settings, Updates, Help, Onboarding, Menu.
-
         These are the only controls the header has: the phone shell's sections sheet used to carry a
         bigger twin of each one, and it is gone (`docs/OPEN_WORK.md` §十三), so every surface renders
         this row.
@@ -523,14 +372,8 @@ export const Header: React.FC<HeaderProps> = ({
           title={isZh ? "点击打开全景声谱分析仪与示波器 (P6-05)" : "Open Panoramic Spectrogram & Lissajous Scope (P6-05)"}
           aria-label="Open Analyzer"
         >
-          <canvas
-            ref={canvasRef}
-            width={192}
-            height={60}
-            className="w-20 h-6 sm:w-24 sm:h-7 opacity-90 group-hover:opacity-100 group-hover:brightness-125 transition-all pointer-events-none"
-          />
+          <canvas ref={canvasRef} width={192} height={60} className="w-20 h-6 sm:w-24 sm:h-7 opacity-90 group-hover:opacity-100 group-hover:brightness-125 transition-all pointer-events-none" />
         </button>
-
         {/* Global Search Button (P0-23) */}
         <button
           onClick={onOpenSearch}
@@ -540,7 +383,6 @@ export const Header: React.FC<HeaderProps> = ({
           <Search className="w-3.5 h-3.5 text-text-sub" />
           <span className="hidden xl:inline text-text-dim font-mono text-[11px]">{isMac ? "⌘K" : "Ctrl K"}</span>
         </button>
-
         {/* Random Dice */}
         <button
           type="button"
@@ -551,7 +393,6 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Shuffle className="w-4 h-4" />
         </button>
-
         <button
           type="button"
           onClick={async () => {
@@ -566,7 +407,6 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Bug className="min-h-11 sm:min-h-0 w-4 h-4" />
         </button>
-
         {/* Language Switch */}
         <button
           onClick={toggleLanguage}
@@ -576,7 +416,6 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <span className="text-accent">{t("lang_switch_target")}</span>
         </button>
-
         {/* Global settings (item ⑤). Deliberately between the language switch and the version
             button: those three are the app-level controls, and it is where the user looked. */}
         {onOpenSettings && (
@@ -591,13 +430,11 @@ export const Header: React.FC<HeaderProps> = ({
             <Settings className="w-4 h-4" />
           </button>
         )}
-
         {/* Updates / Version Button */}
         {onOpenUpdates && (
           <button
             onClick={onOpenUpdates}
             data-testid="header-version-button"
-            /** ⭐ A 44 px target on a phone (F12: measured 20 px at 390×844); the compact pill returns at `sm:`. */
             className="flex min-h-11 items-center gap-1.5 text-xs font-mono font-medium text-text-sub hover:text-accent px-2 py-1.5 border border-line hover:border-accent/40 rounded-lg bg-panel2 transition-colors sm:min-h-0"
             title={t("header_check_updates_title")}
           >
@@ -605,7 +442,6 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="hidden sm:inline">v{CURRENT_CLIENT_VERSION}</span>
           </button>
         )}
-
         {/* User Manual & Help Center Button */}
         {onOpenHelp && (
           <button
@@ -619,7 +455,6 @@ export const Header: React.FC<HeaderProps> = ({
             <BookOpen className="w-4 h-4" />
           </button>
         )}
-
         {/* New User Onboarding Tour Button */}
         {onOpenOnboarding && (
           <button
@@ -634,7 +469,6 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="hidden 2xl:inline">{t("onboarding_header_btn")}</span>
           </button>
         )}
-
         {/* Keyboard Shortcuts Guide Button (P2-20) */}
         {onOpenShortcuts && (
           <button
@@ -647,7 +481,6 @@ export const Header: React.FC<HeaderProps> = ({
             <Keyboard className="w-4 h-4" />
           </button>
         )}
-
         {/* Mobile menu toggle. The nav above is `md:flex`, so this is the narrow-window menu. */}
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -658,19 +491,13 @@ export const Header: React.FC<HeaderProps> = ({
           {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
         </div>
-
       {/* Mobile backdrop scrim (completely solid dimming layer) */}
       {mobileMenuOpen && (
-        <div 
-          className="md:hidden fixed inset-0 top-0 bg-black/85 z-40"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-hidden="true"
-        />
+        <div className="md:hidden fixed inset-0 top-0 bg-black/85 z-40" onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
       )}
-
       {/* Mobile dropdown: 100% opaque solid dark panel with solid button cards */}
       {mobileMenuOpen && (
-        <div 
+        <div
           className="md:hidden absolute top-full left-0 right-0 bg-[#090b10] border-b-2 border-line-strong p-3 space-y-2 shadow-[0_25px_60px_rgba(0,0,0,0.98)] max-h-[85vh] overflow-y-auto z-50 overscroll-contain"
           style={{
             paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)",
@@ -693,7 +520,6 @@ export const Header: React.FC<HeaderProps> = ({
             <Sliders className="w-4 h-4 text-accent shrink-0" />
             <span className="font-semibold">{t("nav_studio")}</span>
           </button>
-
           <button
             onClick={() => {
               onSelectTab("chords");
@@ -708,7 +534,6 @@ export const Header: React.FC<HeaderProps> = ({
             <Music2 className="w-4 h-4 text-accent shrink-0" />
             <span className="font-semibold">{t("nav_chords")}</span>
           </button>
-
           <button
             onClick={() => {
               onSelectTab("kick");
@@ -723,7 +548,6 @@ export const Header: React.FC<HeaderProps> = ({
             <Activity className="w-4 h-4 text-accent shrink-0" />
             <span className="font-semibold">{t("nav_kick")}</span>
           </button>
-
           {/* Explore Subgroup */}
           <div className="pt-2 pb-0.5">
             <div className="px-2 text-[10px] font-mono uppercase tracking-wider text-text-dim flex items-center gap-1.5">
@@ -731,10 +555,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="font-bold">{t("nav_explore")}</span>
             </div>
           </div>
-          <div className="space-y-1.5 pl-2.5 border-l-2 border-[#262a38] ml-1">
-            {renderMobileRows(exploreItems)}
-          </div>
-
+          <div className="space-y-1.5 pl-2.5 border-l-2 border-[#262a38] ml-1">{renderMobileRows(exploreItems)}</div>
           {/* Compare & Challenge */}
           <button
             onClick={() => {
@@ -750,7 +571,6 @@ export const Header: React.FC<HeaderProps> = ({
             <Columns className="w-4 h-4 text-accent shrink-0" />
             <span className="font-semibold">{t("nav_compare")}</span>
           </button>
-
           <button
             onClick={() => {
               onSelectTab("challenge");
@@ -765,7 +585,6 @@ export const Header: React.FC<HeaderProps> = ({
             <HelpCircle className="w-4 h-4 text-accent shrink-0" />
             <span className="font-semibold">{t("nav_challenge")}</span>
           </button>
-
           {/* Pro Tools: Console, Analyzer, Maker */}
           <div className="pt-2 pb-0.5">
             <div className="px-2 text-[10px] font-mono uppercase tracking-wider text-text-dim flex items-center gap-1.5">
@@ -773,10 +592,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="font-bold">{isZh ? "高级与实验室" : "Pro & Labs"}</span>
             </div>
           </div>
-          <div className="space-y-1.5 pl-2.5 border-l-2 border-[#262a38] ml-1">
-            {renderMobileRows(labItems)}
-          </div>
-
+          <div className="space-y-1.5 pl-2.5 border-l-2 border-[#262a38] ml-1">{renderMobileRows(labItems)}</div>
           {onOpenOnboarding && (
             <button
               onClick={() => {
@@ -788,12 +604,9 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Sparkles className="w-4 h-4 text-accent shrink-0" />
               <span>{t("onboarding_header_btn")}</span>
-              <span className="ml-auto text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/30 text-accent font-bold">
-                GUIDE
-              </span>
+              <span className="ml-auto text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/30 text-accent font-bold"> GUIDE </span>
             </button>
           )}
-
           {onOpenHelp && (
             <button
               onClick={() => {
@@ -810,7 +623,6 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </button>
           )}
-
           {onOpenShortcuts && (
             <button
               onClick={() => {
@@ -824,7 +636,6 @@ export const Header: React.FC<HeaderProps> = ({
               <kbd className="ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#1c1f2b] border border-line text-text-sub">?</kbd>
             </button>
           )}
-
           {onOpenUpdates && (
             <button
               onClick={() => {
@@ -843,4 +654,3 @@ export const Header: React.FC<HeaderProps> = ({
     </header>
   );
 };
-

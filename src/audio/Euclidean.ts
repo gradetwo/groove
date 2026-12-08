@@ -1,28 +1,16 @@
-/**
- * Euclidean Rhythm Generator based on the Bjorklund Algorithm
- * Uniformly distributes K pulses across N steps to generate classic world/electronic rhythms.
- */
-
 export function generateEuclidean(totalSteps: number, pulses: number, rotation: number = 0): number[] {
   const n = Math.max(1, Math.floor(totalSteps));
   const k = Math.max(0, Math.min(n, Math.floor(pulses)));
-
   if (k === 0) return new Array(n).fill(0);
   if (k === n) return new Array(n).fill(1);
-
-  // Initialize groups of 1s and remainders of 0s
   let groups: number[][] = Array.from({ length: k }, () => [1]);
   let remainders: number[][] = Array.from({ length: n - k }, () => [0]);
-
-  // Iteratively distribute remainders into groups
   while (remainders.length > 1) {
     const minLen = Math.min(groups.length, remainders.length);
     const newGroups: number[][] = [];
-
     for (let i = 0; i < minLen; i++) {
       newGroups.push([...groups[i], ...remainders[i]]);
     }
-
     const newRemainders: number[][] = [];
     if (groups.length > remainders.length) {
       for (let i = minLen; i < groups.length; i++) {
@@ -33,15 +21,10 @@ export function generateEuclidean(totalSteps: number, pulses: number, rotation: 
         newRemainders.push(remainders[i]);
       }
     }
-
     groups = newGroups;
     remainders = newRemainders;
   }
-
-  // Flatten the result: combine remaining groups and remainders
   const pattern = [...groups, ...remainders].flat();
-
-  // Apply rotation
   if (rotation !== 0) {
     const rot = ((rotation % n) + n) % n;
     const rotated = new Array(n);
@@ -50,13 +33,8 @@ export function generateEuclidean(totalSteps: number, pulses: number, rotation: 
     }
     return rotated;
   }
-
   return pattern;
 }
-
-/**
- * Common notable Euclidean musical rhythms
- */
 export const EUCLIDEAN_PRESETS = [
   { name: { zh: "Tresillo (3/8 古巴经典)", en: "Tresillo (3 in 8)" }, n: 8, k: 3, rot: 0 },
   { name: { zh: "Cinquillo (5/8 爵士/伦巴)", en: "Cinquillo (5 in 8)" }, n: 8, k: 5, rot: 0 },

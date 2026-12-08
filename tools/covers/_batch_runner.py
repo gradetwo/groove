@@ -1,10 +1,8 @@
 #!/home/crow/.venv/bin/python
 """Full genre-cover batch for the groove app (6 skins x 159 genres).
-
 Resumable: any (skin, genre) whose local .jpg already verifies is skipped
 before any GPU work, and seeds are re-derived deterministically, so a restart
 reproduces the same image.
-
 Usage:
   python3 _batch_runner.py            # run to completion
   python3 _batch_runner.py --skins default,minimal
@@ -22,7 +20,6 @@ import sys
 import time
 from datetime import datetime, timezone
 from PIL import Image
-
 COVERS = "/home/crow/music/groove/public/covers"
 SCRATCH = "/home/crow/music/groove/public/covers/_batch_scratch"
 SRC_DIR = os.path.join(SCRATCH, "src")
@@ -37,10 +34,7 @@ SIZE = "1024x1024"
 SESSION = "batch"
 PIXEL_PX = 160
 CHECKPOINT_EVERY = 20
-
 SKINS = ["default", "minimal", "comic", "soviet", "sovietYears", "pixel"]
-
-# Page ground colour per skin, used to flatten the generator's RGBA output.
 GROUND = {
     "default": (11, 11, 20),
     "minimal": (250, 250, 250),
@@ -49,7 +43,6 @@ GROUND = {
     "sovietYears": (244, 241, 225),
     "pixel": (16, 18, 28),
 }
-
 SHARED_NEGATIVE = (
     "text, letters, words, typography, logo, watermark, signature, small print, "
     "fine print, corner mark, caption, UI, screenshot, frame, border, photograph of a "
@@ -57,14 +50,12 @@ SHARED_NEGATIVE = (
     "generic corporate imagery, floating geometric shapes, plastic 3D render, "
     "oversaturated HDR, low detail, blurry, jpeg artifacts"
 )
-
 MINIMAL_STRUCTURE = (
     "CRITICAL — minimum structure: the composition must fill at least half the sheet and "
     "contain 3 to 6 distinct black elements, including one large solid black shape occupying "
     "roughly a third of the frame. White space frames the subject; it is not the whole image. "
     "No empty white squares."
 )
-
 TEMPLATES = {
     "default": (
         "High-end cinematic 3D render album cover, square, subject: {SUBJECT}, artistically "
@@ -131,21 +122,15 @@ TEMPLATES = {
         "smooth curves, no lettering, no HUD text, no UI."
     ),
 }
-
-
 def fnv1a(text):
     h = 2166136261
     for byte in text.encode("utf-8"):
         h ^= byte
         h = (h * 16777619) & 0xFFFFFFFF
     return h
-
-
 def stable_seed(skin, genre):
     """ART_DIRECTION.md section 0.8: 1000 + 137*skinIndex + fnv1a(genre) % 1000."""
     return 1000 + 137 * SKINS.index(skin) + fnv1a(genre) % 1000
-
-
 def log(line):
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(PROGRESS, "a") as fh:
@@ -153,17 +138,8 @@ def log(line):
         fh.flush()
         os.fsync(fh.fileno())
     print(f"{stamp} {line}", flush=True)
-
-
-# --- GPU mutual exclusion -------------------------------------------------
-# The generation loop and the review/regen daemon are separate processes that
-# both call colabgen on the one GPU. Serialise them with an atomic mkdir lock.
 GPU_LOCK = os.path.join(SCRATCH, "gpu.lock")
-# When the review daemon sets this, the generation loop yields the GPU between
-# images so rejected tiles are regenerated promptly instead of being starved.
 GPU_URGENT = os.path.join(SCRATCH, "gpu.urgent")
-
-
 def yield_to_review(cap_s=900):
     waited = 0
     while os.path.exists(GPU_URGENT) and waited < cap_s:
@@ -173,8 +149,6 @@ def yield_to_review(cap_s=900):
         waited += 5
     if waited:
         log(f"GPU-YIELD-RESUME waited_s={waited}")
-
-
 def acquire_gpu_lock(label, timeout=5400):
     waited = 0
     while True:
@@ -190,7 +164,6 @@ def acquire_gpu_lock(label, timeout=5400):
                     owner = fh.read().strip()
             except Exception:
                 pass
-            # steal a stale lock from a dead process
             try:
                 pid = int(owner.split("pid=")[-1])
                 os.kill(pid, 0)
@@ -207,15 +180,11 @@ def acquire_gpu_lock(label, timeout=5400):
             waited += 10
             if waited % 300 == 0:
                 log(f"GPU-LOCK-WAIT {label} held_by={owner} waited_s={waited}")
-
-
 def release_gpu_lock():
     try:
         shutil.rmtree(GPU_LOCK)
     except Exception:
         pass
-
-
 def usage_balance():
     try:
         out = subprocess.run(["colabgen", "usage"], capture_output=True, text=True, timeout=120).stdout
@@ -225,8 +194,6 @@ def usage_balance():
     except Exception as exc:  # pragma: no cover - diagnostics only
         return f"err({exc})"
     return "unknown"
-
-
 def verify_image(path):
     """Return (ok, detail). Enforces existence, non-zero, valid image, ~1024x1024."""
     if not os.path.exists(path):
@@ -246,8 +213,6 @@ def verify_image(path):
     if not (1000 <= w <= 1048 and 1000 <= h <= 1048):
         return False, f"size={w}x{h}"
     return True, f"{w}x{h} {size}B"
-
-
 def finalise(png_bytes, jpg_path, skin, pixelate):
     """PNG bytes -> 1024x1024 JPEG q92, flattening RGBA onto the skin ground."""
     with Image.open(io.BytesIO(png_bytes)) as im:
@@ -266,8 +231,6 @@ def finalise(png_bytes, jpg_path, skin, pixelate):
         tmp = jpg_path + ".tmp"
         im.save(tmp, "JPEG", quality=92)
     os.replace(tmp, jpg_path)
-
-
 def build_prompt(skin, genre, subject, character, origin=None):
     prompt = (TEMPLATES[skin]
               .replace("{SUBJECT}", subject)
@@ -276,8 +239,6 @@ def build_prompt(skin, genre, subject, character, origin=None):
     if origin:
         prompt = prompt.replace(". ", f", drawing on {origin}. ", 1)
     return prompt
-
-
 REASON_INJECTION = {
     "R1": ("The genre's own instruments, venue and era must be unmistakable: it must read as this "
            "specific music to a listener of it, not as generic music imagery."),
@@ -292,15 +253,11 @@ REASON_INJECTION = {
            "its signature equipment, venue or artefact — as one element of the picture, not a "
            "postcard."),
 }
-
-
 def build_regen_prompt(skin, genre, subject, character, origin, reasons):
     """Tightened prompt for a rejected tile: restate medium, material and single accent."""
     base = build_prompt(skin, genre, subject, character, origin)
     notes = " ".join(REASON_INJECTION[r] for r in reasons if r in REASON_INJECTION)
     return f"{base} {notes} Render only the physical medium and materials named above."
-
-
 def write_meta(meta_path, skin, genre, seed, prompt, pilot=False, origin=None, review=None):
     payload = {
         "model": MODEL,
@@ -326,8 +283,6 @@ def write_meta(meta_path, skin, genre, seed, prompt, pilot=False, origin=None, r
         payload["review"] = review
     with open(meta_path, "w") as fh:
         json.dump(payload, fh, indent=2)
-
-
 def run_generation(skin, genre, prompt, seed, attempt):
     """One colabgen gen call, serialised against the review/regen daemon."""
     if not acquire_gpu_lock(f"gen:{skin}:{genre}"):
@@ -336,8 +291,6 @@ def run_generation(skin, genre, prompt, seed, attempt):
         return _run_generation_locked(skin, genre, prompt, seed, attempt)
     finally:
         release_gpu_lock()
-
-
 def _run_generation_locked(skin, genre, prompt, seed, attempt):
     """One colabgen gen call. Returns (ok, png_path_or_detail)."""
     stem = f"{skin}__{genre}"
@@ -364,18 +317,9 @@ def _run_generation_locked(skin, genre, prompt, seed, attempt):
         return False, f"no output png (see {logfile})"
     matches.sort()
     return True, matches[-1][1]
-
-
 def remotes_for(job_hint):
     """Safety-net locations for the remote copy of a job (approximate, for recovery)."""
     return f"/content/out/<job>/ and MyDrive/DSH/<job>"
-
-
-# --- failure classification -------------------------------------------------
-# Colab allows ONE ssh connection per runtime: when the generation loop, the
-# migration tooling or any other client touch ssh at the same time, the loser
-# gets 429 / rc=255 / "no result from the worker server".  Those are TRANSPORT
-# faults and must be retried with backoff, never recorded as tile failures.
 TRANSPORT_MARKERS = (
     "no result from the worker server",
     "rc=255",
@@ -390,8 +334,6 @@ TRANSPORT_MARKERS = (
 CONTENT_ATTEMPTS = 2
 TRANSPORT_ATTEMPTS = 5
 TRANSPORT_SLEEPS = (20, 45, 90, 90, 120)
-
-
 def classify_failure(detail, logfile=None):
     """Return 'transport' or 'content' for a failed generation."""
     blob = (detail or "").lower()
@@ -405,15 +347,11 @@ def classify_failure(detail, logfile=None):
             pass
     if any(marker in blob for marker in TRANSPORT_MARKERS):
         return "transport"
-    # a colabgen CLI failure that never produced a CG_RESULT is a transport fault
     if logfile and "cg_result" not in blob:
         return "transport"
     return "content"
-
-
 def remote_run_active():
     """True while the detached remote loop owns the GPU (marker refreshed by sync).
-
     Prevents the classic double-writer: a relaunched local loop and the remote
     run both writing the same tiles.
     """
@@ -430,11 +368,8 @@ def remote_run_active():
         return False
     log(f"REMOTE-ACTIVE run={name or 'covers-gen'} marker_age_s={age:.0f}")
     return True
-
-
 def read_decisions(skin):
     """Reviewer's reject decisions for a skin, from _review/decisions.jsonl.
-
     Each line: {"skin": s, "genre": g, "reasons": ["R1",...], "hint": "optional"}
     """
     path = os.path.join(COVERS, "_review", "decisions.jsonl")
@@ -454,11 +389,8 @@ def read_decisions(skin):
             if rec.get("skin") == skin:
                 out.append(rec)
     return out
-
-
 def process_rejects(skin, decisions, data):
     """Move rejected tiles to _rejected/<skin>/ and regenerate in place, same seed.
-
     The GPU-urgent hint is raised PER TILE inside _process_rejects_inner, not for
     the whole wave: holding it across a wave starves the generation loop for
     minutes (that was a real stall).  Triage / contact sheets / PIL work are all
@@ -467,8 +399,6 @@ def process_rejects(skin, decisions, data):
     rej_dir = os.path.join(COVERS, "_rejected", skin)
     os.makedirs(rej_dir, exist_ok=True)
     return _process_rejects_inner(skin, decisions, data, rej_dir)
-
-
 def _process_rejects_inner(skin, decisions, data, rej_dir):
     stats = {"rejected": 0, "regen_ok": 0, "regen_failed": 0, "accepted_after_2": 0,
              "regen_attempt1_ok": 0}
@@ -483,7 +413,6 @@ def _process_rejects_inner(skin, decisions, data, rej_dir):
         if os.path.exists(jpg):
             shutil.move(jpg, old)          # never delete anything
         stats["rejected"] += 1
-
         seed = stable_seed(skin, genre)
         subject, character = data.GENRES[genre]
         subject = data.SKIN_SUBJECT_OVERRIDE.get(skin, {}).get(genre, subject)
@@ -492,9 +421,6 @@ def _process_rejects_inner(skin, decisions, data, rej_dir):
         prompt = build_regen_prompt(skin, genre, subject, character, origin, reasons)
         if hint:
             prompt = f"{prompt} {hint}"
-
-        # announce this tile so the generation loop stands down between images,
-        # then take the GPU.  Both are released per tile, never per wave.
         with open(GPU_URGENT, "w") as fh:
             fh.write(f"{skin}:{genre} pid={os.getpid()}\n")
         try:
@@ -502,7 +428,6 @@ def _process_rejects_inner(skin, decisions, data, rej_dir):
             if not acquired:
                 log(f"REJECT-GPU-LOCK-TIMEOUT {skin} {genre} — skipping, tile stays as-is")
                 stats["regen_failed"] += 1
-                # put the previous image back so no hole is left behind
                 if os.path.exists(old) and not os.path.exists(jpg):
                     shutil.copy2(old, jpg)
                 continue
@@ -568,10 +493,8 @@ def _process_rejects_inner(skin, decisions, data, rej_dir):
                 os.remove(GPU_URGENT)
             except OSError:
                 pass
-
         if not ok_done:
             stats["regen_failed"] += 1
-            # never leave a hole: put the previous image back in place
             if os.path.exists(old) and not os.path.exists(jpg):
                 shutil.copy2(old, jpg)
             with open(FAILED, "a") as fh:
@@ -579,8 +502,6 @@ def _process_rejects_inner(skin, decisions, data, rej_dir):
             log(f"REJECT-REGEN-FAILED {skin} {genre} reasons={','.join(reasons)} "
                 f"previous image restored from _rejected/{skin}/{genre}.jpg")
     return stats
-
-
 def run_review(skin, completed):
     """Triage + contact sheets + progress-log summary for one finished skin wave."""
     import _batch_review as review
@@ -594,16 +515,12 @@ def run_review(skin, completed):
         log(f"TRIAGE-FLAGGED {skin} ids={','.join(flagged)}")
     log(f"SHEETS {skin} " + " ".join(os.path.relpath(p, COVERS) for p in sheets))
     return rep, sheets
-
-
 def main():
     def _term(signum, frame):
         log(f"BATCH-INTERRUPTED signal={signum} — safe to restart, completed images are skipped")
         sys.exit(143)
-
     signal.signal(signal.SIGTERM, _term)
     signal.signal(signal.SIGINT, _term)
-
     ap = argparse.ArgumentParser()
     ap.add_argument("--skins", default=",".join(SKINS))
     ap.add_argument("--verify-only", action="store_true")
@@ -611,26 +528,19 @@ def main():
                     help="skip triage/contact-sheets/reject handling after each skin")
     ap.add_argument("--limited", action="store_true", help="internal: stop after one skin")
     args = ap.parse_args()
-
     os.makedirs(SRC_DIR, exist_ok=True)
     os.makedirs(GENLOG_DIR, exist_ok=True)
     os.makedirs(SCRATCH, exist_ok=True)
-
     sys.path.insert(0, COVERS)
     import _batch_data as data
-
     genres = sorted(f[:-4] for f in os.listdir(COVERS)
                     if f.endswith(".jpg") and os.path.isfile(os.path.join(COVERS, f)))
     missing_data = [g for g in genres if g not in data.GENRES]
     if missing_data:
         raise SystemExit(f"genre data missing for: {missing_data}")
-
     skins = args.skins.split(",")
     for skin in skins:
         os.makedirs(os.path.join(COVERS, skin), exist_ok=True)
-
-    # One writer only: if the detached remote loop owns the GPU, refuse to start a
-    # second writer rather than doubling GPU burn and racing on the same tiles.
     if not args.verify_only and remote_run_active():
         log("REFUSE-START local runner is not needed: the detached remote run "
             "(_review/… no, _batch_scratch/REMOTE_ACTIVE, run 'covers-gen') is alive and "
@@ -639,7 +549,6 @@ def main():
               "_batch_scratch/REMOTE_ACTIVE). Pull artifacts with "
               "/home/crow/.venv/bin/python _batch_sync.py instead.", flush=True)
         return
-
     total_elapsed_start = time.time()
     if not args.verify_only:
         balance0 = usage_balance()
@@ -651,13 +560,11 @@ def main():
         log("RECOVERY local source PNGs kept at " + SRC_DIR)
         log("FIXES applied: minimal+=min-structure clause; pixel=post-pixelate 160px NEAREST; "
             "negative+=signature/small print/fine print/corner mark")
-
     counts = {s: {"done": 0, "skipped": 0, "failed": 0} for s in skins}
     run_done = run_skipped = run_failed = 0
     run_times = []
     since_checkpoint = 0
     elapsed_before = 0.0
-
     for skin in skins:
         skin_start = time.time()
         log(f"SKIN-START {skin} balance={usage_balance()}")
@@ -671,7 +578,6 @@ def main():
             subject = ov.get(genre, subject)
             origin = getattr(data, "ORIGINS", {}).get(genre)
             prompt = build_prompt(skin, genre, subject, character, origin)
-
             if args.verify_only:
                 ok, detail = verify_image(jpg)
                 if not ok:
@@ -680,7 +586,6 @@ def main():
                 elif not os.path.exists(meta_path):
                     print(f"NOMETA {skin}/{genre}")
                 continue
-
             ok, detail = verify_image(jpg)
             if ok:
                 if not os.path.exists(meta_path):
@@ -697,10 +602,8 @@ def main():
                         f"done={run_done} skipped={run_skipped} failed={run_failed} "
                         f"elapsed_min={elapsed_min:.1f} avg_s={avg:.1f} balance={usage_balance()}")
                 continue
-
             if detail not in ("missing",):
                 log(f"UNVERIFIED-EXISTING {skin} {genre} {detail} -> regenerating")
-
             t0 = time.time()
             got = False
             png_path = None
@@ -729,7 +632,6 @@ def main():
                 if content_attempt >= CONTENT_ATTEMPTS:
                     break
                 time.sleep(5)
-
             if not got:
                 counts[skin]["failed"] += 1
                 run_failed += 1
@@ -738,7 +640,6 @@ def main():
                     fh.write(f"{skin}/{genre}\tseed={seed}\treason={result}\n")
                 log(f"FAIL {skin} {genre} seconds={time.time()-t0:.1f} seed={seed}")
                 continue
-
             try:
                 with open(png_path, "rb") as fh:
                     png_bytes = fh.read()
@@ -746,7 +647,6 @@ def main():
                 ok, detail = verify_image(jpg)
                 if not ok:
                     raise RuntimeError(f"post-verify failed: {detail}")
-                # keep the pristine generator PNG locally as a free re-derivation source
                 kept = os.path.join(SRC_DIR, f"{skin}__{genre}.png")
                 if not os.path.exists(kept):
                     shutil.copy2(png_path, kept)
@@ -757,7 +657,6 @@ def main():
                     fh.write(f"{skin}/{genre}\tseed={seed}\treason=postprocess:{exc}\n")
                 log(f"FAIL {skin} {genre} seconds={time.time()-t0:.1f} seed={seed} postprocess={exc}")
                 continue
-
             secs = time.time() - t0
             run_times.append(secs)
             counts[skin]["done"] += 1
@@ -765,7 +664,6 @@ def main():
             since_checkpoint += 1
             write_meta(meta_path, skin, genre, seed, prompt, origin=origin)
             log(f"OK {skin} {genre} seconds={secs:.1f} seed={seed}")
-
             if since_checkpoint >= CHECKPOINT_EVERY:
                 since_checkpoint = 0
                 elapsed_min = (time.time() - total_elapsed_start) / 60
@@ -773,29 +671,20 @@ def main():
                 log(f"CHECKPOINT {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')} "
                     f"done={run_done} skipped={run_skipped} failed={run_failed} "
                     f"elapsed_min={elapsed_min:.1f} avg_s={avg:.1f} balance={usage_balance()}")
-
         skin_min = (time.time() - skin_start) / 60
         c = counts[skin]
         avg = sum(run_times) / len(run_times) if run_times else 0
         log(f"SKIN-DONE {skin} completed={c['done']} skipped={c['skipped']} failed={c['failed']} "
             f"skin_min={skin_min:.1f} avg_s={avg:.1f} balance={usage_balance()}")
-
-        # Review (triage + contact sheets + rejected-tile regeneration) is handled by
-        # _batch_reviewd.py, which runs alongside this loop and never blocks it.
-
         if args.limited:
             break
-
     if args.verify_only:
         for s in skins:
             print(s, counts[s])
         return
-
     elapsed_min = (time.time() - total_elapsed_start) / 60
     avg = sum(run_times) / len(run_times) if run_times else 0
     log(f"BATCH-END completed={run_done} skipped={run_skipped} failed={run_failed} "
         f"elapsed_min={elapsed_min:.1f} avg_s={avg:.1f} balance={usage_balance()}")
-
-
 if __name__ == "__main__":
     main()

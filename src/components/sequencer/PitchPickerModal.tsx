@@ -2,17 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { X, Check, Volume2, Lock, Unlock, Sparkles } from "lucide-react";
 import { Modal } from "../../ui";
 import { useLanguage } from "../../i18n/LanguageContext";
-import {
-  SCALES,
-  NOTE_NAMES,
-  NoteName,
-  parseScaleString,
-  isNoteInScale,
-  getScaleDegree,
-  quantizePitchToScale,
-  quantizeTrackPitches,
-} from "../../utils/scaleTheory";
-
+import { SCALES, NOTE_NAMES, NoteName, parseScaleString, isNoteInScale, getScaleDegree, quantizePitchToScale, quantizeTrackPitches } from "../../utils/scaleTheory";
 export interface PitchPickerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -28,14 +18,12 @@ export interface PitchPickerModalProps {
   onQuantizeTrack?: (quantizedPitches: (number | null)[]) => void;
   onScaleChange?: (scaleString: string) => void;
 }
-
 export function midiToNoteName(midi: number): string {
   if (!midi || midi <= 0) return "--";
   const noteIdx = midi % 12;
   const octave = Math.floor(midi / 12) - 1;
   return `${NOTE_NAMES[noteIdx]}${octave}`;
 }
-
 export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
   isOpen,
   onClose,
@@ -54,45 +42,33 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
   const { t, language: contextLang } = useLanguage();
   const lang = propLanguage || contextLang || "zh";
   const isZh = lang === "zh";
-
   const isBass = trackName.toLowerCase().includes("bass");
   const defaultOctave = isBass ? 2 : 4;
-
-  // Parse initial scale
   const initialScaleInfo = useMemo(() => parseScaleString(currentScale), [currentScale]);
   const [rootNote, setRootNote] = useState<NoteName>(initialScaleInfo.root);
   const [scaleId, setScaleId] = useState<string>(initialScaleInfo.scaleId);
   const [isScaleLocked, setIsScaleLocked] = useState<boolean>(initialScaleInfo.scaleId !== "chromatic");
-
-  // Keep in sync if currentScale prop changes
   useEffect(() => {
     const parsed = parseScaleString(currentScale);
     setRootNote(parsed.root);
     setScaleId(parsed.scaleId);
     setIsScaleLocked(parsed.scaleId !== "chromatic");
   }, [currentScale]);
-
   const [octave, setOctave] = useState<number>(() => {
     if (initialNote && initialNote > 0) {
       return Math.max(1, Math.min(6, Math.floor(initialNote / 12) - 1));
     }
     return defaultOctave;
   });
-
   const [selectedNote, setSelectedNote] = useState<number>(() => initialNote || (isBass ? 36 : 60));
-
   const activeScale = SCALES[scaleId] || SCALES.minor;
-
-  // Number of out-of-scale notes across the track
   const outOfScaleTrackNotesCount = useMemo(() => {
     if (!trackPitches || isScaleLocked === false || scaleId === "chromatic") return 0;
     return trackPitches.filter(
       (p) => p !== null && p !== undefined && p > 0 && !isNoteInScale(p, rootNote, scaleId)
     ).length;
   }, [trackPitches, rootNote, scaleId, isScaleLocked]);
-
   if (!isOpen) return null;
-
   const handleRootChange = (newRoot: NoteName) => {
     setRootNote(newRoot);
     if (isScaleLocked && !isNoteInScale(selectedNote, newRoot, scaleId)) {
@@ -102,7 +78,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
     }
     onScaleChange?.(`${newRoot} ${scaleId}`);
   };
-
   const handleScaleIdChange = (newScaleId: string) => {
     setScaleId(newScaleId);
     if (newScaleId === "chromatic") {
@@ -114,7 +89,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
     }
     onScaleChange?.(`${rootNote} ${newScaleId}`);
   };
-
   const handleToggleScaleLock = () => {
     const next = !isScaleLocked;
     setIsScaleLocked(next);
@@ -124,7 +98,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
       onPreviewNote(q);
     }
   };
-
   const handleQuantizeTrack = () => {
     if (!trackPitches || !onQuantizeTrack) return;
     const quantized = quantizeTrackPitches(trackPitches, rootNote, scaleId);
@@ -135,22 +108,18 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
       onPreviewNote(q);
     }
   };
-
   const handleKeyClick = (noteIndex: number) => {
     const midi = (octave + 1) * 12 + noteIndex;
     const inScale = isNoteInScale(midi, rootNote, scaleId);
-
     if (isScaleLocked && !inScale) {
       const quantized = quantizePitchToScale(midi, rootNote, scaleId);
       setSelectedNote(quantized);
       onPreviewNote(quantized);
       return;
     }
-
     setSelectedNote(midi);
     onPreviewNote(midi);
   };
-
   const handleApply = () => {
     let finalNote = selectedNote;
     if (isScaleLocked && !isNoteInScale(finalNote, rootNote, scaleId)) {
@@ -159,12 +128,9 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
     onSelectPitch(stepIdx, finalNote);
     onClose();
   };
-
   const currentNoteName = midiToNoteName(selectedNote);
   const currentDegree = getScaleDegree(selectedNote, rootNote, scaleId);
   const isSelectedInScale = isNoteInScale(selectedNote, rootNote, scaleId);
-
-  // White and black keys layout
   const keys = [
     { name: "C", isBlack: false, idx: 0 },
     { name: "C#", isBlack: true, idx: 1 },
@@ -179,24 +145,15 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
     { name: "A#", isBlack: true, idx: 10 },
     { name: "B", isBlack: false, idx: 11 },
   ];
-
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      maxWidth="lg"
-      showCloseButton={false}
-      ariaLabel={t("pitch_modal_aria")}
-    >
+    <Modal isOpen={isOpen} onClose={onClose} maxWidth="lg" showCloseButton={false} ariaLabel={t("pitch_modal_aria")}>
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-[#1f222b]">
         <div className="flex items-center gap-3">
           <div className="w-2.5 h-7 rounded" style={{ backgroundColor: trackColor }} />
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="font-['Space_Grotesk'] text-sm font-bold text-text">
-                {trackName} · Step {stepIdx + 1} {t("pitch_modal_title")}
-              </h3>
+              <h3 className="font-['Space_Grotesk'] text-sm font-bold text-text">{trackName} · Step {stepIdx + 1} {t("pitch_modal_title")}</h3>
               {isScaleLocked ? (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#f5b73d]/20 text-[#f5b73d] border border-[#f5b73d]/40 shadow-[0_0_8px_rgba(245,183,61,0.2)]">
                   <Lock className="w-2.5 h-2.5" />
@@ -229,17 +186,10 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          title="Close"
-          aria-label="Close"
-          className="p-1.5 rounded-lg text-text-sub hover:text-text hover:bg-line-subtle transition-colors"
-        >
+        <button type="button" onClick={onClose} title="Close" aria-label="Close" className="p-1.5 rounded-lg text-text-sub hover:text-text hover:bg-line-subtle transition-colors">
           <X className="w-4 h-4" />
         </button>
       </div>
-
       {/* Body */}
       <div className="p-4 sm:p-5 space-y-4">
         {/* Scale Theory Settings Bar */}
@@ -248,9 +198,7 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             {/* Root Note Selector */}
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-mono text-text-sub shrink-0">
-                {t("pitch_root_note")}
-              </span>
+              <span className="text-[11px] font-mono text-text-sub shrink-0">{t("pitch_root_note")}</span>
               <div className="flex items-center gap-1 flex-wrap">
                 {NOTE_NAMES.map((note) => {
                   const isSelected = rootNote === note;
@@ -271,7 +219,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 })}
               </div>
             </div>
-
             {/* Lock Toggle & Quantize button */}
             <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
               <button
@@ -287,7 +234,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 {isScaleLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                 <span>{t("pitch_scale_lock")}</span>
               </button>
-
               {onQuantizeTrack && trackPitches && (
                 <button
                   type="button"
@@ -298,40 +244,25 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                   <Sparkles className="w-3 h-3" />
                   <span>{t("pitch_quantize_track")}</span>
                   {outOfScaleTrackNotesCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-[#ff5964]/20 text-[#ff5964] border border-[#ff5964]/40">
-                      {outOfScaleTrackNotesCount}
-                    </span>
+                    <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-[#ff5964]/20 text-[#ff5964] border border-[#ff5964]/40">{outOfScaleTrackNotesCount}</span>
                   )}
                 </button>
               )}
             </div>
           </div>
-
           {/* Bottom row: Scale dropdown & Scale description */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t border-[#1c1f2b]">
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] font-mono text-text-sub shrink-0">
-                {t("pitch_scale_type")}
-              </span>
-              <select
-                value={scaleId}
-                onChange={(e) => handleScaleIdChange(e.target.value)}
-                className="bg-[#171922] border border-[#2b2f40] text-text rounded-lg px-2.5 py-1 text-xs font-mono focus:outline-none focus:border-accent"
-              >
+              <span className="text-[11px] font-mono text-text-sub shrink-0">{t("pitch_scale_type")}</span>
+              <select value={scaleId} onChange={(e) => handleScaleIdChange(e.target.value)} className="bg-[#171922] border border-[#2b2f40] text-text rounded-lg px-2.5 py-1 text-xs font-mono focus:outline-none focus:border-accent">
                 {Object.values(SCALES).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name[isZh ? "zh" : "en"]}
-                  </option>
+                  <option key={s.id} value={s.id}>{s.name[isZh ? "zh" : "en"]}</option>
                 ))}
               </select>
             </div>
-
-            <p className="text-[11px] text-text-sub font-mono italic truncate text-right flex-1 min-w-0">
-              {activeScale.desc[isZh ? "zh" : "en"]}
-            </p>
+            <p className="text-[11px] text-text-sub font-mono italic truncate text-right flex-1 min-w-0">{activeScale.desc[isZh ? "zh" : "en"]}</p>
           </div>
         </div>
-
         {/* Octave Range Selector */}
         <div className="flex items-center justify-between text-xs font-mono">
           <span className="text-text-sub">{t("pitch_octave_range")}</span>
@@ -352,7 +283,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
             ))}
           </div>
         </div>
-
         {/* Interactive Piano Keyboard Visualizer */}
         <div className="relative flex justify-center py-2 px-1 bg-[#090a0d] border border-[#1c1e26] rounded-xl overflow-hidden h-36 select-none shadow-inner">
           {/* White keys */}
@@ -366,7 +296,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 const degree = getScaleDegree(midi, rootNote, scaleId);
                 const isRoot = degree === "R";
                 const isLockedOut = isScaleLocked && !inScale;
-
                 return (
                   <button
                     key={k.idx}
@@ -406,7 +335,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 );
               })}
           </div>
-
           {/* Black keys positioned overlay */}
           <div className="absolute inset-x-3 top-2 flex justify-between pointer-events-none h-[62%]">
             <div className="flex gap-4 w-full px-2">
@@ -418,7 +346,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 const degree = getScaleDegree(midi, rootNote, scaleId);
                 const isRoot = degree === "R";
                 const isLockedOut = isScaleLocked && !inScale;
-
                 return (
                   <button
                     type="button"
@@ -451,7 +378,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                   </button>
                 );
               })()}
-
               {/* D# (idx 3) */}
               {(() => {
                 const midi = (octave + 1) * 12 + 3;
@@ -460,7 +386,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 const degree = getScaleDegree(midi, rootNote, scaleId);
                 const isRoot = degree === "R";
                 const isLockedOut = isScaleLocked && !inScale;
-
                 return (
                   <button
                     type="button"
@@ -493,10 +418,8 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                   </button>
                 );
               })()}
-
               {/* Gap between E and F */}
               <div className="w-5" />
-
               {/* F# (idx 6) */}
               {(() => {
                 const midi = (octave + 1) * 12 + 6;
@@ -505,7 +428,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 const degree = getScaleDegree(midi, rootNote, scaleId);
                 const isRoot = degree === "R";
                 const isLockedOut = isScaleLocked && !inScale;
-
                 return (
                   <button
                     type="button"
@@ -538,7 +460,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                   </button>
                 );
               })()}
-
               {/* G# (idx 8) */}
               {(() => {
                 const midi = (octave + 1) * 12 + 8;
@@ -547,7 +468,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 const degree = getScaleDegree(midi, rootNote, scaleId);
                 const isRoot = degree === "R";
                 const isLockedOut = isScaleLocked && !inScale;
-
                 return (
                   <button
                     type="button"
@@ -580,7 +500,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                   </button>
                 );
               })()}
-
               {/* A# (idx 10) */}
               {(() => {
                 const midi = (octave + 1) * 12 + 10;
@@ -589,7 +508,6 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
                 const degree = getScaleDegree(midi, rootNote, scaleId);
                 const isRoot = degree === "R";
                 const isLockedOut = isScaleLocked && !inScale;
-
                 return (
                   <button
                     type="button"
@@ -626,23 +544,14 @@ export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
           </div>
         </div>
       </div>
-
       {/* Footer */}
       <div className="flex items-center justify-between px-5 py-3 border-t border-[#1f222b] bg-[#0d0e13]">
-        <button
-          type="button"
-          onClick={() => onPreviewNote(selectedNote)}
-          className="flex items-center gap-1.5 text-xs text-text-sub hover:text-text font-mono transition-colors"
-        >
+        <button type="button" onClick={() => onPreviewNote(selectedNote)} className="flex items-center gap-1.5 text-xs text-text-sub hover:text-text font-mono transition-colors">
           <Volume2 className="w-4 h-4 text-accent" />
           <span>{t("pitch_audition")}</span>
         </button>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-mono text-text-sub hover:text-text hover:bg-line-subtle transition-colors"
-          >
+          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-lg text-xs font-mono text-text-sub hover:text-text hover:bg-line-subtle transition-colors">
             {t("cancel")}
           </button>
           <button

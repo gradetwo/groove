@@ -1,24 +1,7 @@
-/**
- * Phone module tab bar: five destinations, always visible, never a sheet.
- *
- * The desktop app hides thirteen destinations behind a hamburger; a phone cannot afford that, so the
- * five modules live in a fixed bottom bar where a thumb already is. Five is the measured ceiling for a
- * 390 px width with an 11 px label over a 44 px target — the same conclusion the previous phone shell
- * reached, which is why this one keeps the count and changes only the destinations.
- *
- * Accessibility: real `<button>`s in a `<nav aria-label>`, the active one carrying `aria-current`, and
- * every tab carrying a visible text label (an icon-only bar is undiscoverable on a device with no
- * hover).
- */
 import React from "react";
 import { Compass, Home, MoreHorizontal, SlidersHorizontal, Swords } from "lucide-react";
 import { useLanguage } from "../i18n/LanguageContext";
-import {
-  MOBILE_MODULES,
-  MOBILE_MODULE_LABEL_KEYS,
-  type MobileModule,
-} from "./mobileModules";
-
+import { MOBILE_MODULES, MOBILE_MODULE_LABEL_KEYS, type MobileModule } from "./mobileModules";
 const ICONS: Record<MobileModule, React.ReactNode> = {
   home: <Home className="h-5 w-5" aria-hidden="true" />,
   jam: <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />,
@@ -26,12 +9,7 @@ const ICONS: Record<MobileModule, React.ReactNode> = {
   explore: <Compass className="h-5 w-5" aria-hidden="true" />,
   more: <MoreHorizontal className="h-5 w-5" aria-hidden="true" />,
 };
-
-export interface MobileModuleTabBarProps {
-  active: MobileModule;
-  onSelect: (module: MobileModule) => void;
-}
-
+export interface MobileModuleTabBarProps { active: MobileModule; onSelect: (module: MobileModule) => void; }
 export function MobileModuleTabBar({ active, onSelect }: MobileModuleTabBarProps) {
   const { t } = useLanguage();
   return (

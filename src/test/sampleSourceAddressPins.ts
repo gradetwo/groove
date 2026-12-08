@@ -1,47 +1,7 @@
-/**
- * ⭐ **The 33 libraries' addresses, pinned — measured, not written by hand from memory.**
- *
- * Every value here was produced by running the repository's own `sourceSfzUrl`／`mirrorSfzUrl` over `public/samples/manifest.json`, and the criterion next door re-derives the same values on
- * every test run. A hand-copied table would be a second implementation; this is a recording of the first one, and the reason it is a separate file is that the test file should read as the
- * *rules* while this reads as the *reading*.
- *
- * `programs` is the count of programs the entry offers — `instruments.length` when it has a list, `1` when only `sfz` is declared — so a library that gains or loses a program cannot pass unnoticed.
- * `source` and `mirror` are the **first** program's two addresses; the resolver test walks all of them.
- *
- * ## What the before/after pair was
- *
- * The same table was generated with the previous code and the previous manifest, and compared entry by entry:
- *
- * ```
- * source program addresses   320 total: 45 changed, 275 byte-for-byte identical
- * mirror program addresses   320 total: 320 byte-for-byte identical
- * source sample addresses    45 unresolvable 404 → 0;  and the 45 were exactly the two libraries below
- * ```
- *
- * The 45 changed source addresses are `karoryfer-meatbass` (39 programs) and `karoryfer-emilyguitar` (6), each losing the release archive's own top-level directory. **No other library moved a
- * character**, which is what "only the ones that were really wrong change" means.
- */
-
-/** The mirror root the shipped application uses. Written here so the criterion does not depend on a developer's `.env.local` being present. */
 export const MIRROR_ROOT = "https://r2mirror.groove.wangda.today";
-
-/**
- * All the programs an entry offers, in the order it offers them — `instruments` when it has a list, else the single `sfz`.
- *
- * Lives here rather than in the criterion so anything else that needs the same reading imports it instead of writing a second one; a manifest entry's program list has exactly one meaning.
- */
 export const programsOf = (entry: { sfz?: string; instruments?: readonly { sfz: string }[] }): string[] =>
   entry.instruments?.length ? entry.instruments.map((program) => program.sfz) : entry.sfz ? [entry.sfz] : [];
-
-export interface SourceAddressPin {
-  /** How many programs the entry declares. */
-  programs: number;
-  /** The pinned source address of the entry's first program — `repo/pin/<repository-relative path>`. */
-  source: string | undefined;
-  /** The pinned mirror address of the same program — `root/prefix/<recorded path>`, unchanged by this fix. */
-  mirror: string | undefined;
-}
-
+export interface SourceAddressPin { programs: number; source: string | undefined; mirror: string | undefined; }
 export const SOURCE_ADDRESS_PINS: Readonly<Record<string, SourceAddressPin>> = {
   "virtuosity-drums-basic": { programs: 1, source: "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a7345/Programs/01-basic-kit.sfz", mirror: "https://r2mirror.groove.wangda.today/virtuosity-drums/Programs/01-basic-kit.sfz" },
   "salamander-grand": { programs: 1, source: "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Salamander Grand Piano V3.sfz", mirror: "https://r2mirror.groove.wangda.today/salamander-grand/Salamander Grand Piano V3.sfz" },

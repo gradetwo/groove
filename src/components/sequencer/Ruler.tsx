@@ -1,7 +1,6 @@
 import React, { memo } from "react";
 import { Copy } from "lucide-react";
 import { useDeviceCapabilities } from "../../hooks/useDeviceCapabilities";
-
 export interface RulerProps {
   stepCount: number;
   timeSignature: string;
@@ -19,7 +18,6 @@ export interface RulerProps {
   onSelectBar?: (barIdx: number) => void;
   onDuplicateBar1?: () => void;
 }
-
 export const Ruler = memo<RulerProps>(function Ruler({
   stepCount,
   timeSignature,
@@ -43,7 +41,6 @@ export const Ruler = memo<RulerProps>(function Ruler({
       {/* Solid frozen column, same layer as the track rows: the label is only as tall as its own
           content while the row is taller, and the flex gap after it is outside its box. */}
       <div aria-hidden="true" className="trk-head-solid bg-panel" />
-
       {/* Left Label aligned with track headers - Sticky Left. `--trk-head-w` is shared
           with TrackRow and VelocityLane; before, this was 138 px against the rows' 142 px,
           so this `z-30` column overlapped the `z-20` track headers by 4 px. */}
@@ -70,15 +67,12 @@ export const Ruler = memo<RulerProps>(function Ruler({
                 onDuplicateBar1();
               }}
               title={isZh ? "将第 1 小节快速复制到所有小节" : "Duplicate Bar 1 to all bars"}
-              /* 44 px tall on a phone: measured at 390×664 this pill was 58×30, and it is one of
-                 the few ruler controls that stays on the phone surface. */
               className={`px-1.5 py-0.5 rounded bg-accent/15 hover:bg-accent/25 text-accent border border-accent/30 text-[8px] font-bold transition-all shadow-sm flex items-center gap-1 ${
                 isMobile ? "min-h-11" : ""
               }`}
             >
               {/*
                 A lucide `Copy`, not the 📋 emoji this used to carry.
-
                 The emoji is a full-colour platform glyph: it renders at a different optical weight
                 and baseline from the 8 px monospace label beside it, and it is the only colour in a
                 pill that is otherwise entirely the accent tint. The piano roll's control for the
@@ -92,7 +86,6 @@ export const Ruler = memo<RulerProps>(function Ruler({
           <span className="text-text-dim">{timeSignature}</span>
         </div>
       </div>
-
       {/* Dynamic Ruler Step Badges with Drag-to-Scroll & Loop Range Selection */}
       <div
         className={`flex-1 flex gap-1 relative cursor-grab select-none touch-action-manipulation ${
@@ -113,16 +106,13 @@ export const Ruler = memo<RulerProps>(function Ruler({
           const isGroupStart = stepIdx % groupSize === 0 && stepIdx !== 0;
           const isFirstStepOfGroup = stepIdx % groupSize === 0;
           const stepStr = String(stepIdx + 1).padStart(2, "0");
-
           const isInsideLoop = loopRange ? stepIdx >= loopRange[0] && stepIdx < loopRange[1] : false;
           const isLoopStart = loopRange ? stepIdx === loopRange[0] : false;
           const isLoopEnd = loopRange ? stepIdx === loopRange[1] - 1 : false;
-
           const handleRulerCellClick = (e: React.MouseEvent) => {
             if (!onSelectLoopRange) return;
             e.stopPropagation();
             if (!loopRange) {
-              // Create a 1-bar loop starting at this step
               const end = Math.min(stepCount, stepIdx + stepsPerBar);
               onSelectLoopRange([stepIdx, end]);
             } else if (loopRange[0] === stepIdx) {
@@ -133,7 +123,6 @@ export const Ruler = memo<RulerProps>(function Ruler({
               onSelectLoopRange([stepIdx, loopRange[1]]);
             }
           };
-
           return (
             <div
               key={stepIdx}
@@ -157,18 +146,12 @@ export const Ruler = memo<RulerProps>(function Ruler({
               title={`Step ${stepIdx + 1} (Bar ${barIdx}, Group ${groupIdx}.${stepInGroup}) ${isInsideLoop ? "[Loop]" : ""}`}
             >
               {isLoopStart && (
-                <span className="absolute -top-1.5 left-0 text-[9px] text-accent font-black">
-                  [
-                </span>
+                <span className="absolute -top-1.5 left-0 text-[9px] text-accent font-black"> [ </span>
               )}
               {isLoopEnd && (
-                <span className="absolute -top-1.5 right-0 text-[9px] text-accent font-black">
-                  ]
-                </span>
+                <span className="absolute -top-1.5 right-0 text-[9px] text-accent font-black"> ] </span>
               )}
-              <span className="font-['JetBrains_Mono'] text-[10px] leading-tight font-bold tracking-tight">
-                {stepStr}
-              </span>
+              <span className="font-['JetBrains_Mono'] text-[10px] leading-tight font-bold tracking-tight">{stepStr}</span>
               <span
                 className={`font-['JetBrains_Mono'] text-[7.5px] leading-none ${
                   isInsideLoop

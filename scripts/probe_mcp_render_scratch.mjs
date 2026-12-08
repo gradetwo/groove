@@ -1,37 +1,19 @@
 #!/usr/bin/env node
-/**
- * Scratch probe: drive the built MCP server over stdio and time individual tool calls.
- *
- * Not a gate — a measurement harness used while reproducing the three owner-reported defects
- * (`render_arrangement` without `headless` never answering, the headless path's speed, and
- * `inspect_instrument_sfz`'s arguments). Every number it prints is a wall-clock reading taken
- * on the machine it ran on, at the moment it ran.
- *
- *   node scripts/probe_mcp_render.py.mjs --tool=render_arrangement --bars=2 --timeout=60000
- *   node scripts/probe_mcp_render.py.mjs --tool=render_arrangement --bars=2 --headless --timeout=180000
- *   node scripts/probe_mcp_render.py.mjs --script=inspect
- */
 import { spawn } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
 import { performance } from "node:perf_hooks";
-
 const ROOT = process.cwd();
 const BUNDLE = path.join(ROOT, "dist-mcp", "groove-mcp.mjs");
-
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
     const [k, ...rest] = a.replace(/^--/, "").split("=");
     return [k, rest.length ? rest.join("=") : true];
   })
 );
-
 class Client {
   constructor() {
-    this.child = spawn(process.execPath, [BUNDLE], {
-      stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, GROOVE_MCP_OUT: process.env.GROOVE_MCP_OUT || "/tmp/mcp-probe-out" },
-    });
+    this.child = spawn(process.execPath, [BUNDLE], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, GROOVE_MCP_OUT: process.env.GROOVE_MCP_OUT || "/tmp/mcp-probe-out" } });
     this.buffer = "";
     this.pending = new Map();
     this.nextId = 1;
@@ -70,15 +52,12 @@ class Client {
       for (const line of text.split("\n")) if (line.trim()) this.log(`STDERR ${line.trim()}`);
     });
   }
-
   now() {
     return performance.now() - this.t0;
   }
-
   log(line) {
     console.log(`[${(this.now() / 1000).toFixed(2)}s] ${line}`);
   }
-
   request(method, params, timeoutMs = 30000) {
     const id = this.nextId++;
     const payload = JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n";
@@ -97,17 +76,14 @@ class Client {
       this.child.stdin.write(payload);
     });
   }
-
   notify(method, params) {
     this.child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method, params }) + "\n");
   }
-
   async close() {
     this.child.kill("SIGTERM");
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
 }
-
 const payload = (result) => {
   const text = result?.content?.[0]?.text ?? "";
   try {
@@ -116,25 +92,17 @@ const payload = (result) => {
     return { raw: text };
   }
 };
-
 function brief(value, max = 700) {
   const text = typeof value === "string" ? value : JSON.stringify(value);
   return text.length > max ? `${text.slice(0, max)}… (+${text.length - max} chars)` : text;
 }
-
 const client = new Client();
 const t = performance.now();
 try {
   fs.mkdirSync(process.env.GROOVE_MCP_OUT || "/tmp/mcp-probe-out", { recursive: true });
-  await client.request("initialize", {
-    protocolVersion: "2024-11-05",
-    capabilities: {},
-    clientInfo: { name: "probe", version: "1.0.0" },
-  });
+  await client.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "probe", version: "1.0.0" } });
   client.notify("notifications/initialized", {});
-
   const script = args.script;
-
   if (script === "call") {
     const tool = String(args.tool);
     const callArgs = args.args ? JSON.parse(String(args.args)) : {};
@@ -159,17 +127,12 @@ try {
     collect(body);
     console.log(`\nSFZ urls found: ${urls.length}`);
     for (const u of urls.slice(0, 6)) console.log(`  ${u.key} = ${u.url}`);
-
     if (urls.length) {
       const target = urls.find((u) => /sw_|keyswitch|vsco|$/.test(u.key)) ?? urls[0];
       console.log(`\n--- inspect_instrument_sfz with url=${target.url} ---`);
       const started = performance.now();
       try {
-        const res = await client.request(
-          "tools/call",
-          { name: "inspect_instrument_sfz", arguments: { url: target.url } },
-          180000
-        );
+        const res = await client.request("tools/call", { name: "inspect_instrument_sfz", arguments: { url: target.url } }, 180000);
         const out = payload(res.result);
         console.log(`elapsed ${Math.round(performance.now() - started)}ms`);
         if (out.rows) {
@@ -183,28 +146,20 @@ try {
         console.log(`inspect failed: ${error.message}`);
       }
     }
-
     console.log(`\n--- inspect_instrument_sfz with a NAME (should be refused or accepted) ---`);
-    const byName = await client
-      .request("tools/call", { name: "inspect_instrument_sfz", arguments: { url: "vsco2ce-violin" } }, 60000)
+    const byName = await client .request("tools/call", { name: "inspect_instrument_sfz", arguments: { url: "vsco2ce-violin" } }, 60000)
       .then((r) => payload(r.result))
       .catch((e) => ({ threw: e.message }));
     console.log(brief(byName, 1200));
   } else {
     const bars = Number(args.bars ?? 2);
     const genre = String(args.genre ?? "chicago-house");
-    const created = await client.request(
-      "tools/call",
-      { name: "create_arrangement", arguments: { genreId: genre, blankKind: "synth" } },
-      60000
-    );
+    const created = await client.request("tools/call", { name: "create_arrangement", arguments: { genreId: genre, blankKind: "synth" } }, 60000);
     const arrangement = payload(created.result);
     console.log(`create_arrangement (${Math.round(created.elapsedMs)}ms): ${brief(arrangement, 500)}`);
     const arrangementId = arrangement.arrangementId ?? arrangement.id;
     if (!arrangementId) throw new Error("no arrangementId in create_arrangement reply");
-    // ⭐ **Creation does not set the length**, so the probe asks for the bars the caller named.
     await client.request("tools/call", { name: "set_arrangement_bars", arguments: { arrangementId, bars } }, 60000);
-
     const callArgs = { arrangementId, format: "wav", maxDurationSec: 1800 };
     if (args.headless) callArgs.headless = true;
     if (args.sampleRate) callArgs.sampleRate = Number(args.sampleRate);

@@ -1,15 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { CustomGenre } from "../../types/customGenre";
 import { Genre, GenreCategory } from "../../types/genre";
-import { 
-  getAllCustomGenres, 
-  getCustomGenre, 
-  saveCustomGenre, 
-  deleteCustomGenre, 
-  duplicateCustomGenre,
-  createBlankCustomGenre,
-  forkGenre
-} from "./customGenreDb";
+import { getAllCustomGenres, getCustomGenre, saveCustomGenre, deleteCustomGenre, duplicateCustomGenre, createBlankCustomGenre, forkGenre } from "./customGenreDb";
 
 export function useCustomGenres() {
   const [customGenres, setCustomGenres] = useState<CustomGenre[]>([]);

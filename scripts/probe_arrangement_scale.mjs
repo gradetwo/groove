@@ -1,71 +1,28 @@
 #!/usr/bin/env node
-/**
- * Probe (not a gate): **does a large arrangement render, or does it hang, or does it fail with a reason?**
- *
- *   npm run mcp:build && node scripts/probe_arrangement_scale.mjs --samplers=8 --bars=8 --notes=16
- *
- * The field report lists "大 arrangement `render_arrangement` browser worker hang" as an open P0 that nobody here has
- * reproduced. The renderer has since gained three things a hang must now show up through: a **15-minute render budget**
- * that turns a stuck render into a timeout error naming what was being rendered, a **liveness check** that notices a
- * closed page or a disconnected browser and rebuilds it, and **`skippedLanes[].reason`**, which names why a lane
- * produced nothing. So the property this probe measures is:
- *
- *   a large arrangement either completes, or fails with a reported reason — and never hangs silently.
- *
- * "Silently" is the whole test, so the probe watches three things at once: the wall clock of the one `tools/call`, the
- * `notifications/progress` the server emits while it runs, and how the reply reads when it arrives. It builds the
- * fixture **through the real MCP tools** (`create_arrangement`, `add_arrangement_track`,
- * `set_arrangement_track_asset`, `add_arrangement_notes`, `set_arrangement_bars`) rather than by importing the
- * engine, because the report is about the tool a caller can actually reach.
- *
- * A watchdog longer than the server's own 900 s budget is deliberate: a hang is "no answer **after** the budget and no
- * message", so the probe must outwait the budget to tell the two apart. `--watchdog=200` is for quick escalation runs
- * where the question is only "how long did it take".
- *
- * `--killAfterChromium=SEC` kills this server's own Chromium that many seconds **after it first appears** (a fixed delay
- * measured nothing: a 29 s render finished before a 45 s timer), and `--rerender=1` renders again afterwards, so the
- * liveness check's rebuild is measured rather than assumed.
- *
- * Exit codes: 0 = completed, or failed with a reason; 3 = **no answer at all** inside the watchdog (a hang); 2 = the
- * fixture could not be built, so nothing was measured.
- */
 import { spawn } from "node:child_process";
 import { readFileSync, readdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = path.join(ROOT, "dist-mcp", "groove-mcp.mjs");
-
 const arg = (name, fallback) => {
   const hit = process.argv.find((value) => value.startsWith(`--${name}=`));
   return hit ? hit.split("=").slice(1).join("=") : fallback;
 };
 const num = (name, fallback) => Number(arg(name, String(fallback)));
-
 const SAMPLERS = num("samplers", 1);
 const INSTRUMENTS = num("instruments", 0);
 const DRUMKITS = num("drumkits", 0);
 const BARS = num("bars", 1);
 const NOTES_PER_TRACK = num("notes", 1);
-/** Default is the server's own budget plus a minute and a half: a hang is "still nothing after the budget said it would give up". */
 const WATCHDOG_SEC = num("watchdog", Math.round(900_000 / 1000) + 90);
 const SAMPLE_RATE = num("sampleRate", 44100);
 const CHANNELS = num("channels", 2);
-/** Kill this server's Chromium this many seconds into the render; 0 leaves the page alone. */
 const KILL_AFTER_SEC = num("killAfter", 0);
-/**
- * Kill this many seconds **after the browser first appears**, which is the robust way to land the kill inside the
- * render rather than inside the cold start. The first version used a fixed delay and killed nothing: a 4-track render
- * finished in 29 s and the 45 s timer was cleared before it fired.
- */
 const KILL_AFTER_CHROMIUM_SEC = num("killAfterChromium", 0);
-/** Render a second time after the first returns, so a dead page's recovery is measured rather than assumed. */
 const RERENDER = arg("rerender", "0") === "1";
 const LABEL = arg("label", `s${SAMPLERS}-i${INSTRUMENTS}-d${DRUMKITS}-b${BARS}-n${NOTES_PER_TRACK}`);
-
-/** Distinct assets, so the fixture exercises more than one SFZ/sample set rather than the same file eight times. */
 const ASSETS = [
   "vsco2ce:ViolinEnsSusVib",
   "vsco2ce:CelloEnsSusVib",
@@ -76,20 +33,13 @@ const ASSETS = [
   "vsco2ce:BassoonSus",
   "vsco2ce:ClarinetSus",
 ];
-
 const outDir = mkdtempSync(path.join(tmpdir(), "groove-scale-"));
-const child = spawn(process.execPath, [BUNDLE], {
-  cwd: ROOT,
-  stdio: ["pipe", "pipe", "pipe"],
-  env: { ...process.env, GROOVE_MCP_OUT: outDir },
-});
-
+const child = spawn(process.execPath, [BUNDLE], { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, GROOVE_MCP_OUT: outDir } });
 let id = 0;
 const pending = new Map();
 let buffer = "";
 const progressByToken = new Map();
 const progressMessages = [];
-
 child.stdout.on("data", (chunk) => {
   buffer += chunk;
   let index;
@@ -116,20 +66,17 @@ child.stdout.on("data", (chunk) => {
     }
   }
 });
-
 const request = (method, params) =>
   new Promise((resolve) => {
     const myId = ++id;
     pending.set(myId, resolve);
     child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: myId, method, params }) + "\n");
   });
-
 const callTool = async (name, args, meta) => {
   const reply = await request("tools/call", { name, arguments: args, ...(meta ? { _meta: meta } : {}) });
   const text = reply?.result?.content?.[0]?.text ?? JSON.stringify(reply?.error ?? reply);
   return { ok: !reply?.error && !reply?.result?.isError, text: String(text), timedOut: false };
 };
-
 function chromiumPids(rootPid) {
   const ppidOf = (pid) => {
     try {
@@ -147,7 +94,6 @@ function chromiumPids(rootPid) {
       return "";
     }
   };
-
   const parent = new Map();
   for (const entry of readdirSync("/proc")) {
     if (!/^\d+$/.test(entry)) continue;
@@ -174,12 +120,6 @@ function chromiumPids(rootPid) {
   }
   return pids;
 }
-
-/**
- * Chromium RSS, so "memory was the binding constraint" can be a number rather than a guess — **scoped to this
- * server's own process tree**. A machine-wide name match would count other worktrees' browsers, which both inflates
- * the figure and encourages the name-based kill the project's docs record as unsafe.
- */
 function chromiumRssMb(rootPid) {
   let totalKb = 0;
   const pids = chromiumPids(rootPid);
@@ -192,16 +132,11 @@ function chromiumRssMb(rootPid) {
   }
   return { mb: Math.round(totalKb / 1024), count: pids.length };
 }
-
 const summary = (text) => {
   const parse = (pattern) => {
     const m = pattern.exec(text);
     return m ? m[1] : undefined;
   };
-  /**
-   * The lane lists are read from the reply's own JSON, not by counting substrings: "how many lanes reached the mix" and
-   * "which lanes were skipped and why" are the two facts a silent stall would have to contradict, so they are parsed.
-   */
   let lanes;
   let skippedLanes;
   let problems;
@@ -228,31 +163,20 @@ const summary = (text) => {
     browserClosed: /Target page, context or browser has been closed/.test(text),
   };
 };
-
 let peakRss = { mb: 0, count: 0 };
 const rssTimer = setInterval(() => {
   const now = chromiumRssMb(child.pid);
   if (now.mb > peakRss.mb) peakRss = now;
 }, 2000);
-
 const log = (...parts) => console.log(`[${LABEL}]`, ...parts);
-
 try {
   await request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "scale-probe", version: "1" } });
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
-
-  /**
-   * Build the fixture through the tools themselves, escalating track count. `get_arrangement` is read back rather than
-   * inferred: the report's third P0 is that a new sampler track carries ghost notes, so "how many notes are in this
-   * fixture" is a fact from the model and not the count this script asked for.
-   */
-  /** `create_arrangement` already makes the first track, so the additions are one fewer of that kind. */
   const firstKind = SAMPLERS > 0 ? "sampler" : INSTRUMENTS > 0 ? "instrument" : "drumkit";
   const created = await callTool("create_arrangement", { blankKind: firstKind });
   if (!created.ok) throw new Error(`create_arrangement failed: ${created.text}`);
   const arrangementId = /"arrangementId"\s*:\s*"([^"]+)"/.exec(created.text)?.[1];
   if (!arrangementId) throw new Error(`no arrangementId in reply: ${created.text.slice(0, 200)}`);
-
   const toAdd = [
     ...Array(Math.max(0, SAMPLERS - (firstKind === "sampler" ? 1 : 0))).fill("sampler"),
     ...Array(Math.max(0, INSTRUMENTS - (firstKind === "instrument" ? 1 : 0))).fill("instrument"),
@@ -262,7 +186,6 @@ try {
     const added = await callTool("add_arrangement_track", { arrangementId, kind });
     if (!added.ok) throw new Error(`add_arrangement_track(${kind}) failed: ${added.text}`);
   }
-
   const read = await callTool("get_arrangement", { arrangementId });
   if (!read.ok) throw new Error(`get_arrangement failed: ${read.text}`);
   const readBack = JSON.parse(read.text);
@@ -271,51 +194,28 @@ try {
   if (samplerTracks.length !== SAMPLERS) {
     throw new Error(`expected ${SAMPLERS} sampler tracks, model has ${samplerTracks.length}`);
   }
-
   for (let i = 0; i < samplerTracks.length; i += 1) {
-    const set = await callTool("set_arrangement_track_asset", {
-      arrangementId,
-      trackId: samplerTracks[i].id,
-      assetId: ASSETS[i % ASSETS.length],
-    });
+    const set = await callTool("set_arrangement_track_asset", { arrangementId, trackId: samplerTracks[i].id, assetId: ASSETS[i % ASSETS.length] });
     if (!set.ok) throw new Error(`set_arrangement_track_asset failed: ${set.text}`);
   }
-
-  /** Notes spread over the whole stated length, so a length increase is audible work rather than empty bars. */
   const beatsTotal = BARS * 4;
   for (const track of tracks) {
     if (track.kind === "fx" || track.kind === "folder") continue;
     const notes = [];
     for (let n = 0; n < NOTES_PER_TRACK; n += 1) {
       const startBeats = (n / NOTES_PER_TRACK) * beatsTotal;
-      notes.push({
-        pitch: track.kind === "drumkit" ? [36, 38, 42][n % 3] : 60 + (n % 12),
-        startBeats,
-        lengthBeats: Math.max(0.25, beatsTotal / NOTES_PER_TRACK / 2),
-        velocity: 100,
-      });
+      notes.push({ pitch: track.kind === "drumkit" ? [36, 38, 42][n % 3] : 60 + (n % 12), startBeats, lengthBeats: Math.max(0.25, beatsTotal / NOTES_PER_TRACK / 2), velocity: 100 });
     }
     const added = await callTool("add_arrangement_notes", { arrangementId, trackId: track.id, notes });
     if (!added.ok) throw new Error(`add_arrangement_notes failed for ${track.id}: ${added.text}`);
   }
-
   const lengthSet = await callTool("set_arrangement_bars", { arrangementId, bars: BARS });
   if (!lengthSet.ok) throw new Error(`set_arrangement_bars failed: ${lengthSet.text}`);
-
   const before = JSON.parse((await callTool("get_arrangement", { arrangementId })).text);
   const noteCount = before.tracks.reduce((sum, track) => sum + (track.notes?.length ?? 0), 0);
   const assetList = samplerTracks.map((track, i) => ASSETS[i % ASSETS.length]).join(",");
   log(`fixture: ${tracks.length} track(s) [${SAMPLERS} sampler / ${INSTRUMENTS} instrument / ${DRUMKITS} drumkit], ${before.bars} bar(s), ${noteCount} note(s), steps=${before.steps}`);
   log(`assets: ${assetList}`);
-
-  /**
-   * ⭐ The one call under test. Everything the caller can learn about a stall is here: the reply, how long it took, the
-   * progress that arrived while it ran, and — if nothing arrives — that fact itself.
-   *
-   * `--killAfter=SEC` kills **this server's own Chromium descendants** mid-render, which is the other half of "never
-   * hangs silently": the page can die, and the caller still has to learn something. It is also the input to the
-   * liveness check — the next call must rebuild rather than fail forever, which `--rerender=1` then measures.
-   */
   const started = Date.now();
   let killedPids = 0;
   let killTimer;
@@ -333,8 +233,6 @@ try {
   };
   if (KILL_AFTER_SEC > 0) killTimer = setTimeout(() => killChromium(`渲染开始后 ${KILL_AFTER_SEC}s`), KILL_AFTER_SEC * 1000);
   if (KILL_AFTER_CHROMIUM_SEC > 0) {
-    // Wait for the browser to exist first, then count down: the cold start dominates a small render and a fixed
-    // delay lands either before it or after the render has already returned.
     let seenAt;
     const watcher = setInterval(() => {
       if (seenAt === undefined) {
@@ -363,7 +261,6 @@ try {
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const progress = progressByToken.get(9001) ?? 0;
-
   if (rendered.timedOut) {
     console.log("");
     log(`⇒ HANG ✗：${WATCHDOG_SEC} s 内没有任何回复，进度通知 ${progress} 条。`);
@@ -382,11 +279,6 @@ try {
     log(`  chromium 峰值 RSS ${peakRss.mb} MB / ${peakRss.count} 进程`);
     if (progressMessages.length) log(`  进度：${progressMessages.slice(0, 4).join(" ｜ ")}`);
     log(rendered.ok ? "⇒ 大 arrangement 完成了 ✓" : "⇒ 大 arrangement 没有静默挂起 ✓（返回了可读的失败）");
-
-    /**
-     * The liveness half: after the page died, does the **next** call rebuild and work, or is the session finished?
-     * Before `ensurePage`'s liveness check this failed for every later render (`docs/WORKLET_AVAILABILITY.md`).
-     */
     if (RERENDER) {
       const rebuildStarted = Date.now();
       const again = await Promise.race([
@@ -410,11 +302,6 @@ try {
   process.exitCode = 2;
 } finally {
   clearInterval(rssTimer);
-  /**
-   * ⭐ **Reap through the server's own lifecycle, not by name.** `installRendererLifecycle` closes the browser on stdin
-   * EOF; killing the tree by process name would reach other worktrees' browsers, which is the mistake
-   * `docs/WORKLET_AVAILABILITY.md` records. The probe reports what is left so a leak is visible rather than assumed away.
-   */
   const before = chromiumRssMb(child.pid);
   child.stdin.end();
   await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -422,12 +309,6 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 500));
   const after = chromiumRssMb(child.pid);
   console.log(`[${LABEL}] chromium 进程：收尾前 ${before.count} → 收尾后 ${after.count}（收尾前共 ${before.mb} MB）`);
-  /**
-   * ⭐ **Exit explicitly.** A killed MCP server can leave its stdout pipe held by a grandchild (Vite), and the probe's
-   * `data` listeners on that pipe then keep this process in `epoll_wait` forever — measured: a finished 16-track run
-   * stayed alive for twelve minutes and had to be killed by hand while the next run was rendering. The work is done
-   * and printed; nothing is left to await.
-   */
   child.stdout?.destroy();
   child.stderr?.destroy();
   child.stdin?.destroy();

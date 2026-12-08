@@ -1,41 +1,15 @@
-/**
- * Acoustic Test Signal Generator for Panoramic Analyzer (P6-05)
- *
- * Generates pure Web Audio reference signals:
- * 1. 20Hz - 20kHz Frequency Sweep (Sine chirp)
- * 2. 808 Sub-Bass Resonance (45Hz + 2nd & 3rd harmonics)
- * 3. Stereo Chorus Modulation (Wide stereophonic pad)
- * 4. 180° Anti-Phase Inverted Waveform (Mono cancellation demonstrator)
- * 5. Pink Noise (1/f acoustic reference)
- * 6. White Noise (Flat stochastic energy)
- *
- * V-01 scope: this is a UI reference-signal generator, not a pattern render path.
- * `Math.random()` is correct here — a noise reference must be aperiodic — and none of
- * these signals reach `WavExporter`, so render determinism is unaffected. Pattern
- * noise (drums, risers) comes from the seeded generator in `noise.ts` instead.
- */
-
-export type TestSignalType =
-  | "sweep"
-  | "sub_808"
-  | "stereo_chorus"
-  | "anti_phase"
-  | "pink_noise"
-  | "white_noise";
-
+export type TestSignalType = | "sweep" | "sub_808" | "stereo_chorus" | "anti_phase" | "pink_noise" | "white_noise";
 export class AnalyzerSignalGenerator {
   private ctx: AudioContext | null = null;
   private outputNode: GainNode | null = null;
   private activeNodes: Array<{ stop?: () => void; disconnect: () => void }> = [];
   private currentType: TestSignalType | null = null;
   private isPlaying: boolean = false;
-
   constructor(sharedContext?: AudioContext | null) {
     if (sharedContext) {
       this.ctx = sharedContext;
     }
   }
-
   private initContext(): AudioContext {
     if (!this.ctx || this.ctx.state === "closed") {
       const AudioCtx =
@@ -112,7 +86,6 @@ export class AnalyzerSignalGenerator {
     }
     return this.ctx!;
   }
-
   public connect(dest: AudioNode): void {
     const ctx = this.initContext();
     if (!this.outputNode) {
@@ -121,7 +94,6 @@ export class AnalyzerSignalGenerator {
     }
     this.outputNode.connect(dest);
   }
-
   public getOutputNode(): GainNode {
     const ctx = this.initContext();
     if (!this.outputNode) {
@@ -130,19 +102,15 @@ export class AnalyzerSignalGenerator {
     }
     return this.outputNode;
   }
-
   public getAudioContext(): AudioContext {
     return this.initContext();
   }
-
   public getCurrentType(): TestSignalType | null {
     return this.isPlaying ? this.currentType : null;
   }
-
   public getIsPlaying(): boolean {
     return this.isPlaying;
   }
-
   public stop(): void {
     this.activeNodes.forEach((n) => {
       try {
@@ -154,34 +122,25 @@ export class AnalyzerSignalGenerator {
     this.isPlaying = false;
     this.currentType = null;
   }
-
   public playSignal(type: TestSignalType): void {
     this.stop();
     const ctx = this.initContext();
     const out = this.getOutputNode();
     const now = ctx.currentTime;
-
     this.currentType = type;
     this.isPlaying = true;
-
     switch (type) {
       case "sweep": {
-        // Continuous logarithmic frequency sweep: 20Hz -> 20,000Hz over 6 seconds
         const osc = ctx.createOscillator();
         const sweepGain = ctx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(20, now);
-        // Exponential ramp across 6 seconds
         osc.frequency.exponentialRampToValueAtTime(20000, now + 6);
-
         sweepGain.gain.setValueAtTime(0.4, now);
         osc.connect(sweepGain);
         sweepGain.connect(out);
-
         osc.start(now);
         this.activeNodes.push(osc, sweepGain);
-
-        // Loop automatically
         const loopTimer = setInterval(() => {
           if (!this.isPlaying || this.currentType !== "sweep") {
             clearInterval(loopTimer);
@@ -194,97 +153,71 @@ export class AnalyzerSignalGenerator {
         }, 6100);
         break;
       }
-
       case "sub_808": {
-        // Deep 808 Sub Kick Fundamental (45 Hz) + 2nd harmonic (90 Hz) + 3rd harmonic (135 Hz)
         const f0 = ctx.createOscillator();
         const f1 = ctx.createOscillator();
         const f0Gain = ctx.createGain();
         const f1Gain = ctx.createGain();
-
         f0.type = "sine";
         f0.frequency.setValueAtTime(45, now);
         f0Gain.gain.setValueAtTime(0.65, now);
-
         f1.type = "triangle";
         f1.frequency.setValueAtTime(90, now);
         f1Gain.gain.setValueAtTime(0.2, now);
-
         f0.connect(f0Gain);
         f1.connect(f1Gain);
         f0Gain.connect(out);
         f1Gain.connect(out);
-
         f0.start(now);
         f1.start(now);
         this.activeNodes.push(f0, f1, f0Gain, f1Gain);
         break;
       }
-
       case "stereo_chorus": {
-        // Wide Stereophonic Pad with 90° Phase-Shifted Dual Oscillators
         const oscL = ctx.createOscillator();
         const oscR = ctx.createOscillator();
         const merger = ctx.createChannelMerger(2);
         const padGain = ctx.createGain();
-
         oscL.type = "sawtooth";
-        oscL.frequency.setValueAtTime(220, now); // A3
-
+        oscL.frequency.setValueAtTime(220, now);
         oscR.type = "sawtooth";
-        oscR.frequency.setValueAtTime(221.5, now); // Slightly detuned for chorusing stereo spread
-
-        // Filter to make lush
+        oscR.frequency.setValueAtTime(221.5, now);
         const filter = ctx.createBiquadFilter();
         filter.type = "lowpass";
         filter.frequency.setValueAtTime(1400, now);
-
-        oscL.connect(merger, 0, 0); // Left channel
-        oscR.connect(merger, 0, 1); // Right channel
-
+        oscL.connect(merger, 0, 0);
+        oscR.connect(merger, 0, 1);
         merger.connect(filter);
         filter.connect(padGain);
         padGain.gain.setValueAtTime(0.35, now);
         padGain.connect(out);
-
         oscL.start(now);
         oscR.start(now);
         this.activeNodes.push(oscL, oscR, merger, filter, padGain);
         break;
       }
-
       case "anti_phase": {
-        // 180-Degree Anti-Phase Signal (Left = +Sine, Right = -Sine)
-        // This is pure cancellation when folded to mono (r = -1.0)!
         const osc = ctx.createOscillator();
         const gainL = ctx.createGain();
         const gainR = ctx.createGain();
         const merger = ctx.createChannelMerger(2);
-
         osc.type = "sine";
-        osc.frequency.setValueAtTime(300, now); // 300 Hz test tone
-
-        gainL.gain.setValueAtTime(0.4, now); // +1.0
-        gainR.gain.setValueAtTime(-0.4, now); // -1.0 (Inverted phase)
-
+        osc.frequency.setValueAtTime(300, now);
+        gainL.gain.setValueAtTime(0.4, now);
+        gainR.gain.setValueAtTime(-0.4, now);
         osc.connect(gainL);
         osc.connect(gainR);
         gainL.connect(merger, 0, 0);
         gainR.connect(merger, 0, 1);
         merger.connect(out);
-
         osc.start(now);
         this.activeNodes.push(osc, gainL, gainR, merger);
         break;
       }
-
       case "pink_noise": {
-        // Pink noise buffer with 1/f spectral density (-3dB / octave)
         const bufferSize = ctx.sampleRate * 2;
         const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         const output = noiseBuffer.getChannelData(0);
-
-        // Paul Kellet's filter method for pink noise
         let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
         for (let i = 0; i < bufferSize; i++) {
           const white = Math.random() * 2 - 1;
@@ -297,37 +230,29 @@ export class AnalyzerSignalGenerator {
           output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
           b6 = white * 0.115926;
         }
-
         const whiteNode = ctx.createBufferSource();
         whiteNode.buffer = noiseBuffer;
         whiteNode.loop = true;
-
         const noiseGain = ctx.createGain();
         noiseGain.gain.setValueAtTime(0.35, now);
-
         whiteNode.connect(noiseGain);
         noiseGain.connect(out);
         whiteNode.start(now);
         this.activeNodes.push(whiteNode, noiseGain);
         break;
       }
-
       case "white_noise": {
-        // Flat white noise
         const bufferSize = ctx.sampleRate * 2;
         const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         const output = noiseBuffer.getChannelData(0);
         for (let i = 0; i < bufferSize; i++) {
           output[i] = (Math.random() * 2 - 1) * 0.2;
         }
-
         const whiteNode = ctx.createBufferSource();
         whiteNode.buffer = noiseBuffer;
         whiteNode.loop = true;
-
         const noiseGain = ctx.createGain();
         noiseGain.gain.setValueAtTime(0.3, now);
-
         whiteNode.connect(noiseGain);
         noiseGain.connect(out);
         whiteNode.start(now);
@@ -336,7 +261,6 @@ export class AnalyzerSignalGenerator {
       }
     }
   }
-
   public destroy(): void {
     this.stop();
     if (this.outputNode) {

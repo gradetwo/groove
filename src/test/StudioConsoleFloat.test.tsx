@@ -4,18 +4,6 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { LanguageProvider } from "../i18n/LanguageContext";
 import { loadGenre } from "../data/index/loader";
 import type { Genre } from "../types/genre";
-
-/**
- * Feature #2 — studio ↔ mixing console linkage.
- *
- * The whole point of the extraction is that the floated console is the SAME panel
- * as the `/console` route, fed the studio's engine and store. These integration
- * tests pin the two failure modes the design must avoid:
- *
- *   1. opening the console must not construct a second `AudioEngine`, and
- *   2. an edit made on the floated desk must land in the studio's own store
- *      (observable through the studio's track row), not a private copy.
- */
 const { engineMock, AudioEngineCtor } = vi.hoisted(() => {
   const engineMock = {
     setPattern: vi.fn(),
@@ -60,27 +48,19 @@ const { engineMock, AudioEngineCtor } = vi.hoisted(() => {
   };
   return { engineMock, AudioEngineCtor: vi.fn(() => engineMock) };
 });
-
-vi.mock("../audio/AudioEngine", () => ({
-  AudioEngine: AudioEngineCtor,
-}));
-
+vi.mock("../audio/AudioEngine", () => ({ AudioEngine: AudioEngineCtor }));
 import { HardwareConsoleView } from "../views/HardwareConsoleView";
-
 const ASYNC_TIMEOUT = 15000;
 const TEST_TIMEOUT = 60000;
-
 async function chicagoHouse(): Promise<Genre> {
   return (await loadGenre("chicago-house"))!;
 }
-
 describe("HardwareConsoleView · standalone /console route (feature #2)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     localStorage.setItem("groove_language", "en");
   });
-
   it("owns exactly one engine and renders the extracted shared panel", async () => {
     const genre = await chicagoHouse();
     const onOpenStudio = vi.fn();
@@ -89,12 +69,9 @@ describe("HardwareConsoleView · standalone /console route (feature #2)", () => 
         <HardwareConsoleView selectedGenre={genre} onOpenStudio={onOpenStudio} />
       </LanguageProvider>
     );
-
     await screen.findByTestId("hardware-console", undefined, { timeout: ASYNC_TIMEOUT });
-    // One engine for the route, no hidden second one inside the panel.
     expect(AudioEngineCtor).toHaveBeenCalledTimes(1);
     expect(engineMock.enableTrackAnalysers).toHaveBeenCalledWith(true);
-    // The page variant keeps the "Open in Studio" affordance.
     fireEvent.click(screen.getByText("Open in Studio"));
     expect(onOpenStudio).toHaveBeenCalledWith({ id: genre.id });
   }, TEST_TIMEOUT);

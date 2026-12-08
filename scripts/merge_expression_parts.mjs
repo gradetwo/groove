@@ -1,24 +1,6 @@
 #!/usr/bin/env node
-/**
- * Merge the per-genre expression parts into the shipped table.
- *
- * The content was authored per category (in parallel) as JSON parts; this validates every entry
- * against the same constraints the unit suite enforces and then writes a **generated** block into
- * `src/data/genreExpression.ts`, keeping the hand-authored table separate so provenance stays
- * visible:
- *
- *     GENRE_EXPRESSION_AUTHORED   — the entries written by hand, with their reasons
- *     GENRE_EXPRESSION_GENERATED  — this file's output
- *     GENRE_EXPRESSION            — generated wins on conflict, so the reviewed content ships
- *
- * Validation is the point: an id that does not exist, a missing reason, a length the engine cannot
- * express or an arpeggio without a rate must fail here rather than reach the audio.
- *
- *   node scripts/merge_expression_parts.mjs --parts=/tmp/expr-parts [--check]
- */
 import fs from "node:fs";
 import path from "node:path";
-
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
 const argValue = (flag, fallback) => {
@@ -29,26 +11,21 @@ const argValue = (flag, fallback) => {
 };
 const PARTS = path.resolve(argValue("--parts", "/tmp/expr-parts"));
 const CHECK_ONLY = argv.includes("--check");
-
 const QUALITIES = new Set(["triad", "seventh", "power", "sus", "quartal", "extended"]);
 const STYLES = new Set(["block", "strum", "arpeggio", "broken", "stab", "sustain", "ballad"]);
 const ROLE_STYLES = new Set(["legato", "staccato", "sustain", "ghost", "ratchet", "authored"]);
 const ROLES = new Set(["kick", "snare", "hihat", "percussion", "bass", "chords", "lead", "fx"]);
 const BARS = new Set([1, 2, 3, 4, 8]);
 const OCTAVES = new Set([-2, -1, 0, 1, 2]);
-
 const indexSource = fs.readFileSync(path.join(ROOT, "src/data/index/genresIndex.ts"), "utf8");
 const knownIds = new Set([...indexSource.matchAll(/"id": "([a-z0-9-]+)"/g)].map((m) => m[1]));
 const progressionSource = fs.readFileSync(path.join(ROOT, "src/data/popularProgressions.ts"), "utf8");
 const knownProgressions = new Set([...progressionSource.matchAll(/id: "([a-z0-9-]+)"/g)].map((m) => m[1]));
-
 const problems = [];
 const merged = {};
-const partFiles = fs
-  .readdirSync(PARTS)
+const partFiles = fs .readdirSync(PARTS)
   .filter((f) => f.endsWith(".json"))
   .sort();
-
 for (const file of partFiles) {
   const full = path.join(PARTS, file);
   let parsed;
@@ -91,7 +68,6 @@ for (const file of partFiles) {
     merged[id] = { expression: { chord, roles: entry.expression?.roles ?? {} }, reason: entry.reason };
   }
 }
-
 console.log(`parts: ${partFiles.length} file(s) → ${Object.keys(merged).length} genre overrides`);
 if (problems.length) {
   console.error(`❌ ${problems.length} problem(s):`);
@@ -100,23 +76,18 @@ if (problems.length) {
 }
 console.log("✅ every entry validated (ids, reasons, ranges, arpeggio rates, roles)");
 if (CHECK_ONLY) process.exit(0);
-
 const target = path.join(ROOT, "src/data/genreExpression.ts");
 const source = fs.readFileSync(target, "utf8");
 const serialise = (value, indent) => JSON.stringify(value, null, 2).split("\n").join(`\n${indent}`);
-
 const block = `/**
  * Generated per-genre overrides (authored per category, validated by
  * \`scripts/merge_expression_parts.mjs\`). Do not hand-edit: the merge rewrites this block.
  */
-export const GENRE_EXPRESSION_GENERATED: Record<string, GenreExpressionOverride> = ${serialise(merged, "")};
+const GENRE_EXPRESSION_GENERATED: Record<string, GenreExpressionOverride> = ${serialise(merged, "")};
 `;
-
 const START = "/* --- generated overrides: start --- */";
 const END = "/* --- generated overrides: end --- */";
 const wrapped = `${START}\n${block}${END}\n`;
-// Spliced by index, not by regex: the markers contain `/*` and `*`, which are regex
-// metacharacters — the first version silently matched nothing and wrote zero overrides.
 const startIdx = source.indexOf(START);
 const endIdx = source.indexOf(END);
 if (startIdx !== -1 && endIdx > startIdx) {

@@ -1,7 +1,6 @@
 import React, { memo } from "react";
 import { midiToNoteName } from "./PitchPickerModal";
 import { CHORD_BASE_GATE } from "../../audio/chordVoicing";
-
 export interface StepCellProps {
   trackIdx: number;
   stepIdx: number;
@@ -15,12 +14,7 @@ export interface StepCellProps {
   isMelodic: boolean;
   midiNote?: number | null;
   gate?: number;
-  /**
-   * Chord tracks only: the genre's articulation multiplier on the base note length
-   * (1 = the historical `block` default). `undefined` means "this role's length is just `gate`".
-   */
   articulationGateScale?: number;
-  /** Chord tracks only: localized articulation name, used for the length tooltip. */
   articulationLabel?: string;
   isOutsideLoop: boolean;
   isLoopedRepeat?: boolean;
@@ -42,7 +36,6 @@ export interface StepCellProps {
   onPointerUp?: () => void;
   onPointerEnter?: (trackIdx: number, stepIdx: number) => void;
 }
-
 export const StepCell = memo<StepCellProps>(function StepCell({
   trackIdx,
   stepIdx,
@@ -79,16 +72,6 @@ export const StepCell = memo<StepCellProps>(function StepCell({
   onPointerEnter,
 }) {
   const isOn = stepVal > 0;
-
-  /**
-   * Effective note length as a fraction of one step.
-   *
-   * For chord tracks the genre decides how long a chord rings: the engine plays
-   * `stepDur × gate × CHORD_BASE_GATE × articulation.gateScale`, and the articulation table
-   * spans 0.3× (stab) to 3.0× (sustain). The bar used to draw the raw `gate` — which is 0.8 for
-   * every genre's defaults — so the studio showed the same one-cell note for a funk stab and an
-   * ambient pad. That is the "chord lengths never change" report; this makes the length visible.
-   */
   const effectiveStepFraction =
     articulationGateScale === undefined ? (gate ?? 0.8) : (gate ?? 0.8) * CHORD_BASE_GATE * articulationGateScale;
   const lengthBarVisible = isOn && !isOutsideLoop && (gate !== 0.8 || articulationGateScale !== undefined);
@@ -96,15 +79,12 @@ export const StepCell = memo<StepCellProps>(function StepCell({
   const lengthBarTitle = articulationLabel
     ? `${articulationLabel} · ${effectiveStepFraction.toFixed(2)} × step`
     : undefined;
-  // Rounded to a tenth of a percent: `0.8 × 1.5 × 0.3` lands on 36.00000000000001 otherwise.
   const lengthBarWidthPct = Math.round(Math.min(100, Math.max(8, effectiveStepFraction * 100)) * 10) / 10;
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const parentGrid = e.currentTarget.closest('[role="grid"]');
     let targetTrack = trackIdx;
     let targetStep = stepIdx;
     let handled = false;
-
     switch (e.key) {
       case "ArrowRight":
         targetStep = stepIdx + 1;
@@ -141,7 +121,6 @@ export const StepCell = memo<StepCellProps>(function StepCell({
       default:
         return;
     }
-
     if (handled && parentGrid) {
       e.preventDefault();
       const targetEl = parentGrid.querySelector<HTMLElement>(
@@ -152,7 +131,6 @@ export const StepCell = memo<StepCellProps>(function StepCell({
       }
     }
   };
-
   return (
     <div
       role="gridcell"
@@ -248,7 +226,6 @@ export const StepCell = memo<StepCellProps>(function StepCell({
           </span>
         </>
       )}
-
       {/* Head-to-tail connector link on the trigger cell */}
       {hasSustainFollower && !isOutsideLoop && (
         <span
@@ -271,12 +248,10 @@ export const StepCell = memo<StepCellProps>(function StepCell({
           }}
         />
       )}
-
       {/* Accent LED pip */}
       {isOn && isAcc && !isOutsideLoop && (
         <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_#ffffff] pointer-events-none" />
       )}
-
       {/* Ratchet division tick marks and badge */}
       {isOn && ratchet > 1 && !isOutsideLoop && (
         <>
@@ -294,21 +269,16 @@ export const StepCell = memo<StepCellProps>(function StepCell({
           </span>
         </>
       )}
-
       {/* Probability badge */}
       {isOn && prob < 100 && !isOutsideLoop && (
-        <span className="absolute top-0.5 right-0.5 px-0.5 rounded text-[7px] font-['JetBrains_Mono'] font-bold bg-accent/90 text-black leading-none pointer-events-none">
-          {prob}%
-        </span>
+        <span className="absolute top-0.5 right-0.5 px-0.5 rounded text-[7px] font-['JetBrains_Mono'] font-bold bg-accent/90 text-black leading-none pointer-events-none">{prob}% </span>
       )}
-
       {/* Melodic note name readout */}
       {isOn && isMelodic && typeof midiNote === "number" && midiNote > 0 && !isOutsideLoop && (
         <span className="absolute inset-x-0 bottom-0.5 text-center font-['JetBrains_Mono'] text-[8px] font-black text-[var(--tc-ink)] tracking-tighter leading-none pointer-events-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
           {midiToNoteName(midiNote)}
         </span>
       )}
-
       {/* Gate Duration Indicator Bar (P3-01), showing the genre's effective chord length */}
       {lengthBarVisible && (
         <span
@@ -322,17 +292,10 @@ export const StepCell = memo<StepCellProps>(function StepCell({
           style={{ width: `${lengthBarWidthPct}%` }}
         />
       )}
-
       {/* Triplet roll inner stripes for Hat = 3 */}
       {isHatTriplet && !isOutsideLoop && (
-        <span
-          className="absolute inset-x-1 inset-y-1.5 pointer-events-none opacity-75"
-          style={{
-            background: "repeating-linear-gradient(180deg, transparent 0 3px, rgba(10,11,13,0.85) 3px 6px)",
-          }}
-        />
+        <span className="absolute inset-x-1 inset-y-1.5 pointer-events-none opacity-75" style={{ background: "repeating-linear-gradient(180deg, transparent 0 3px, rgba(10,11,13,0.85) 3px 6px)" }} />
       )}
-
     </div>
   );
 });

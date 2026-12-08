@@ -1,20 +1,8 @@
-/**
- * ⭐ **The GS-1 and pitch tools, split out of the module that had grown past seventeen hundred lines.**
- *
- * ⚠️ Moved, not rewritten; helpers come from `./toolKit`.
- */
 import path from "node:path";
 import { gs1ParameterReadings, gs1RouteOverrideReadings, gs1RouteReadings, mergeGs1Overrides } from "../src/audio/gs1/gs1ParamOverrides";
 import { decodeGs1PatchCode } from "../src/audio/gs1/gs1PatchCode";
 import { SYNTH_PRESETS, SYNTH_PRESET_CATEGORIES, synthPresetById } from "../src/data/synthPresets.generated";
-import {
-  deleteUserPreset,
-  exportUserPreset,
-  findUserPreset,
-  importUserPreset,
-  renameUserPreset,
-  saveUserPreset,
-} from "../src/data/userPresets";
+import { deleteUserPreset, exportUserPreset, findUserPreset, importUserPreset, renameUserPreset, saveUserPreset } from "../src/data/userPresets";
 import { resolveGs1Lane } from "../src/audio/gs1/gs1Tracks";
 import { DEFAULT_NOTE_CONVENTION, NoteConvention, describePitch } from "../src/data/pitchTruth";
 import { DEFAULT_PARAMS, MAX_ROUTES } from "../vendor/gs1/src/audio/params";
@@ -24,7 +12,6 @@ import { laneInstrumentForTrack, laneRoleForTrack } from "../src/data/arrangemen
 import { auditionInstrumentNote } from "./render/worker";
 import { ToolDefinition, describeGs1Sound, failure } from "./toolKit";
 import { z } from "zod";
-
 export const GS1_TOOLS: ToolDefinition[] = [
   {
     name: "get_pitch_report",
@@ -33,68 +20,32 @@ export const GS1_TOOLS: ToolDefinition[] = [
       "One note, in every form a caller might have to check it against something else: the **MIDI note number** first, because that is the only field that never changes, then the name. **Together with which middle-C convention produced that name**, then the frequency. Names like C4 are a display choice. The same note number is C3 in Yamaha's convention, C4 in scientific pitch notation and C5 in some older software. So a bare name is never returned without the convention beside it. Use this before and after anything that might transpose. Compare the numbers rather than the names. The sound source's own account of the note. Which sample file it resolved to, that sample's root key and the ratio it is played at. Comes back from `render_instrument_note` as its `resolved` field. `DescribePitch` in the app reports both halves in one shape. With an `assetId`, the arithmetic half needs no engine at all and the source half can resolve on either host: `headless: true` resolves it on the Node Web Audio host. The reply's `engine` says which host answered.",
     readOnly: true,
     inputSchema: {
-      midi: z
-        .union([z.number().int().min(0).max(127), z.array(z.number().int().min(0).max(127)).min(1).max(128)])
+      midi: z .union([z.number().int().min(0).max(127), z.array(z.number().int().min(0).max(127)).min(1).max(128)])
         .describe("one MIDI note 0-127, or a list of them — note 60 is middle C, note 69 is A4 at 440 Hz"),
-      convention: z
-        .enum(["C4", "C3", "C5"])
-        .optional()
-        .describe("which name goes with which number; defaults to C4 (scientific pitch notation, note 60 is C4)"),
+      convention: z .enum(["C4", "C3", "C5"]) .optional() .describe("which name goes with which number; defaults to C4 (scientific pitch notation, note 60 is C4)"),
       cents: z.number().min(-1200).max(1200).optional().describe("micro-tuning for the note, in cents"),
-      assetId: z
-        .string()
-        .optional()
+      assetId: z .string() .optional()
         .describe(
           "a catalogue asset to resolve the notes against, e.g. \"vsco2ce:ViolinEnsSusVib\" — adds which sample file each note lands on, that file's declared root key, the ratio it is played at, and what the root sounds at. This is what the source **claims**, not a measurement of it: only a render and a measurement can say whether the claim is true."
         ),
-      /**
-       * ⭐ **The shared `headlessParameterDescription()` is deliberately not used here.**
-       *
-       * That text is about *rendering*, and quotes the two hosts' measured sound difference; this tool renders nothing
-       * on this path — it resolves the note's source and returns the claim. Quoting a band/loudness gap for a call that
-       * produces no audio would be a true sentence about the wrong thing, so this parameter says what it actually buys:
-       * the same `loadNote` and loader, without a page.
-       */
-      headless: z
-        .boolean()
-        .optional()
+      headless: z .boolean() .optional()
         .describe(
           "resolve the note's source on the **Node Web Audio host** (`node-web-audio-api`) instead of the Vite + Chromium page — no browser process, and it also works under GROOVE_MCP_NO_BROWSER=1. The same `loadNote` and the same sample loader answer either way, and **no audio is rendered on this path**, so the two hosts' sound difference does not apply here; the reply's `engine` names which host resolved the sample. Only meaningful with `assetId`. **This never falls back**: a missing optional package errors rather than quietly resolving through the page."
         ),
     },
     handler: async (args) => {
       const raw = args.midi;
-      // Narrowed rather than cast: the schema allows one number or a list, and a caller's value arrives loose.
       const wanted: number[] = (Array.isArray(raw) ? raw : [raw]).map((value) => Number(value));
       const convention = (args.convention ?? DEFAULT_NOTE_CONVENTION) as NoteConvention;
       const cents = typeof args.cents === "number" ? args.cents : undefined;
       const assetId = typeof args.assetId === "string" && args.assetId.length > 0 ? args.assetId : undefined;
-
-      /**
-       * ⭐ **The sound source's own account, resolved through the same `loadNote` the app plays with.**
-       *
-       * `rootKey` is what the sample file *declares*, and `ratio` is what the engine will multiply by to reach
-       * the note — so `ratioCents` says how far the sample is being moved, and `rootFrequencyHz` says what the
-       * sample's own root sounds at. What none of this says is whether the declaration is **true**: a sample
-       * whose audio is an octave away from its label produces a wrong frequency here exactly as it does in a
-       * render. That is what the census measures by rendering, and this tool will not imply otherwise.
-       *
-       * Resolving needs an engine — a page, or the Node Web Audio host with `headless: true` — so a failure is
-       * reported per note rather than thrown: the number-and-name half above is pure arithmetic and stays correct
-       * either way, and an unreachable mirror costs the source half of one note rather than the whole reply.
-       */
       const sources = new Map<number, { samplePath: string; rootKey: number; ratio: number }>();
       const sourceProblems: string[] = [];
-      /** Which host resolved the samples; absent when no `assetId` was given, because then no engine ran at all. */
       let resolveEngine: "browser" | "node-web-audio-api" | undefined;
       if (assetId) {
         for (const midi of wanted) {
           try {
-            const resolved = await auditionInstrumentNote(assetId, midi, {
-              format: "wav",
-              resolveOnly: true,
-              ...(args.headless === true ? { headless: true } : {}),
-            });
+            const resolved = await auditionInstrumentNote(assetId, midi, { format: "wav", resolveOnly: true, ...(args.headless === true ? { headless: true } : {}) });
             if (!("resolved" in resolved)) {
               sourceProblems.push(`note ${midi}: the source returned audio rather than a resolution`);
               continue;
@@ -113,24 +64,16 @@ export const GS1_TOOLS: ToolDefinition[] = [
           }
         }
       }
-
       const report = wanted.map((midi) => {
         const source = sources.get(midi);
-        return describePitch({
-          midi,
-          convention,
-          ...(cents === undefined ? {} : { cents }),
-          ...(source === undefined ? {} : { source }),
-        });
+        return describePitch({ midi, convention, ...(cents === undefined ? {} : { cents }), ...(source === undefined ? {} : { source }) });
       });
       return {
         convention,
         defaultConvention: DEFAULT_NOTE_CONVENTION,
         ...(assetId === undefined ? {} : { assetId }),
-        /** The host that resolved the source half, named rather than inferred — absent when there was no source half. */
         ...(resolveEngine === undefined ? {} : { engine: resolveEngine }),
         ...(sourceProblems.length === 0 ? {} : { sourceProblems }),
-        /** The reader's first line: the convention is named here too, not only per note. */
         note: `names below are ${convention} (note 60 is ${convention}); the numbers are the truth and do not depend on it`,
         notes: report.map((item) => ({
           midi: item.midi,
@@ -150,9 +93,7 @@ export const GS1_TOOLS: ToolDefinition[] = [
                   rootKey: item.source.rootKey,
                   rootFrequencyHz: Number(item.source.rootFrequencyHz.toFixed(6)),
                   ratio: Number(item.source.ratio.toFixed(9)),
-                  /** How far the sample is being moved to reach this note: +100 for one semitone up. */
                   ratioCents: Number(item.source.ratioCents.toFixed(3)),
-                  /** ⚠️ The claim, not a verdict: whether it is *true* needs a render and a measurement. */
                   claimOnly: true,
                 },
               }),
@@ -169,14 +110,9 @@ export const GS1_TOOLS: ToolDefinition[] = [
     inputSchema: {
       arrangementId: z.string().describe("the arrangement holding the track"),
       trackId: z.string().min(1).describe("the track to patch, by id — get_arrangement lists them"),
-      patch: z
-        .string()
-        .nullable()
-        .optional()
+      patch: z .string() .nullable() .optional()
         .describe('a GS-1 share code ("gs1.1.…"); null clears this track\'s own patch **and its overrides** and goes back to the instrument table; omit it to leave the code as it is'),
-      parameters: z
-        .record(z.string(), z.number())
-        .optional()
+      parameters: z .record(z.string(), z.number()) .optional()
         .describe('parameter name ("FILTER_CUTOFF", case-insensitive) or numeric id ("14") → the engine\'s own value, e.g. { "FILTER_CUTOFF": 700 }; replaces this track\'s parameter overrides ({} clears them)'),
       routes: z
         .array(
@@ -209,7 +145,6 @@ export const GS1_TOOLS: ToolDefinition[] = [
         return failure(`track "${laneKey}" is a folder: it groups without making a sound, so a GS-1 patch on it would never play`);
       }
       const instrument = laneInstrumentForTrack(track);
-
       const patchGiven = args.patch !== undefined;
       const parametersGiven = args.parameters !== undefined;
       const routesGiven = args.routes !== undefined;
@@ -223,7 +158,6 @@ export const GS1_TOOLS: ToolDefinition[] = [
           `track "${laneKey}": \`patch: null\` clears the track's whole GS-1 sound, overrides included — pass \`parameters\`/\`routes\` without \`patch\` to override the instrument table's patch instead`
         );
       }
-
       if (args.patch === null) {
         setMcpTrackGs1(arrangementId, trackId, null, null);
         return {
@@ -235,12 +169,6 @@ export const GS1_TOOLS: ToolDefinition[] = [
           detail: `track "${laneKey}" is back on the instrument table's patch`,
         };
       }
-
-      /**
-       * Each half replaces only itself, so two calls compose: writing a route does not silently drop
-       * the parameter overrides a previous call stored, and `{}` / `[]` is how a caller clears one
-       * half on purpose. The reply carries the resulting layer, so nothing about the merge is hidden.
-       */
       const stored = track.gs1PatchOverrides;
       const nextOverrides =
         parametersGiven || routesGiven
@@ -257,36 +185,16 @@ export const GS1_TOOLS: ToolDefinition[] = [
                   : {}),
             }
           : stored;
-
       const nextCode = patchGiven ? String(args.patch) : track.gs1Patch;
-      /**
-       * ⭐ **The role and instrument are the compile's own answers, not the track's id.**
-       *
-       * `laneRoleForTrack` is the function `compileArrangementToLanes` uses (a projected track keeps its v1 role; a new
-       * one takes its kind's role), and `laneInstrumentForTrack` is what the compiled lane carries. Resolving GS-1
-       * against anything else here would ask the table a different question than the renderer asks, which is exactly
-       * the "two answers for one lane" this seam exists to prevent.
-       */
       const lane = resolveGs1Lane(role, instrument, undefined, nextCode, nextOverrides);
       if (lane.kind === "problem") return failure(`track "${laneKey}": ${lane.problem}`);
       if (lane.kind === "native") {
-        // Unreachable with a code or an override (the resolver's `voice`/`problem` arms cover it),
-        // and stated rather than asserted away: a caller must never get a success for a patch that
-        // did not land.
         return failure(`track "${laneKey}": the patch code was neither accepted nor refused`);
       }
-
-      /**
-       * ⭐ **Validate first, write second.** `setMcpTrackGs1` goes through `edit`, which records the state being left
-       * behind, so a refusal after the write would leave an undo step for a change that never happened.
-       */
       const resolvedOverrides = lane.voice.overrides;
       const keepsOverrides =
         resolvedOverrides !== undefined && (resolvedOverrides.parameters.length > 0 || resolvedOverrides.routes.length > 0);
       setMcpTrackGs1(arrangementId, trackId, patchGiven ? nextCode : undefined, keepsOverrides ? nextOverrides : null);
-
-      // The effective record: base code (or table patch) with the overrides folded on, so the count
-      // is "how far the track's sound is from the synth's default patch" and not "how big the code is".
       const effective = mergeGs1Overrides(lane.voice.params, resolvedOverrides);
       const changed = Object.entries(effective).filter(([id, value]) => value !== DEFAULT_PARAMS[Number(id)]).length;
       const routing = gs1RouteReadings(lane.voice.routes);
@@ -296,18 +204,10 @@ export const GS1_TOOLS: ToolDefinition[] = [
         arrangementId,
         trackId,
         track: laneKey,
-        patch: {
-          shareCode: nextCode ?? null,
-          /** How far the track is from the synth's own default patch — a real sound, not `INIT`. */
-          parametersChanged: changed,
-          routes: routing.length,
-        },
+        patch: { shareCode: nextCode ?? null, parametersChanged: changed, routes: routing.length },
         overrides:
           resolvedOverrides && overrideCount > 0
-            ? {
-                parameters: gs1ParameterReadings({}, resolvedOverrides, "share code", true),
-                routes: gs1RouteOverrideReadings(resolvedOverrides.routes),
-              }
+            ? { parameters: gs1ParameterReadings({}, resolvedOverrides, "share code", true), routes: gs1RouteOverrideReadings(resolvedOverrides.routes) }
             : null,
         detail:
           `track "${laneKey}" plays ${baseName}` +
@@ -326,14 +226,10 @@ export const GS1_TOOLS: ToolDefinition[] = [
       patch: z.string().optional().describe('a share code to read directly ("gs1.1.…"), instead of a track'),
       arrangementId: z.string().optional().describe("the arrangement holding the track to read"),
       trackId: z.string().min(1).optional().describe('which track to read, by id ("chords", "lead"…) — required unless `patch` is given'),
-      includeUnchanged: z
-        .boolean()
-        .optional()
-        .describe("also list every parameter still at the synth's default patch (off by default: a code typically sets tens of the 224)"),
+      includeUnchanged: z .boolean() .optional() .describe("also list every parameter still at the synth's default patch (off by default: a code typically sets tens of the 224)"),
     },
     handler: (args) => {
       const includeUnchanged = args.includeUnchanged === true;
-
       if (args.patch !== undefined) {
         const decoded = decodeGs1PatchCode(String(args.patch));
         if (!decoded.ok) return failure(decoded.problem);
@@ -349,7 +245,6 @@ export const GS1_TOOLS: ToolDefinition[] = [
           track: null,
         });
       }
-
       if (args.arrangementId === undefined || args.trackId === undefined) {
         return failure(
           "name the track to read with `arrangementId` and `trackId`, or pass the share code itself as `patch`"
@@ -402,14 +297,6 @@ export const GS1_TOOLS: ToolDefinition[] = [
     },
   },
   {
-    /**
-     * ⭐ **The synth's whole factory library, listed so it can be chosen rather than guessed.**
-     *
-     * The table is generated data (`scripts/sync_synth_presets.mjs`) rather than read at runtime, because the synth's
-     * presets are TypeScript modules this repository's Node process cannot load — the reasoning is in the generated file's
-     * own header. What this tool adds is discoverability: without it a caller has to already know that `catlead` or
-     * `bladerunner` exists, which is the complaint that started this work.
-     */
     name: "list_synth_presets",
     title: "List the synth's factory presets",
     description:
@@ -424,19 +311,12 @@ export const GS1_TOOLS: ToolDefinition[] = [
       return {
         count: rows.length,
         categories: SYNTH_PRESET_CATEGORIES,
-        // The share code is deliberately **not** returned: it is a 900-character blob, and a caller choosing a sound wants
-        // the id. `load_synth_preset` is what carries the code, so a listing stays readable in a transcript.
         presets: rows.map((preset) => ({ id: preset.id, name: preset.name, cat: preset.cat, tag: preset.tag })),
         ...(wanted !== undefined && rows.length === 0 ? { problem: `no presets in category "${wanted}"` } : {}),
       };
     },
   },
   {
-    /**
-     * ⭐ **One of the 120, put on a lane by id.** The write is `setMcpTrackGs1`, so it is an undoable `edit` exactly like
-     * every other arrangement change — and the share code is the synth's own, from the generated table, so a caller never
-     * has to handle a 900-character string to choose a sound.
-     */
     name: "load_synth_preset",
     title: "Give a lane one of the synth's factory presets",
     description:
@@ -451,38 +331,18 @@ export const GS1_TOOLS: ToolDefinition[] = [
       const arrangementId = String(args.arrangementId);
       const arrangement = getMcpArrangement(arrangementId);
       if (!arrangement) return failure(`no arrangement "${arrangementId}" — create one first`);
-
       const preset = synthPresetById(String(args.presetId));
       if (!preset) {
-        /**
-         * ⭐ **Validate first, write second.** `setMcpTrackGs1` goes through `edit`, which records the state being left
-         * behind, so a refusal after the write would leave an undo step for a change that never happened.
-         */
         return failure(`no factory preset "${String(args.presetId)}" — list_synth_presets has all ${SYNTH_PRESETS.length}`);
       }
       const key = String(args.track);
       const target = arrangement.tracks.find((row) => row.id === key) ?? arrangement.tracks.find((row) => row.name === key);
       if (!target) return failure(`no track "${key}" in "${arrangementId}" — get_arrangement lists them`);
-
       const result = setMcpTrackGs1(arrangementId, target.id, preset.shareCode, null);
-      return {
-        arrangementId,
-        trackId: target.id,
-        track: target.name,
-        preset: { id: preset.id, name: preset.name, cat: preset.cat, tag: preset.tag },
-        summary: result.summary,
-      };
+      return { arrangementId, trackId: target.id, track: target.name, preset: { id: preset.id, name: preset.name, cat: preset.cat, tag: preset.tag }, summary: result.summary };
     },
   },
   {
-    /**
-     * ⭐ **The creator's own presets, kept with the project.** They live on the arrangement, so a `.groove` file carries the
-     * sounds its lanes use, and they are **never** written into the synth repository — whose list is generated data that
-     * `check:synth-presets` verifies against the synth's own answer.
-     *
-     * Reached through `edit`, so saving is undoable like every other arrangement change. That is not decoration: a save
-     * that overwrote a patch a person had spent time on, with no way back, is the failure this shape prevents.
-     */
     name: "save_gs1_preset",
     title: "Save a lane's GS-1 sound as one of your own presets",
     description:
@@ -501,12 +361,6 @@ export const GS1_TOOLS: ToolDefinition[] = [
       const key = String(args.track);
       const target = arrangement.tracks.find((row) => row.id === key) ?? arrangement.tracks.find((row) => row.name === key);
       if (!target) return failure(`no track "${key}" in "${arrangementId}" — get_arrangement lists them`);
-
-      /**
-       * ⭐ **The project is named only to find the lane, not to store the preset.** The library is device-scoped, so the
-       * same sound is available from every project (owner decision 2026-10-15) and nothing here depends on which
-       * arrangement happens to be open.
-       */
       const current = readUserPresets();
       if (current.problem) return failure(current.problem);
       const result = saveUserPreset(current.presets, {
@@ -516,15 +370,12 @@ export const GS1_TOOLS: ToolDefinition[] = [
         ...(args.cat === undefined ? {} : { cat: String(args.cat) }),
       });
       if ("problem" in result) return failure(result.problem);
-      // ⭐ The write is what makes a save real, and its failure is reported: the first version computed the new list and
-      // dropped it, which is a save that reports success and stores nothing.
       const written = writeUserPresets(result.presets);
       if (written.problem) return failure(written.problem);
       return { saved: result.saved, count: result.presets.length, store: "device" };
     },
   },
   {
-    /** ⭐ The list half, so a saved preset is discoverable rather than merely stored. */
     name: "list_user_presets",
     title: "List the project's own saved presets",
     description:
@@ -536,28 +387,17 @@ export const GS1_TOOLS: ToolDefinition[] = [
       if (problem) return failure(problem);
       return {
         count: presets.length,
-        presets: presets.map((preset) => ({
-          id: preset.id,
-          name: preset.name,
-          cat: preset.cat,
-          savedAt: preset.savedAt,
-          /** Whether the sound lives partly in overrides the share code cannot carry — the reason export reports a count. */
-          overrides: (preset.overrides?.parameters?.length ?? 0) + (preset.overrides?.routes?.length ?? 0),
-        })),
+        presets: presets.map((preset) => ({ id: preset.id, name: preset.name, cat: preset.cat, savedAt: preset.savedAt, overrides: (preset.overrides?.parameters?.length ?? 0) + (preset.overrides?.routes?.length ?? 0) })),
       };
     },
   },
   {
-    /** Rename and delete are one tool each because both address a preset by id or by the name a person reads. */
     name: "rename_user_preset",
     title: "Rename one of your saved presets",
     description:
       "Rename a user preset, found by its id or by its current name. Keeps its sound. An unknown preset, or a blank new name, is refused.",
     readOnly: false,
-    inputSchema: {
-      preset: z.string().min(1).describe("the preset's id, or its current name"),
-      name: z.string().min(1).max(60).describe("the new name"),
-    },
+    inputSchema: { preset: z.string().min(1).describe("the preset's id, or its current name"), name: z.string().min(1).max(60).describe("the new name") },
     handler: (args) => {
       const { presets, problem } = readUserPresets();
       if (problem) return failure(problem);
@@ -574,9 +414,7 @@ export const GS1_TOOLS: ToolDefinition[] = [
     title: "Delete one of your saved presets",
     description: "Delete a user preset, found by its id or by its name. An unknown preset is refused rather than ignored.",
     readOnly: false,
-    inputSchema: {
-      preset: z.string().min(1).describe("the preset's id, or its name"),
-    },
+    inputSchema: { preset: z.string().min(1).describe("the preset's id, or its name") },
     handler: (args) => {
       const { presets, problem } = readUserPresets();
       if (problem) return failure(problem);
@@ -589,23 +427,12 @@ export const GS1_TOOLS: ToolDefinition[] = [
     },
   },
   {
-    /**
-     * ⭐ **Export and import are the sharing path, and the format is the synth's own.**
-     *
-     * A user preset is a `gs1.1.…` code plus the overrides layered on it; the string both apps accept is the base code. So
-     * export reports how many overrides did **not** travel rather than letting the recipient believe they got the whole
-     * patch — the difference is audible, and silence about it would be the "looks like it worked" failure this project
-     * refuses.
-     */
     name: "export_gs1_preset",
     title: "Export a saved preset as a share code, to send to somebody",
     description:
       "Export a user preset as a gs1.1.… share code, the string the synth project's own gs1.patch.set accepts. If the preset's sound also lives in parameter overrides, they cannot travel in a share code and the count says how many were left behind.",
     readOnly: true,
-    inputSchema: {
-      arrangementId: z.string(),
-      preset: z.string().min(1).describe("the preset's id, or its name"),
-    },
+    inputSchema: { arrangementId: z.string(), preset: z.string().min(1).describe("the preset's id, or its name") },
     handler: (args) => {
       const { presets, problem } = readUserPresets();
       if (problem) return failure(problem);
@@ -637,11 +464,7 @@ export const GS1_TOOLS: ToolDefinition[] = [
     handler: (args) => {
       const { presets, problem } = readUserPresets();
       if (problem) return failure(problem);
-      const result = importUserPreset(presets, {
-        shareCode: String(args.shareCode),
-        name: String(args.name),
-        ...(args.cat === undefined ? {} : { cat: String(args.cat) }),
-      });
+      const result = importUserPreset(presets, { shareCode: String(args.shareCode), name: String(args.name), ...(args.cat === undefined ? {} : { cat: String(args.cat) }) });
       if ("problem" in result) return failure(result.problem);
       const written = writeUserPresets(result.presets);
       if (written.problem) return failure(written.problem);

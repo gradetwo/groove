@@ -1,27 +1,10 @@
-/**
- * Does the 界面密度 setting change real geometry?
- *
- *   node scripts/diagnose_density.mjs
- *
- * The unit suite proves `data-density` is written and that the CSS has one link per concern, but
- * jsdom applies no stylesheet — so "the setting does something" can only be answered by measuring
- * a real step cell in a real engine. This sets the stored preference, reloads, and reports the
- * resolved `--step-cell-h`, the cell's real height and the track row's real height, in the three
- * tiers, on desktop and on a phone.
- *
- * It also checks the landscape phone separately, because that is where a density setting is
- * easiest to break: the short-landscape block must re-derive the density *inputs* rather than
- * override the resolved value, or it silently outranks the user's choice by specificity.
- */
 import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-
 const require = createRequire(import.meta.url);
 const playwright = require("playwright");
 const ROOT = process.cwd();
-
 const MIME = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -33,7 +16,6 @@ const MIME = {
   ".woff2": "font/woff2",
   ".wasm": "application/wasm",
 };
-
 const server = http.createServer((req, res) => {
   const rel = req.url.split("?")[0] === "/" ? "/index.html" : req.url.split("?")[0];
   const file = path.join(ROOT, "dist", rel);
@@ -47,7 +29,6 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const port = server.address().port;
-
 const PROBE = `(() => {
   const round = (n) => Math.round(n * 10) / 10;
   const root = getComputedStyle(document.documentElement);
@@ -65,14 +46,12 @@ const PROBE = `(() => {
     headH: head ? round(head.getBoundingClientRect().height) : null,
   };
 })()`;
-
 const browser = await playwright.chromium.launch({ args: ["--no-sandbox"] });
 const targets = [
   ["desktop-1440x900", 1440, 900, null],
   ["iPhone14-390x664", 390, 664, playwright.devices["iPhone 14"]],
   ["iPhone14-landscape-844x390", 844, 390, playwright.devices["iPhone 14"]],
 ];
-
 for (const [label, width, height, device] of targets) {
   console.log(`\n### ${label}`);
   const seen = new Map();
@@ -83,10 +62,7 @@ for (const [label, width, height, device] of targets) {
         try {
           localStorage.setItem("groove_onboarding_completed", "true");
 localStorage.setItem("groove_audio_started", "1");
-          localStorage.setItem(
-            "groove_layout_prefs_v1",
-            JSON.stringify({ version: 1, density: d })
-          );
+          localStorage.setItem("groove_layout_prefs_v1", JSON.stringify({ version: 1, density: d }));
         } catch {
           /* disabled */
         }
@@ -110,7 +86,6 @@ localStorage.setItem("groove_audio_started", "1");
     );
     await context.close();
   }
-
   const heights = [...seen.entries()].map(([d, o]) => [d, o.cellH]);
   const distinct = new Set(heights.map(([, h]) => h));
   const compact = seen.get("compact")?.cellH;
@@ -128,6 +103,5 @@ localStorage.setItem("groove_audio_started", "1");
     );
   }
 }
-
 await browser.close();
 server.close();

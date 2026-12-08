@@ -1,11 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { shouldEnterPhoneShell } from "../app/phoneEntry";
-
-/**
- * ⭐ The rule is a whitelist of one: `/m` is where a phone belongs, and every other address is the desktop's — including
- * the ones a phone reaches without typing anything (a share link, a bookmark, the back button). The interesting cases are
- * still the refusals, because a redirect that guesses wrong is worse than none.
- */
 describe("handing a phone to the phone shell", () => {
   it("⭐ sends a phone to /m from the root and from every other desktop address", () => {
     for (const pathname of ["/", "/new", "/arrangement/abc", "/maker", "/settings"]) {

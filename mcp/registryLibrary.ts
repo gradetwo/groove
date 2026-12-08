@@ -1,15 +1,9 @@
-/**
- * ⭐ **The genre and library tools, split out of the arrangement module when it grew too large.**
- *
- * ⚠️ Moved, not rewritten; helpers come from `./toolKit`.
- */
 import { CustomGenre } from "../src/types/customGenre";
 import { deleteMcpCustomGenre, getMcpCustomGenre, listMcpCustomGenres, saveMcpCustomGenre } from "./customGenres";
 import { listSampleLibraries } from "./instruments";
 import { getGenre, getGenreRelations, listCategories, listGenres, searchGenres } from "./library";
 import { ToolDefinition, customGenreSchema, failure } from "./toolKit";
 import { z } from "zod";
-
 export const LIBRARY_TOOLS: ToolDefinition[] = [
   {
     name: "list_sample_libraries",
@@ -56,10 +50,7 @@ export const LIBRARY_TOOLS: ToolDefinition[] = [
     title: "Search genres",
     description: "Fuzzy search over id, name, aliases, subgenres, category, era/origin and description, with the matched fields reported.",
     readOnly: true,
-    inputSchema: {
-      query: z.string().min(1),
-      limit: z.number().int().min(1).max(50).optional().describe("default 10"),
-    },
+    inputSchema: { query: z.string().min(1), limit: z.number().int().min(1).max(50).optional().describe("default 10") },
     handler: (args) => searchGenres({ query: String(args.query), limit: args.limit as number | undefined }),
   },
   {

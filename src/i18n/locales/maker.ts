@@ -51,8 +51,6 @@ export const makerMessages = {
   fork_in_maker: { en: "Fork in Maker", zh: "工坊分叉变奏" },
   save_as_genre: { en: "Save as Custom Genre", zh: "保存为新曲风" },
   custom_badge: { en: "CUSTOM", zh: "自定义" },
-
-  // Custom Genre Maker View (toasts, labels & previews)
   maker_save_failed: { en: "Failed to save", zh: "保存失败，请重试" },
   maker_fork_success: { en: "Forked variation from {name}!", zh: "已基于 {name} 生成变奏曲风！" },
   maker_default_name: { en: "Custom Genre {n}", zh: "自定义流派 {n}" },

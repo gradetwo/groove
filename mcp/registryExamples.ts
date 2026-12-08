@@ -1,6 +1,3 @@
-/**
- * ⭐ **Moved out of the registry whole, so the registry can go back to being a barrel.**
- */
 import { examplesFor, listExamples } from "./examples";
 import { loudnessReport } from "./exporting";
 import { findGenre, getGenre, suggestProgression } from "./library";
@@ -10,7 +7,6 @@ import { comparePatterns } from "./pattern";
 import { validateProsody } from "./prosody";
 import { ToolDefinition, failure } from "./toolKit";
 import { z } from "zod";
-
 export const EXAMPLE_TOOLS: ToolDefinition[] = [
   {
     name: "compare_genres",
@@ -31,11 +27,6 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
     },
   },
   {
-    /**
-     * The one item in the whole evaluation that asks for something with no answer anywhere in the tree, and the reason it takes tones as
-     * **input**: an LLM's pinyin is the least reliable link in the chain, so this check reads tone against melodic movement and never
-     * guesses the tone. It warns rather than errors, and it does not rewrite the caller's tones when sandhi changes the expectation.
-     */
     name: "validate_prosody",
     title: "Check lyrics against a melody (倒字)",
     description:
@@ -49,25 +40,13 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
     },
     handler: (args) => {
       try {
-        return validateProsody({
-          tones: args.tones as number[],
-          pitches: args.pitches as number[],
-          syllables: args.syllables as string[] | undefined,
-          threshold: args.threshold as number | undefined,
-        });
+        return validateProsody({ tones: args.tones as number[], pitches: args.pitches as number[], syllables: args.syllables as string[] | undefined, threshold: args.threshold as number | undefined });
       } catch (error) {
         return failure((error as Error).message);
       }
     },
   },
   {
-    /**
-     * ⭐ **The step between the two halves of a creation loop** (MCP deep test of v2.35.9: harmony and melody generators
-     * exist, but "和弦鋪底、bass 進行都得手算音符" — the arranging in between was arithmetic the caller did by hand).
-     *
-     * This takes exactly what `generate_melody` returns and puts it on a track, so the arrays never have to be zipped and
-     * `startBeats` never has to be guessed.
-     */
     name: "add_melody_to_track",
     title: "Write a generated melody onto a track",
     description:
@@ -85,12 +64,7 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
     handler: (args) => {
       try {
         const notes = melodyNotes(
-          {
-            steps: args.steps as number[],
-            pitch: args.pitch as number[],
-            velocity: args.velocity as number[],
-            gate: args.gate as number[],
-          },
+          { steps: args.steps as number[], pitch: args.pitch as number[], velocity: args.velocity as number[], gate: args.gate as number[] },
           args.beatsPerStep as number | undefined
         );
         if (notes.length === 0) return failure("the melody carries no notes: steps, pitch, velocity and gate must all be non-empty and the same length");
@@ -102,11 +76,6 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
     },
   },
   {
-    /**
-     * The melody half of workstream 4, and the piece the evaluation's diagnosis pointed at: lyrics arrive with no melodic shape to attach
-     * to, so the shape is chosen first (a contour per phrase), the key's scale supplies the notes, and the range is bounded by
-     * construction. Seeded, so a second attempt is a different melody rather than a different sound.
-     */
     name: "generate_melody",
     title: "Generate a melody",
     description:
@@ -120,10 +89,7 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
       range: z.tuple([z.number().int(), z.number().int()]).optional().describe("inclusive MIDI range; at most two octaves, clamped"),
       seed: z.number().int().min(0).max(1_000_000).optional().describe("default 1; the same seed gives the same melody. The seed runs from 0 to 1000000."),
       density: z.number().min(0.1).max(1).optional().describe("how many eighth-note slots carry a note; default 0.55"),
-      tones: z
-        .array(z.number().int().min(0).max(5))
-        .max(64)
-        .optional()
+      tones: z .array(z.number().int().min(0).max(5)) .max(64) .optional()
         .describe(
           "**one tone per sounding note**, in playing order (1 阴平 / 2 阳平 / 3 上声 / 4 去声 / 0 or 5 neutral): the melody is then written against the words, and the reply reports how many notes it had to move (`prosody.adjusted`) and whether any reversal survived (`prosody.remaining`). Omit it and the melody is exactly what it was before this parameter existed. Use `validate_prosody` to check tones against a melody you already have"
         ),
@@ -138,11 +104,6 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
           range: args.range as [number, number] | undefined,
           seed: args.seed as number | undefined,
           density: args.density as number | undefined,
-          /**
-           * ⭐ **`tones` reaches the generator, which it did not.**
-           *
-           * The schema declares it — "**one tone per sounding note**, in playing order" — and `generateMelody` accepts it and runs the 倒字 repair with it. The handler simply never passed it on, so a caller who supplied tone marks got a melody composed **as if the words had no tones at all**, and then `validate_prosody` reported the mismatches the input had been given to prevent. Muse found it by using the two tools together, which is the only way this shows up: each one looks right on its own.
-           */
           tones: args.tones as number[] | undefined,
         });
       } catch (error) {
@@ -151,10 +112,6 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
     },
   },
   {
-    /**
-     * The genuinely new half of the harmony work: the library says **which** progression and `romanToChords` says what it sounds like,
-     * so this joins them and reports both — the numerals so a caller can see the choice, the pitches so it can be applied.
-     */
     name: "suggest_progression",
     title: "Suggest a chord progression in a key",
     description:
@@ -181,11 +138,6 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
     },
   },
   {
-    /**
-     * The index over the examples. `get_example` can only serve a genre a caller already knows; this is how a caller learns which
-     * examples exist and what each one is for. It walks the same `examplesFor` the tool and the resource walk rather than keeping a
-     * list of ids, because a second list is a second thing to keep true.
-     */
     name: "list_examples",
     title: "List worked examples",
     description:
@@ -199,10 +151,6 @@ export const EXAMPLE_TOOLS: ToolDefinition[] = [
     handler: (args) => listExamples(args as { genreId?: string; limit?: number; offset?: number }),
   },
   {
-    /**
-     * Few-shot material, callable: an agent that is about to compose asks what a good result looks like here, and gets a pattern plus the
-     * chain of calls that made it.
-     */
     name: "get_example",
     title: "Get worked examples for a genre",
     description:

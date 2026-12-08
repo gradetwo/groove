@@ -1,22 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import "fake-indexeddb/auto";
-import {
-  PROJECT_STORAGE_KEY,
-  loadSavedProject,
-  saveProjectImmediate,
-  debounceSaveProject,
-  flushPendingProject,
-  clearSavedProject,
-} from "../features/sequencer/projectStorage";
-import {
-  ACTIVE_PROJECT_STORAGE_KEY,
-  saveProject,
-  deleteProject,
-  generateProjectId,
-  getProjectsStorageStatus,
-} from "../features/sequencer/projectDb";
+import { PROJECT_STORAGE_KEY, loadSavedProject, saveProjectImmediate, debounceSaveProject, flushPendingProject, clearSavedProject } from "../features/sequencer/projectStorage";
+import { ACTIVE_PROJECT_STORAGE_KEY, saveProject, deleteProject, generateProjectId, getProjectsStorageStatus } from "../features/sequencer/projectDb";
 import type { SequencerPattern } from "../types/genre";
-
 function makePattern(steps = 16): SequencerPattern {
   return {
     bpm: 120,
@@ -40,7 +26,6 @@ function makePattern(steps = 16): SequencerPattern {
     ],
   } as unknown as SequencerPattern;
 }
-
 function makeSnapshotPayload() {
   const pattern = makePattern();
   return {
@@ -59,55 +44,37 @@ function makeSnapshotPayload() {
     isCountIn: false,
   };
 }
-
 describe("F-06 · scratch snapshot is scoped to the active project", () => {
   beforeEach(() => {
     localStorage.clear();
   });
-
   it("refuses to restore a snapshot that belongs to a different project", () => {
     localStorage.setItem(ACTIVE_PROJECT_STORAGE_KEY, "proj_B");
-    localStorage.setItem(
-      PROJECT_STORAGE_KEY,
-      JSON.stringify({ version: 1, projectId: "proj_A", ...makeSnapshotPayload() })
-    );
-
-    // Project A's pattern must NOT be handed to project B.
+    localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify({ version: 1, projectId: "proj_A", ...makeSnapshotPayload() }));
     expect(loadSavedProject()).toBeNull();
   });
-
   it("restores the snapshot when it belongs to the active project", () => {
     localStorage.setItem(ACTIVE_PROJECT_STORAGE_KEY, "proj_A");
-    localStorage.setItem(
-      PROJECT_STORAGE_KEY,
-      JSON.stringify({ version: 1, projectId: "proj_A", ...makeSnapshotPayload() })
-    );
-
+    localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify({ version: 1, projectId: "proj_A", ...makeSnapshotPayload() }));
     const restored = loadSavedProject();
     expect(restored).not.toBeNull();
     expect(restored?.genreId).toBe("chicago-house");
   });
-
   it("still restores legacy single-draft snapshots when no project is active", () => {
     localStorage.removeItem(ACTIVE_PROJECT_STORAGE_KEY);
     localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify({ version: 1, ...makeSnapshotPayload() }));
-
     expect(loadSavedProject()).not.toBeNull();
   });
-
   it("stamps the active project id when persisting", () => {
     localStorage.setItem(ACTIVE_PROJECT_STORAGE_KEY, "proj_C");
     saveProjectImmediate(makeSnapshotPayload());
-
     const raw = JSON.parse(localStorage.getItem(PROJECT_STORAGE_KEY)!);
     expect(raw.projectId).toBe("proj_C");
   });
-
   it("flushes the debounced snapshot synchronously on demand", () => {
     localStorage.setItem(ACTIVE_PROJECT_STORAGE_KEY, "proj_D");
     debounceSaveProject(makeSnapshotPayload());
     expect(localStorage.getItem(PROJECT_STORAGE_KEY)).toBeNull();
-
     flushPendingProject();
     expect(localStorage.getItem(PROJECT_STORAGE_KEY)).not.toBeNull();
     clearSavedProject();
@@ -115,24 +82,15 @@ describe("F-06 · scratch snapshot is scoped to the active project", () => {
     expect(localStorage.getItem(PROJECT_STORAGE_KEY)).toBeNull();
   });
 });
-
 describe("F-07 · IndexedDB failures surface instead of pretending to succeed", () => {
   const originalIndexedDB = globalThis.indexedDB;
-
   beforeEach(() => {
     localStorage.clear();
   });
-
   afterEach(() => {
-    Object.defineProperty(globalThis, "indexedDB", {
-      value: originalIndexedDB,
-      writable: true,
-      configurable: true,
-    });
+    Object.defineProperty(globalThis, "indexedDB", { value: originalIndexedDB, writable: true, configurable: true });
   });
-
   it("rejects a save when the transaction aborts (e.g. quota exceeded)", async () => {
-    // A minimal IndexedDB that opens fine and then aborts every write transaction.
     const fakeRequest: any = {};
     const fakeDb: any = {
       objectStoreNames: { contains: () => true },
@@ -170,7 +128,6 @@ describe("F-07 · IndexedDB failures surface instead of pretending to succeed", 
       writable: true,
       configurable: true,
     });
-
     const project: any = {
       id: generateProjectId(),
       name: "Aborted",
@@ -195,11 +152,9 @@ describe("F-07 · IndexedDB failures surface instead of pretending to succeed", 
       isFavorite: false,
       tags: [],
     };
-
     await expect(saveProject(project)).rejects.toThrow(/QuotaExceeded|abort/i);
     expect(getProjectsStorageStatus().mode).toBe("memory");
     expect(getProjectsStorageStatus().lastError).toBeTruthy();
-
     await expect(deleteProject(project.id)).rejects.toThrow(/QuotaExceeded|abort/i);
   });
 });

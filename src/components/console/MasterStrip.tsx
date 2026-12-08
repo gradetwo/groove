@@ -3,7 +3,6 @@ import { Play, Square } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { ConsoleMeter } from "./ConsoleMeter";
 import { formatDb } from "./meterMath";
-
 export interface MasterStripProps {
   volume: number;
   isPlaying: boolean;
@@ -13,18 +12,6 @@ export interface MasterStripProps {
   onVolumeChange: (volume: number) => void;
   onToggleTransport: () => void;
 }
-
-/**
- * Master section: master fader, real stereo peak meter fed by the engine's
- * analysers, and the transport toggle that starts the pattern the desk is
- * mixing. The master fader has no store field, so it writes straight to
- * `AudioEngine.setMasterVolume`.
- *
- * The strip is `sticky right-0` inside the desk's horizontal scroll container: at
- * 1440px the eight channels already overflow, and the master fader plus transport
- * are the two controls you must never have to scroll to reach. The negative-margin
- * shadow paints a soft edge so strips scrolling beneath it stay legible.
- */
 export const MasterStrip: React.FC<MasterStripProps> = ({
   volume,
   isPlaying,
@@ -40,12 +27,9 @@ export const MasterStrip: React.FC<MasterStripProps> = ({
       className="sticky right-0 z-10 flex w-[168px] shrink-0 flex-col items-center gap-3 rounded-xl border border-accent/40 bg-panel2 px-3 py-3 shadow-[-12px_0_20px_-8px_rgba(0,0,0,0.75),0_0_24px_rgba(245,183,61,0.08)]"
     >
       <div className="flex w-full items-center justify-between">
-        <span className="font-['JetBrains_Mono'] text-[11px] font-bold tracking-[0.12em] text-accent">
-          {t("console_master_label")}
-        </span>
+        <span className="font-['JetBrains_Mono'] text-[11px] font-bold tracking-[0.12em] text-accent">{t("console_master_label")}</span>
         <span className="font-['JetBrains_Mono'] text-[9px] text-text-dim">dBFS</span>
       </div>
-
       <Button
         variant={isPlaying ? "primary" : "secondary"}
         size="sm"
@@ -57,19 +41,10 @@ export const MasterStrip: React.FC<MasterStripProps> = ({
       >
         {isPlaying ? t("console_stop") : t("console_play")}
       </Button>
-
       <div className="flex items-stretch gap-2">
-        <ConsoleMeter
-          leftRef={meterLeftRef}
-          rightRef={meterRightRef}
-          heightPx={378}
-          showScale
-          testId="console-master-meter"
-        />
+        <ConsoleMeter leftRef={meterLeftRef} rightRef={meterRightRef} heightPx={378} showScale testId="console-master-meter" />
         <div className="flex flex-col items-center gap-1">
-          <span className="font-['JetBrains_Mono'] text-[9px] tabular-nums text-accent">
-            {formatDb(volume)}
-          </span>
+          <span className="font-['JetBrains_Mono'] text-[9px] tabular-nums text-accent">{formatDb(volume)}</span>
           <input
             type="range"
             min={0}
@@ -84,10 +59,7 @@ export const MasterStrip: React.FC<MasterStripProps> = ({
           />
         </div>
       </div>
-
-      <span className="font-['JetBrains_Mono'] text-[9px] tabular-nums text-text-sub">
-        {Math.round(volume * 100)}%
-      </span>
+      <span className="font-['JetBrains_Mono'] text-[9px] tabular-nums text-text-sub">{Math.round(volume * 100)}% </span>
     </div>
   );
 };

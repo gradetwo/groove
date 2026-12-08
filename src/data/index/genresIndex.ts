@@ -1,8 +1,5 @@
-// Auto-generated lightweight genre index (P1-13)
-// Contains minimal metadata for instant initial rendering and global search
 import { GenreIndexItem } from "../../types/genreIndex";
 export type { GenreIndexItem } from "../../types/genreIndex";
-
 export const GENRE_INDEX: GenreIndexItem[] = [
   {"id":"chicago-house","name":"Chicago House","category":"Electronic","chunk":"house","origin_decade":1980,"origin_year":"1984","bpm_range":"120–128 BPM","default_bpm":124,"subgenres":[],"aliases":["芝加哥浩室"],"radar":{"groove":8,"brightness":8,"harmonicComplexity":4,"rhythmDensity":7,"bassEnergy":6,"melodicFocus":6}},
   {"id":"deep-house","name":"Deep House","category":"Electronic","chunk":"house","origin_decade":1980,"origin_year":"1985","bpm_range":"120–125 BPM","default_bpm":122,"subgenres":[],"aliases":["深邃浩室"],"radar":{"groove":10,"brightness":4,"harmonicComplexity":4,"rhythmDensity":7,"bassEnergy":9,"melodicFocus":5}},
@@ -164,7 +161,6 @@ export const GENRE_INDEX: GenreIndexItem[] = [
   {"id":"cumbia","name":"Cumbia","category":"Latin/World","chunk":"latin_world","origin_decade":1940,"origin_year":"1940","bpm_range":"90–110 BPM","default_bpm":100,"subgenres":[],"aliases":["坎比亚"],"radar":{"groove":8,"brightness":8,"harmonicComplexity":4,"rhythmDensity":8,"bassEnergy":5,"melodicFocus":6}},
   {"id":"kuduro","name":"Kuduro","category":"Latin/World","chunk":"latin_world","origin_decade":1990,"origin_year":"1996","bpm_range":"135–145 BPM","default_bpm":140,"subgenres":[],"aliases":["库杜罗"],"radar":{"groove":8,"brightness":7,"harmonicComplexity":2,"rhythmDensity":10,"bassEnergy":9,"melodicFocus":8}}
 ];
-
 export const GENRE_INDEX_MAP: Record<string, GenreIndexItem> = GENRE_INDEX.reduce((acc, item) => {
   acc[item.id] = item;
   return acc;

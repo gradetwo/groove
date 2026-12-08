@@ -1,34 +1,8 @@
 #!/usr/bin/env node
-/**
- * Screenshot every interface and check it for layout and interaction problems.
- *
- *   npm run audit:screens                 # every route plus the dialogs, at 1440x900
- *   npm run audit:screens -- --w=1820 --h=918
- *   npm run audit:screens -- --only=chords
- *
- * Writes `e2e-out/audit-<timestamp>/`: one PNG per route and per dialog, `report.json`, and a
- * `summary.md` a person can read.
- *
- * **Why this exists.** The owner's report was "the UI is misaligned in various places" and asking for
- * screenshots of every screen is the only way to answer it without guessing. The screenshots are the
- * evidence; the checks beside them are what a person would otherwise measure by hand:
- *
- *   * an element past the viewport is only a defect when **nothing scrolls it into reach** — a DAW
- *     grid, a mixer and a timeline are all deliberately wider than the window, so the report separates
- *     `clipped` (unreachable) from `overflow` (inside a horizontal scroller);
- *   * a control with no accessible name is a control a screen reader cannot announce;
- *   * `undefined` / `NaN` / `[object Object]` in the visible text is a template that did not fill in;
- *   * a page error or a non-2xx response is recorded with the URL, so a 404 is read (the cover
- *     fallback chain 404s its skin-specific path on purpose, then loads the shared one).
- *
- * It builds nothing and starts no dev server: it serves `dist/`, so run `npm run build` first (or use
- * a tree whose build is current). It is a report, not a gate — exit code 0 unless it cannot run at all.
- */
 import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-
 const require = createRequire(import.meta.url);
 const playwright = require("playwright");
 const ROOT = process.cwd();
@@ -39,15 +13,7 @@ const ONLY = args.find((a) => a.startsWith("--only="))?.split("=")[1] ?? null;
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const OUT = path.join("e2e-out", `audit-${stamp}`);
 fs.mkdirSync(OUT, { recursive: true });
-
-/** Every destination the router can show. `/new` has no nav word of its own, which is why it is named here. */
 const ROUTES = [
-  /**
-   * ⭐ **The studio route is landed, not just loaded.** `?tab=studio` draws the new-project panel, so a pass that only
-   * waits for the page screenshots the chooser and never sees the surface the owner's reports are about; `mount`
-   * creates a project through the same steps the matrix and the latency probe use (a DOM click on the card, then
-   * Create once the card reports itself chosen).
-   */
   { name: "studio-arrangement", url: "/?tab=studio", mount: true, wait: "[data-testid='arrangement-view-v2']" },
   { name: "new-project", url: "/new" },
   { name: "chords", url: "/?tab=chords" },
@@ -63,7 +29,6 @@ const ROUTES = [
   { name: "maker", url: "/?tab=maker" },
   { name: "genre-detail", url: "/?tab=detail&genre=chicago-house" },
 ];
-
 const MIME = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
   ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff2": "font/woff2",
@@ -71,11 +36,6 @@ const MIME = {
 };
 const server = http.createServer((req, res) => {
   const url = req.url.split("?")[0];
-  /**
-   * ⭐ SPA fallback, the same thing `wrangler.toml`'s `not_found_handling = "single-page-application"`
-   * does in production: a path with no file extension is a route, not a missing file. Without it `/new`
-   * renders nothing and the report blames the app for the harness.
-   */
   let file = path.join(ROOT, "dist", url === "/" ? "/index.html" : url);
   if ((!fs.existsSync(file) || fs.statSync(file).isDirectory()) && !/\.[a-z0-9]{1,8}$/i.test(url)) {
     file = path.join(ROOT, "dist", "index.html");
@@ -90,7 +50,6 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
-
 const browser = await playwright.chromium.launch({ args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"] });
 const context = await browser.newContext({ viewport: { width: W, height: H } });
 await context.addInitScript(() => {
@@ -101,8 +60,6 @@ await context.addInitScript(() => {
     /* storage can be disabled; the gate is then dismissed by hand below */
   }
 });
-
-/** The measurements taken on whatever is on screen. Shared by the route pass and the dialog pass. */
 const collect = (page) =>
   page.evaluate(() => {
     const label = (el) =>
@@ -136,22 +93,10 @@ const collect = (page) =>
     for (const el of document.querySelectorAll("button, a[href], input, select")) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      /**
-       * ⭐ **`textContent`, not `innerText`.** `innerText` is defined by rendering, so a control inside the collapsed
-       * track-list `<details>` reads as "" while its label is right there in the markup — the first version of this
-       * check reported eleven "unnamed" controls on the arrangement, and all eleven were named (+ Synth, M, S, ×).
-       * The claim this list makes is about the markup, so it reads the markup.
-       */
       const name = (el.getAttribute("aria-label") || el.getAttribute("title") || el.textContent || el.value || "").trim();
       if (!name) unnamed.push(label(el));
       if (unnamed.length > 20) break;
     }
-    /**
-     * ⭐ **The arrangement's own geometry, measured where it is drawn.** The matrix asserts these on the three desktop
-     * browsers at release time; the audit reports them beside every other screen so a layout regression shows up in the
-     * same run as the picture that explains it: rows aligned, no header content past its column, and one origin for the
-     * lane column, the first ruler bar and the first region.
-     */
     let arrangement = null;
     const column = document.querySelector("[data-testid='arrangement-header-column'] > div:first-child");
     const lanes = document.querySelector("[data-testid='arrangement-lane']");
@@ -195,7 +140,6 @@ const collect = (page) =>
       arrangement,
     };
   });
-
 const settle = async (page) => {
   const FIRST = "[data-testid='audio-start-gate'], [data-testid='first-run-prompt'], [data-testid='new-project-panel-v2'], [data-testid='arrangement-grid']";
   await page.waitForSelector(FIRST, { state: "attached", timeout: 30000 }).catch(() => null);
@@ -209,7 +153,6 @@ const settle = async (page) => {
   }
   await page.waitForTimeout(1200);
 };
-
 const report = [];
 const record = async (page, step, problems, extra = {}) => {
   const diag = await collect(page);
@@ -228,7 +171,6 @@ const record = async (page, step, problems, extra = {}) => {
   );
   return row;
 };
-
 const filtered = ROUTES.filter((r) => !ONLY || r.name.includes(ONLY));
 for (const route of filtered) {
   const page = await context.newPage();
@@ -244,8 +186,6 @@ for (const route of filtered) {
     await page.goto(`${base}${route.url}`, { waitUntil: "domcontentloaded" });
     await settle(page);
     if (route.mount && (await page.$("[data-testid='new-project-panel-v2']"))) {
-      // ⭐ A DOM click, and Create only once the card says it is chosen: both measured in `test_matrix.js` -- a
-      // coordinate click lands on the modal, and both clicks in one tick create the previous render's template.
       await page.evaluate(() => document.querySelector("[data-testid='template-samplers']")?.click());
       await page
         .waitForFunction(
@@ -266,7 +206,6 @@ for (const route of filtered) {
     await page.close();
   }
 }
-
 if (!ONLY) {
   const page = await context.newPage();
   const problems = { consoleErrors: [], pageErrors: [], httpErrors: [] };
@@ -300,7 +239,6 @@ if (!ONLY) {
   console.log(`· dialogs still open after Escape: ${escaped}`);
   await page.close();
 }
-
 fs.writeFileSync(path.join(OUT, "report.json"), JSON.stringify(report, null, 2));
 const clipped = report.filter((r) => (r.clipped ?? []).length > 0);
 const unnamed = report.filter((r) => (r.unnamed ?? []).length > 0);

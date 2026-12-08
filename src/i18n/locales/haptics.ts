@@ -7,9 +7,6 @@ export const hapticsMessages = {
   haptic_medium: { zh: "适中", en: "Medium" },
   haptic_high: { zh: "强烈", en: "Strong" },
   haptic_settings_title: { zh: "触觉力反馈设置", en: "Haptic Feedback Settings" },
-  haptic_description: {
-    zh: "在支持的移动设备上提供打击乐级物理触感",
-    en: "Hardware-grade tactile impact on supported mobile devices",
-  },
+  haptic_description: { zh: "在支持的移动设备上提供打击乐级物理触感", en: "Hardware-grade tactile impact on supported mobile devices" },
   haptic_test: { zh: "测试震动", en: "Test Vibration" },
 } as const;

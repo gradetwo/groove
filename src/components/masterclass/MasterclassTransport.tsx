@@ -1,14 +1,5 @@
-/**
- * The transport row shared by the masterclass labs: a BPM slider with its readout, and a play/stop button.
- *
- * Four labs had copied this out byte for byte — thirty-six lines each, differing only in the slider's range and
- * in the two labels — which the duplication measure counted as three cross-file blocks and one same-file one.
- * Extracting it keeps every lab's own range and wording (they are passed in, so the i18n keys and the bilingual
- * strings are unchanged) while removing the copies.
- */
 import { Play, Square } from "lucide-react";
 import type { ReactNode } from "react";
-
 export function MasterclassTransport({
   bpm,
   min,
@@ -45,7 +36,6 @@ export function MasterclassTransport({
         />
         <span className="w-8 text-right font-bold text-accent">{bpm}</span>
       </div>
-
       <button
         onClick={onTogglePlay}
         className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all shadow-md ${

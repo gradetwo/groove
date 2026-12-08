@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
 """Batch data for the groove genre-cover run.
-
 GENRES maps genre-id -> (subject, character).
 `subject` is a concrete imageable noun phrase substituted into the per-skin
 prompt template from ART_DIRECTION.md; `character` is an adjective phrase.
 Neither contains text/logos/real people (see ART_DIRECTION.md section 0).
 """
-
 GENRES = {
-    # --- A ---
     "2-step-garage": ("a car door left open on a rain-slick South London street at 3am, interior light on", "skipping shuffled drums, clipped vocal chops, midnight tension"),
     "acid-house": ("a silver analogue bass synthesizer with its knobs turned to extremes, lit by a single strobe", "squelching resonant bassline, relentless machine pulse"),
     "acid-jazz": ("a saxophone and a Fender Rhodes sharing a cramped club stage, one bare bulb overhead", "live funk drums, walking bass, sharp brass stabs"),
@@ -21,7 +18,6 @@ GENRES = {
     "ambient": ("a wide empty hall filled with slow-drifting fog and one distant window", "slow evolving pads, no pulse, weightless drift"),
     "ambient-dub": ("a reel of tape and a spring reverb tank submerged in dark water", "cavernous delay, submerged bass, ghostly echoes"),
     "ambient-techno": ("a lone sphere of pulsing light suspended in a vast concrete hall", "pulsing hypnotic pads, deep soft kick, meditative motion"),
-    # --- B ---
     "bachata": ("a nylon-string guitar resting on a wooden chair beside an open window at night", "romantic syncopated guitar, close warm rhythm"),
     "bass-house": ("a subwoofer cone caught mid-throw in a dark club, dust leaping off it", "heavy filtered bassline, chunky four-to-the-floor"),
     "bassline": ("a bass guitar leaning against a wet brick wall under a sodium lamp", "warping wobble bass, garage swing, northern grit"),
@@ -50,7 +46,6 @@ GENRES = {
     "dancehall": ("a towering speaker box painted in bright colours on a dusty street corner", "heavy digital riddim, patois chant, bouncing bass"),
     "death-metal": ("a wall of stacked amplifier cabinets glowing red in a dark room", "down-tuned blast riffs, guttural roar, brutal weight"),
     "deathstep": ("a shattered amplifier core venting black smoke and sparks", "crushing distorted bass, machine-gun drums, terror"),
-    # --- C ---
     "deep-house": ("a submerged grand piano in a dark flooded room, light from above", "warm deep chords, gentle four-to-the-floor, soulful hush"),
     "delta-blues": ("a battered resonator guitar on a porch step beside a dirt road", "raw slide guitar, dusty stomp, lonesome grit"),
     "detroit-techno": ("a rusted factory assembly line reimagined as a drum machine", "futuristic machine funk, stark syncopation"),
@@ -123,7 +118,6 @@ GENRES = {
     "neurofunk": ("a chrome insectile machine flexing its mandibles in the dark", "surgical distorted bass, rolling breaks, precision"),
     "new-wave": ("a skinny-tie silhouette against a wall of cold neon", "cold synth hooks, angular guitar, detached cool"),
     "nu-disco-house": ("a glittering mirror ball over a warm polished dance floor", "filtered disco samples, live bass, joyful groove"),
-    # --- O ---
     "old-school-hip-hop": ("a turntable and a painted boombox on a cardboard mat", "punchy drum breaks, scratch hooks, block-party energy"),
     "peak-time-techno": ("a monolithic dark speaker tower pulsing under a single white beam", "driving relentless kick, hypnotic tension, peak energy"),
     "phonk": ("a low car with hazy purple headlights on a foggy night road", "warped cowbell loops, distorted 808, smoked-out drift"),
@@ -172,12 +166,7 @@ GENRES = {
     "wave": ("a monochrome city skyline dissolving into cold fog", "brooding minor synth melody, sparse trap drums, melancholy"),
     "west-coast-hip-hop": ("a lowrider parked under palm trees on a sunlit boulevard", "funky rolling bass, bright lead synth, laid-back"),
 }
-
-# Skin-scoped subject overrides. The per-skin medium changes, so a few subjects
-# are re-aimed at what actually renders well in that direction.
 SKIN_SUBJECT_OVERRIDE = {
-    # minimal is a flat two-ink editorial system; photographic subjects must be
-    # reduced to geometry or they fight the medium.
     "minimal": {
         "ambient": "a single large solid black disc behind one thin concentric ring, one blue hairline crossing it",
         "cool-jazz": "a stepped stack of solid black rectangular bars with one bar in ultramarine blue",
@@ -188,17 +177,13 @@ SKIN_SUBJECT_OVERRIDE = {
         "ambient-dub": "a large black circle overlapping a black bar, one blue hairline between them",
         "trip-hop": "a heavy black bar resting low in the frame under a thin blue line",
     },
-    # sovietYears is flat red/black litho; a chiptune cabinet or a chrome car is wrong.
     "sovietYears": {
         "synthwave": "a monumental red sun disc cut by black parallel bands over a flat black horizon",
     },
-    # comic wants loud heroic bodies and objects, not calm interiors.
     "comic": {
         "ambient": "a colossal black disc radiating speed lines across a cream field",
         "ambient-techno": "a huge glowing sphere bursting through a slab, action lines radiating",
         "chillstep": "a giant rain cloud bursting over a lone figure, hard black outlines",
     },
 }
-
-# Origin/history anchors (R5) live in a separate module for editability.
 from _batch_origins_A import ORIGINS  # noqa: E402,F401

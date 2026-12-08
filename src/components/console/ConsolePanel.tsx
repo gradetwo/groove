@@ -14,73 +14,20 @@ import { MasterStrip } from "./MasterStrip";
 import { getTrackVisual } from "./trackVisuals";
 import { followPeak, linearToMeterPosition, peakFromTimeDomain } from "./meterMath";
 import { patternForExport } from "../../data/songFlatten";
-
-/**
- * The subset of `useSequencerStore`'s public surface the console actually reads.
- * Deriving it from the hook's real return type keeps the panel structurally
- * impossible to desync from the studio's store.
- */
-export type ConsolePanelStore = Pick<
-  ReturnType<typeof useSequencerStore>,
-  "state" | "commit" | "commitCoalesced"
->;
-
+export type ConsolePanelStore = Pick< ReturnType<typeof useSequencerStore>, "state" | "commit" | "commitCoalesced" >;
 export interface ConsolePanelProps {
-  /**
-   * The live `AudioEngine`. The panel never constructs one: the studio route
-   * passes its own engine and the standalone route passes the engine it owns,
-   * so the floated console and the studio share one audio graph.
-   */
   engine: AudioEngine;
-  /** The live sequencer store. Never constructed here — always injected. */
   store: ConsolePanelStore;
-  /**
-   * Drum kit model to apply. Optional: when omitted the panel falls back to the
-   * current genre's default (the standalone route has no kit selector). The
-   * studio passes its live kit state so the two never fight.
-   */
   drumKit?: DrumKitType;
-  /** Controlled transport state supplied by the host (the studio). */
   isPlaying?: boolean;
-  /** Controlled transport handler supplied by the host (the studio). */
   onToggleTransport?: () => void;
-  /** "Back to the studio" affordance (standalone route only). */
   onOpenStudio?: () => void;
-  /** Dismiss affordance. Present only when the panel is floated over the studio. */
   onClose?: () => void;
-  /** Contextual manual / guide affordance */
   onOpenHelp?: () => void;
-  /** `overlay` tightens the chrome for the floated drawer. */
   variant?: "page" | "overlay";
 }
-
-interface TrackMeterRefs {
-  left: React.MutableRefObject<HTMLDivElement | null>;
-  right: React.MutableRefObject<HTMLDivElement | null>;
-}
-
+interface TrackMeterRefs { left: React.MutableRefObject<HTMLDivElement | null>; right: React.MutableRefObject<HTMLDivElement | null>; }
 const DEFAULT_TRACK_VOLUME = 0.8;
-
-/**
- * N-01 / P8-02 — Hardware Console panel.
- *
- * A mixing desk for the current sequencer pattern. The store is the single
- * source of truth: every fader / pan / send / mute / solo control reads the
- * track field and writes back through `commit` (discrete toggles) or
- * `commitCoalesced` (continuous drags), so one gesture is one undo step.
- *
- * This component is presentational with respect to its two live dependencies:
- * both the `AudioEngine` and the sequencer store are injected by the host
- * (`HardwareConsoleView` on `/console`, `StudioView` when floated). It used to
- * create its own engine and store, which is exactly what would double the audio
- * graph and desync the mixer when rendered inside the studio.
- *
- * Metering: the master meter runs on the engine's real stereo analysers and every
- * channel meter on the engine's real per-track analyser — both enabled while this
- * panel is mounted via `enableTrackAnalysers(true)` and released on unmount. Samples
- * are written to the DOM from a single requestAnimationFrame loop, so 60fps metering
- * never re-renders React.
- */
 export const ConsolePanel: React.FC<ConsolePanelProps> = ({
   engine,
   store,
@@ -96,62 +43,33 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
   const { state: seqState, commit, commitCoalesced } = store;
   const { currentGenre, pattern, bpm, swing, timeSignature, resolution } = seqState;
   const tracks = useMemo(() => pattern.tracks.slice(0, 8), [pattern.tracks]);
-
-  // N-02: binaural (HRTF) monitoring toggle. Off by default; the engine rebuilds its
-  // channel strips when this changes, so the unused panner model costs no CPU.
   const [spatialEnabled, setSpatialEnabled] = useState(false);
-  // Dry/Wet monitoring toggle (A/B comparison).
   const [isDry, setIsDry] = useState(() => (typeof engine.isDryMode === "function" ? engine.isDryMode() : false));
-  // Preserves last non-bypassed insert chain for each track for instant A/B restoration
   const lastActiveInsertsRef = useRef<Record<number, TrackInsertParams>>({});
-  /**
-   * ⭐ **Which channel's chain is open below the desk.** View state, not model state: "I am looking at this track's
-   * EQ" is a fact about the session on screen, the same reason the arrangement's own selection is local. Absent means
-   * the inspector is closed, which is what the page does on first load — the desk is the page, the inspector is a
-   * drill-down.
-   */
   const [inspectedIdx, setInspectedIdx] = useState<number | undefined>(undefined);
-  /** The pattern track being inspected, or undefined when the chain is closed or the index went stale. */
   const inspected = inspectedIdx === undefined ? undefined : tracks[inspectedIdx];
-  /** What the engine is running for that track, falling back to the genre default before a strip exists. */
   const insertForInspected =
     inspected === undefined
       ? undefined
       : (engine.getTrackInsert(inspectedIdx!) ??
         resolveTrackInsertForGenre(inspected.track_id, pattern.genre_id));
   const [localIsPlaying, setLocalIsPlaying] = useState(false);
-  // Seeded from the engine's persisted level rather than a hard-coded default, so the
-  // fader shows the real master level on mount (the engine keeps it in audio settings).
   const [masterVolume, setMasterVolume] = useState(() => engine.getMasterVolume() ?? DEFAULT_TRACK_VOLUME);
-
   const effectiveDrumKit = drumKit ?? getDefaultDrumKitForGenre(currentGenre);
   const isPlaying = isPlayingProp ?? localIsPlaying;
-
-  // ----- Meter state (refs only: the rAF loop must not trigger renders) -----
   const trackCountRef = useRef(0);
   trackCountRef.current = tracks.length;
   const masterMeterLeftRef = useRef<HTMLDivElement | null>(null);
   const masterMeterRightRef = useRef<HTMLDivElement | null>(null);
   const masterPeakRef = useRef({ left: 0, right: 0 });
   const trackPeakRef = useRef<number[]>([]);
-  // Real per-channel meters: buffers reused across frames.
   const trackAnalyserBuffersRef = useRef<Array<Uint8Array<ArrayBuffer> | null>>([]);
-  const masterBuffersRef = useRef<{
-    left: Uint8Array<ArrayBuffer> | null;
-    right: Uint8Array<ArrayBuffer> | null;
-  }>({ left: null, right: null });
-
-  // One stable ref pair per channel, reused as the pattern changes.
+  const masterBuffersRef = useRef<{ left: Uint8Array<ArrayBuffer> | null; right: Uint8Array<ArrayBuffer> | null; }>({ left: null, right: null });
   const channelMeterRefs = useMemo<TrackMeterRefs[]>(
     () =>
-      tracks.map(() => ({
-        left: { current: null as HTMLDivElement | null },
-        right: { current: null as HTMLDivElement | null },
-      })),
+      tracks.map(() => ({ left: { current: null as HTMLDivElement | null }, right: { current: null as HTMLDivElement | null } })),
     [tracks.length]
   );
-
-  // ----- Real channel meters: the analysers live on the shared engine --------
   useEffect(() => {
     engine.enableTrackAnalysers(true);
     return () => {
@@ -159,27 +77,19 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
       trackAnalyserBuffersRef.current = [];
     };
   }, [engine]);
-
-  // ----- Spatial monitoring mode (N-02) -------------------------------------
   useEffect(() => {
     engine.setSpatialMode(spatialEnabled);
   }, [engine, spatialEnabled]);
-
-  // Never leave the shared engine stuck in a hidden HRTF mode after close.
   useEffect(() => {
     return () => {
       engine.setSpatialMode(false);
     };
   }, [engine]);
-
-  // ----- Dry/Wet monitoring mode (A/B comparison) ---------------------------
   useEffect(() => {
     if (typeof engine.setDryMode === "function") {
       engine.setDryMode(isDry);
     }
   }, [engine, isDry]);
-
-  // Never leave the shared engine stuck in dry audition mode after close.
   useEffect(() => {
     return () => {
       if (typeof engine.setDryMode === "function") {
@@ -187,32 +97,16 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
       }
     };
   }, [engine]);
-
-  // ----- Store -> engine sync (audio always matches the console) ------------
-  /**
-   * B7's decision moved to the engine's lifecycle hook (`playingPattern` in `useAudioEngineLifecycle`).
-   *
-   * It was written here first, and the live-arrangement probe found the consequence: the console is only mounted when
-   * the user opens it, so the studio's transport played the loop while the arrangement was on screen. One decision,
-   * in the place every surface with an engine already uses — the console still syncs tempo, swing and the mixer, but
-   * not which pattern plays.
-   */
   useEffect(() => {
     engine.setBpm(bpm);
     engine.setSwing(swing / 100);
     engine.setTimeSignature(timeSignature);
     engine.setResolution(resolution);
   }, [engine, bpm, swing, timeSignature, resolution]);
-
   useEffect(() => {
-    /**
-     * The loop range follows the same decision as the pattern, and that decision lives in the lifecycle hook now: the
-     * console no longer sets it, so the two cannot disagree about whether a song is playing.
-     */
     engine.setMetronome(seqState.isMetronome);
     engine.setCountIn(seqState.isCountIn);
   }, [engine, seqState.isMetronome, seqState.isCountIn]);
-
   useEffect(() => {
     tracks.forEach((track, trackIdx) => {
       engine.setTrackState(trackIdx, {
@@ -226,28 +120,21 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
       });
     });
   }, [engine, tracks]);
-
   useEffect(() => {
     engine.setDrumKit(effectiveDrumKit);
   }, [engine, effectiveDrumKit]);
-
   useEffect(() => {
     engine.setMasterVolume(masterVolume);
   }, [engine, masterVolume]);
-
-  // ----- Standalone transport (only when the host does not supply one) ------
   useEffect(() => {
     if (isPlayingProp !== undefined || typeof setInterval === "undefined") return;
     const id = setInterval(() => setLocalIsPlaying(engine.getIsPlaying()), 200);
     return () => clearInterval(id);
   }, [engine, isPlayingProp]);
-
-  // ----- Single 60fps meter loop -------------------------------------------
   useEffect(() => {
     if (typeof requestAnimationFrame === "undefined") return;
     let rafId = 0;
     let stopped = false;
-
     const readAnalyser = (
       analyser: AnalyserNode | null | undefined,
       key: "left" | "right"
@@ -262,26 +149,16 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
       analyser.getByteTimeDomainData(buffer);
       return peakFromTimeDomain(buffer);
     };
-
     const applyLevel = (element: HTMLDivElement | null, linear: number) => {
       if (!element) return;
       element.style.height = `${(linearToMeterPosition(linear) * 100).toFixed(2)}%`;
     };
-
     let lastNow = 0;
     const frame = (now: number) => {
-      // ⚡ Performance fix (2026-10-13 audit): this callback used to re-arm itself **twice** — once unconditionally
-      // here and once after the throttled body — so every throttled frame grew the pending-callback queue by one,
-      // forever, and the cleanup only cancelled the newest id: the chain survived unmount and kept growing on a
-      // page the user had left (measured at 2.8k rAF/s idle on /console and 5.4k rAF/s *after* navigating away,
-      // burning ~1 extra CPU core on a phone). One re-arm per executed callback, guarded by a closure flag, is
-      // the whole fix; the throttle and the DOM-direct meter writes below are unchanged.
       if (stopped) return;
       rafId = requestAnimationFrame(frame);
-      // Throttle metering writes to ~38 FPS (min 26ms gap) to prevent 120Hz ProMotion style write storms
       if (now - lastNow < 26) return;
       lastNow = now;
-
       const stereo = engine.getStereoAnalysers();
       const peakLeft = readAnalyser(stereo?.left, "left");
       const peakRight = readAnalyser(stereo?.right, "right");
@@ -289,14 +166,10 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
       masterPeakRef.current.right = followPeak(masterPeakRef.current.right, peakRight);
       applyLevel(masterMeterLeftRef.current, masterPeakRef.current.left);
       applyLevel(masterMeterRightRef.current, masterPeakRef.current.right);
-
       const channelCount = trackCountRef.current;
       for (let trackIdx = 0; trackIdx < channelCount; trackIdx += 1) {
         const refs = channelMeterRefs[trackIdx];
         if (!refs) continue;
-
-        // Channel meters run on the engine's real per-channel analysers, enabled for
-        // as long as this panel is mounted. No signal -> analyser missing -> flat meter.
         const channelAnalyser = engine.getTrackAnalyser(trackIdx);
         if (!channelAnalyser) continue;
         const size = channelAnalyser.fftSize || 256;
@@ -312,54 +185,44 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
         applyLevel(refs.right.current, peak);
       }
     };
-
     rafId = requestAnimationFrame(frame);
     return () => {
       stopped = true;
       cancelAnimationFrame(rafId);
     };
   }, [engine, channelMeterRefs]);
-
-  // ----- Handlers (store is the only writer) --------------------------------
   const handleVolumeChange = useCallback(
     (trackIdx: number, volume: number) =>
       commitCoalesced({ type: "SET_VOLUME", trackIdx, volume }, `console:volume:${trackIdx}`),
     [commitCoalesced]
   );
-
   const handlePanChange = useCallback(
     (trackIdx: number, pan: number) =>
       commitCoalesced({ type: "SET_TRACK_PAN", trackIdx, pan }, `console:pan:${trackIdx}`),
     [commitCoalesced]
   );
-
   const handleSendAChange = useCallback(
     (trackIdx: number, sendA: number) =>
       commitCoalesced({ type: "SET_TRACK_SENDS", trackIdx, sendA }, `console:sendA:${trackIdx}`),
     [commitCoalesced]
   );
-
   const handleSendBChange = useCallback(
     (trackIdx: number, sendB: number) =>
       commitCoalesced({ type: "SET_TRACK_SENDS", trackIdx, sendB }, `console:sendB:${trackIdx}`),
     [commitCoalesced]
   );
-
   const handleToggleMute = useCallback(
     (trackIdx: number) => commit({ type: "TOGGLE_MUTE", trackIdx }),
     [commit]
   );
-
   const handleToggleSolo = useCallback(
     (trackIdx: number) => commit({ type: "TOGGLE_SOLO", trackIdx }),
     [commit]
   );
-
   const handleTogglePhase = useCallback(
     (trackIdx: number) => commit({ type: "TOGGLE_PHASE_INVERT", trackIdx }),
     [commit]
   );
-
   const handleToggleBypass = useCallback(
     (trackIdx: number) => {
       const track = tracks[trackIdx];
@@ -381,7 +244,6 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
     },
     [tracks, engine, pattern.genre_id, commit]
   );
-
   const handleToggleTransport = useCallback(() => {
     if (onToggleTransport) {
       onToggleTransport();
@@ -396,37 +258,21 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
       .then(() => setLocalIsPlaying(true))
       .catch(() => setLocalIsPlaying(false));
   }, [engine, onToggleTransport]);
-
   const anySolo = tracks.some((track) => Boolean(track.solo));
   const isOverlay = variant === "overlay";
-
   return (
-    <div
-      data-testid="hardware-console"
-      data-console-variant={variant}
-      className={
-        isOverlay
-          ? "mx-auto w-full max-w-[1680px] space-y-4 px-3 pb-6 pt-3 sm:px-5"
-          : "mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-6 space-y-4"
-      }
-    >
+    <div data-testid="hardware-console" data-console-variant={variant} className={ isOverlay ? "mx-auto w-full max-w-[1680px] space-y-4 px-3 pb-6 pt-3 sm:px-5" : "mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-6 space-y-4" }>
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
         <div className="space-y-0.5">
-          <h1 className="font-['Space_Grotesk'] text-lg font-bold text-text sm:text-xl">
-            {t("console_title")}
-          </h1>
-          <p className="text-[11px] text-text-sub sm:text-xs">
-            {isOverlay ? t("console_float_shared_hint") : t("console_subtitle")}
-          </p>
+          <h1 className="font-['Space_Grotesk'] text-lg font-bold text-text sm:text-xl">{t("console_title")}</h1>
+          <p className="text-[11px] text-text-sub sm:text-xs">{isOverlay ? t("console_float_shared_hint") : t("console_subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="rounded-lg border border-line bg-panel2 px-2.5 py-1 font-['JetBrains_Mono'] text-[10px] text-text-sub">
             {t("console_channel_count", { count: tracks.length })}
           </span>
           {isOverlay && (
-            <span className="hidden rounded-lg border border-line bg-panel2 px-2.5 py-1 font-['JetBrains_Mono'] text-[10px] text-text-dim md:inline">
-              {t("console_float_esc_hint")}
-            </span>
+            <span className="hidden rounded-lg border border-line bg-panel2 px-2.5 py-1 font-['JetBrains_Mono'] text-[10px] text-text-dim md:inline">{t("console_float_esc_hint")}</span>
           )}
           <button
             type="button"
@@ -444,11 +290,7 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
             <span>{t("console_spatial_toggle")}</span>
           </button>
           {/* Dry / Wet Audition Toggle (A/B comparison) */}
-          <div
-            className="flex items-center rounded-lg border border-line bg-panel2 p-0.5"
-            role="group"
-            aria-label={t("console_dry_toggle")}
-          >
+          <div className="flex items-center rounded-lg border border-line bg-panel2 p-0.5" role="group" aria-label={t("console_dry_toggle")}>
             <button
               type="button"
               data-testid="console-dry-btn"
@@ -479,11 +321,7 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
             </button>
           </div>
           {onOpenStudio && (
-            <button
-              type="button"
-              onClick={onOpenStudio}
-              className="rounded-lg border border-line bg-panel2 px-3 py-1.5 text-[11px] text-text-sub transition-colors hover:border-accent/50 hover:text-accent"
-            >
+            <button type="button" onClick={onOpenStudio} className="rounded-lg border border-line bg-panel2 px-3 py-1.5 text-[11px] text-text-sub transition-colors hover:border-accent/50 hover:text-accent">
               {t("console_open_studio")}
             </button>
           )}
@@ -514,13 +352,8 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
           )}
         </div>
       </header>
-
       {tracks.length === 0 ? (
-        <EmptyState
-          icon={<span className="font-['JetBrains_Mono'] text-lg">▮▮</span>}
-          title={t("console_empty_title")}
-          description={t("console_empty_desc")}
-        />
+        <EmptyState icon={<span className="font-['JetBrains_Mono'] text-lg">▮▮</span>} title={t("console_empty_title")} description={t("console_empty_desc")} />
       ) : (
         <div className="w-full overflow-x-auto pb-4" data-testid="console-desk-scroll">
           <div className="flex min-w-max items-stretch gap-2.5">
@@ -561,20 +394,10 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
                 />
               );
             })}
-
-            <MasterStrip
-              volume={masterVolume}
-              isPlaying={isPlaying}
-              t={t}
-              meterLeftRef={masterMeterLeftRef}
-              meterRightRef={masterMeterRightRef}
-              onVolumeChange={setMasterVolume}
-              onToggleTransport={handleToggleTransport}
-            />
+            <MasterStrip volume={masterVolume} isPlaying={isPlaying} t={t} meterLeftRef={masterMeterLeftRef} meterRightRef={masterMeterRightRef} onVolumeChange={setMasterVolume} onToggleTransport={handleToggleTransport} />
           </div>
         </div>
       )}
-
       {/**
         * ⭐ **The insert chain, opened from a channel's own EQ button.**
         *
@@ -599,23 +422,11 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
             commit({ type: "SET_TRACK_INSERT", trackIdx: inspectedIdx!, patch })
           }
           onResetInsert={() =>
-            commit({
-              type: "REPLACE_TRACK_INSERT",
-              trackIdx: inspectedIdx!,
-              insert: resolveTrackInsertForGenre(inspected.track_id, pattern.genre_id),
-            })
+            commit({ type: "REPLACE_TRACK_INSERT", trackIdx: inspectedIdx!, insert: resolveTrackInsertForGenre(inspected.track_id, pattern.genre_id) })
           }
           onBypassInsert={() => handleToggleBypass(inspectedIdx!)}
           getGainReductionDb={() => engine.getTrackCompressorReductionDb(inspectedIdx!)}
           isPlaying={isPlaying}
-          /**
-           * ⭐ **The timbre picker's choice now reaches the model, where before it was discarded.**
-           *
-           * This callback used to be empty, on the reasoning that "the console's timbre picker lives on the strip; this
-           * panel is opened for the chain". But `TrackInspector` draws an `InstrumentPicker` of its own, so a person could
-           * open the chain, choose a sound, and have nothing happen — with no explanation on screen. The store action has
-           * existed all along and is handled (`SET_TRACK_INSTRUMENT`), so the missing piece was this line.
-           */
           onInstrumentChange={(instrument) =>
             inspectedIdx !== undefined && commit({ type: "SET_TRACK_INSTRUMENT", trackIdx: inspectedIdx, instrument })
           }
@@ -634,11 +445,8 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
           onClose={() => setInspectedIdx(undefined)}
         />
       )}
-
       {tracks.length > 0 && (
-        <p className="text-[10px] leading-relaxed text-text-dim md:hidden">
-          {t("console_small_screen_hint")}
-        </p>
+        <p className="text-[10px] leading-relaxed text-text-dim md:hidden">{t("console_small_screen_hint")}</p>
       )}
     </div>
   );

@@ -1,14 +1,3 @@
-/**
- * Skin palette source: "soviet" — 苏联构成主义 (Soviet constructivism).
- *
- * **A source, not a stylesheet.** Nothing imports this file, so no selector here ever ships to a
- * browser: it is the one place the skin's values are written, and `scripts/desktop_skins.mjs` reads
- * it (`npm run skins:gen` writes, `npm run check:skins` verifies) to derive the desktop's `--d-*`
- * palette. See `minimal.css` for why the palette moved out of the deleted phone shell.
- *
- * Ink on a graphite ground: the cream at 10.5:1, the gold accent at 9.1:1 as text on the ground and
- * dark enough that `--m-on-gold` (near-black) clears 4.5:1 on a filled chip.
- */
 :root[data-skin="soviet"] {
   --m-bg: #1b1e21;
   --m-card: #22262a;

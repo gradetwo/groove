@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { GENRE_INDEX, GENRE_INDEX_MAP, loadGenre, loadAllGenres } from "../data/index/loader";
-
 describe("Lightweight Genre Index & On-Demand Loader (P1-13)", () => {
   it("has complete metadata for all 159 genres in lightweight index", () => {
     expect(GENRE_INDEX.length).toBeGreaterThanOrEqual(150);
@@ -14,7 +13,6 @@ describe("Lightweight Genre Index & On-Demand Loader (P1-13)", () => {
     expect(item.bpm_range).toContain("120");
     expect(item.radar.groove).toBeGreaterThan(0);
   });
-
   it("loads a specific genre asynchronously on demand", async () => {
     const genre = await loadGenre("detroit-techno");
     expect(genre).not.toBeNull();
@@ -23,7 +21,6 @@ describe("Lightweight Genre Index & On-Demand Loader (P1-13)", () => {
     expect(genre?.sequencer_pattern).toBeDefined();
     expect(genre?.representative_tracks.length).toBeGreaterThanOrEqual(5);
   });
-
   it("loads all genres asynchronously without errors", async () => {
     const all = await loadAllGenres();
     expect(all.length).toBe(GENRE_INDEX.length);

@@ -1,12 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "../i18n/LanguageContext";
 import { useDeviceCapabilities } from "../hooks/useDeviceCapabilities";
-import { 
-  AnatomyKickEngine, 
-  globalAnatomyKickEngine, 
-  SomaticKickParams, 
-  DEFAULT_SOMATIC_PARAMS 
-} from "../audio/AnatomyKickEngine";
+import { AnatomyKickEngine, globalAnatomyKickEngine, SomaticKickParams, DEFAULT_SOMATIC_PARAMS } from "../audio/AnatomyKickEngine";
 import { ecosystemBus } from "../audio/ecosystemBus";
 import { PhosphorOscilloscope } from "../components/kick/PhosphorOscilloscope";
 import { WaterfallSpectrogram } from "../components/kick/WaterfallSpectrogram";
@@ -14,18 +9,12 @@ import { GravitationalSequencer } from "../components/kick/GravitationalSequence
 import { SomaticControls } from "../components/kick/SomaticControls";
 import { KickPhilosophyDossier } from "../components/kick/KickPhilosophyDossier";
 import { Activity, Layers, Disc, Sparkles, Radio, Cpu, Network, ExternalLink, BookOpen, ArrowLeft } from "lucide-react";
-
-export interface KickAnatomyViewProps {
-  onOpenHelp?: () => void;
-  onOpenStudio?: () => void;
-}
-
+export interface KickAnatomyViewProps { onOpenHelp?: () => void; onOpenStudio?: () => void; }
 export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
   onOpenHelp,
   onOpenStudio,
 }) => {
   const { t, isZh } = useLanguage();
-  /** Phone surface: measured at 390×664 the header buttons were 24–26 px tall and the mode buttons 26 px. */
   const { isMobile } = useDeviceCapabilities();
   const engineRef = useRef<AnatomyKickEngine>(globalAnatomyKickEngine);
   const [params, setParams] = useState<SomaticKickParams>(() => engineRef.current.getParams());
@@ -35,49 +24,34 @@ export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
   const [bpm, setBpm] = useState<number>(128);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(() => engineRef.current.getAnalyser());
   const [ecoBusOnline, setEcoBusOnline] = useState<boolean>(() => ecosystemBus.getIsOnline());
-
-  // Initialize Web Audio context on user interaction if not ready. Delegates to the
-  // engine so every entry point (this view, the gravitational sequencer transport,
-  // hotkeys and any future caller) goes through one implementation.
   const ensureAudioContext = useCallback(() => {
     engineRef.current.ensureContext();
     setAnalyser(engineRef.current.getAnalyser());
   }, []);
-
-  // Subscribe to transient events for kinetic shock
   useEffect(() => {
     const unsub = engineRef.current.onTransientHit((_layer, _vel, newPlv) => {
       setLastHitTime(performance.now());
       setPlv(newPlv);
     });
-
-    // Listen to ecosystem bus
     const unsubBus = ecosystemBus.subscribe((msg) => {
       if (msg.type === "CLOCK_SYNC") {
         setBpm(msg.bpm);
       }
     });
-
     return () => {
       unsub();
       unsubBus();
     };
   }, []);
-
-  // Update params in engine and local state
   const handleParamsChange = useCallback((newParams: Partial<SomaticKickParams>) => {
     engineRef.current.setParams(newParams);
     setParams(engineRef.current.getParams());
     setPlv(engineRef.current.calculatePLV());
   }, []);
-
-  // Manual trigger
   const handleTrigger = useCallback(() => {
     ensureAudioContext();
     engineRef.current.trigger();
   }, [ensureAudioContext]);
-
-  // Global hotkey: Space bar triggers kick when not in input
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -90,17 +64,14 @@ export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
       ) {
         return;
       }
-
       if (e.code === "Space") {
         e.preventDefault();
         handleTrigger();
       }
     };
-
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleTrigger]);
-
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 font-mono selection:bg-[#f5b73d]/30 selection:text-[#f5b73d]">
       {/* Top Telemetry & Status Bar */}
@@ -113,11 +84,8 @@ export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
             </span>
           </div>
           <span className="text-text-dim text-[10px] hidden sm:inline">|</span>
-          <span className="text-[10px] text-text-sub hidden sm:inline">
-            ONTOLOGY · ACOUSTICS · NEURO-PLV · TOUCHDESIGNER
-          </span>
+          <span className="text-[10px] text-text-sub hidden sm:inline"> ONTOLOGY · ACOUSTICS · NEURO-PLV · TOUCHDESIGNER </span>
         </div>
-
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-4 text-[10px] text-text-dim">
             <div className="flex items-center gap-1">
@@ -125,20 +93,15 @@ export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
               <span>PLV:</span>
               <span className="text-[#f5b73d] font-bold">{plv.toFixed(3)}</span>
             </div>
-
             <div className="flex items-center gap-1">
               <Network className="w-3 h-3 text-emerald-400" />
               <span>ECOSYSTEM:</span>
-              <span className={ecoBusOnline ? "text-emerald-400 font-bold" : "text-text-dim"}>
-                {ecoBusOnline ? "BUS ACTIVE" : "LOCAL"}
-              </span>
+              <span className={ecoBusOnline ? "text-emerald-400 font-bold" : "text-text-dim"}>{ecoBusOnline ? "BUS ACTIVE" : "LOCAL"}</span>
             </div>
-
             <div className="hidden md:flex items-center gap-1">
               <span>RES: 48kHz / 32-FLOAT</span>
             </div>
           </div>
-
           {(onOpenHelp || onOpenStudio) && (
             <div className="flex items-center gap-2 border-l border-line/40 pl-3">
               {onOpenHelp && (
@@ -168,7 +131,6 @@ export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
           )}
         </div>
       </div>
-
       {/* Main Workbench Layout: 2 Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Visualizers & Gravitational Sequencer (7 Cols) */}
@@ -188,7 +150,6 @@ export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
                   <Activity className="w-3.5 h-3.5" />
                   <span>CRT OSCILLOSCOPE</span>
                 </button>
-
                 <button
                   onClick={() => setVisualMode("waterfall")}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold transition-all border ${isMobile ? "min-h-11" : ""} ${
@@ -201,65 +162,35 @@ export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
                   <span>WATERFALL FFT</span>
                 </button>
               </div>
-
-              <span className="text-[10px] text-text-dim hidden sm:inline">
-                ACOUSTIC TRANSIENT PROJECTION
-              </span>
+              <span className="text-[10px] text-text-dim hidden sm:inline"> ACOUSTIC TRANSIENT PROJECTION </span>
             </div>
-
             {/* Selected Visualizer */}
             {visualMode === "oscilloscope" ? (
-              <PhosphorOscilloscope
-                analyser={analyser}
-                plv={plv}
-                lastHitTime={lastHitTime}
-              />
+              <PhosphorOscilloscope analyser={analyser} plv={plv} lastHitTime={lastHitTime} />
             ) : (
-              <WaterfallSpectrogram
-                analyser={analyser}
-                lastHitTime={lastHitTime}
-              />
+              <WaterfallSpectrogram analyser={analyser} lastHitTime={lastHitTime} />
             )}
           </div>
-
           {/* Gravitational Sequencer */}
-          <GravitationalSequencer
-            engine={engineRef.current}
-            bpm={bpm}
-            onBpmChange={setBpm}
-            onEnsureAudio={ensureAudioContext}
-          />
+          <GravitationalSequencer engine={engineRef.current} bpm={bpm} onBpmChange={setBpm} onEnsureAudio={ensureAudioContext} />
         </div>
-
         {/* Right Column: Somatic Parameters & Layer Strips (5 Cols) */}
         <div className="lg:col-span-5 space-y-5">
-          <SomaticControls
-            engine={engineRef.current}
-            params={params}
-            onParamsChange={handleParamsChange}
-            onTriggerKick={handleTrigger}
-            isZh={isZh}
-          />
+          <SomaticControls engine={engineRef.current} params={params} onParamsChange={handleParamsChange} onTriggerKick={handleTrigger} isZh={isZh} />
         </div>
       </div>
-
       {/* Bottom Full-Width Section: Philosophical & Anatomical Dossier */}
       <div className="mt-8">
         <KickPhilosophyDossier isZh={isZh} />
       </div>
-
       {/* Tribute & Philosophical Attribution Footer */}
       <div className="mt-8 p-6 rounded-2xl bg-gradient-to-br from-[#090b12] to-[#121622] border border-[#f5b73d]/30 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-[#f5b73d]/5 rounded-full blur-3xl pointer-events-none" />
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative z-10">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#f5b73d]/20 text-[#f5b73d] border border-[#f5b73d]/40">
-                TRIBUTE & INSPIRATION
-              </span>
-              <h3 className="text-base sm:text-lg font-bold text-text flex items-center gap-2">
-                {isZh ? "特别致敬：声学解剖与身体现象学探索" : "Special Tribute: Acoustic Anatomy & Bodily Phenomenology"}
-              </h3>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#f5b73d]/20 text-[#f5b73d] border border-[#f5b73d]/40"> TRIBUTE & INSPIRATION </span>
+              <h3 className="text-base sm:text-lg font-bold text-text flex items-center gap-2">{isZh ? "特别致敬：声学解剖与身体现象学探索" : "Special Tribute: Acoustic Anatomy & Bodily Phenomenology"}</h3>
             </div>
             <p className="text-xs text-text-sub max-w-3xl leading-relaxed">
               {isZh
@@ -285,7 +216,6 @@ export const KickAnatomyView: React.FC<KickAnatomyViewProps> = ({
               </div>
             </div>
           </div>
-
           <div className="flex items-center gap-3 shrink-0">
             <a
               href="https://www.youtube.com/watch?v=mTGI15msfrE"

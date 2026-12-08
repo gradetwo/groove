@@ -38,56 +38,26 @@ import { DrumKitType, EffectsRackState } from "../../audio/AudioEngine";
 import { CustomKickPreset, loadCustomKickPresets } from "../../audio/AnatomyKickEngine";
 import { triggerHaptic, HapticPatterns, getHapticSettings, setHapticEnabled, setHapticIntensity } from "../../utils/haptics";
 import { CLIP_SLOTS, type ClipSlot } from "../../types/song";
-
-/* ------------------------------------------------------------------------- *
- * D-05: master-FX parameter mapping.
- *
- * The engine's cutoff range is 20 Hz – 20 kHz. A *linear* 20–20000 slider puts
- * every musically useful value (a bassline's 200 Hz low-pass, a hi-hat's 8 kHz)
- * inside the first few pixels, so the slider is mapped on a log scale: position
- * 0 = 20 Hz, position 100 = 20 kHz, each unit a constant ratio (1000^(1/100)).
- * Exported so the mapping can be unit-tested without rendering the toolbar.
- * ------------------------------------------------------------------------- */
 export const FX_CUTOFF_MIN_HZ = 20;
 export const FX_CUTOFF_MAX_HZ = 20000;
 const FX_CUTOFF_RATIO = FX_CUTOFF_MAX_HZ / FX_CUTOFF_MIN_HZ;
-
 export const FX_FILTER_TYPES = ["lowpass", "highpass", "bandpass"] as const;
-
-/** Maps a cutoff in Hz onto the 0–100 log slider position. */
 export function fxCutoffToSliderPosition(hz: number): number {
   const clamped = Math.min(FX_CUTOFF_MAX_HZ, Math.max(FX_CUTOFF_MIN_HZ, hz));
   return Math.round((Math.log(clamped / FX_CUTOFF_MIN_HZ) / Math.log(FX_CUTOFF_RATIO)) * 100);
 }
-
-/** Maps a 0–100 log slider position back onto a cutoff in Hz (integer Hz). */
 export function fxSliderPositionToCutoff(position: number): number {
   const clamped = Math.min(100, Math.max(0, position));
   return Math.round(FX_CUTOFF_MIN_HZ * Math.pow(FX_CUTOFF_RATIO, clamped / 100));
 }
-
-/** Compact readout: `850 Hz` below 1 kHz, `16.0k` above. */
 export function formatFxCutoff(hz: number): string {
   return hz >= 1000 ? `${(hz / 1000).toFixed(1)}k` : `${Math.round(hz)}`;
 }
-
 export type MobileEditMode = "step" | "accent" | "ratchet" | "pitch" | "plocks";
-
 export interface ToolbarProps {
   isPlaying: boolean;
-  /**
-   * P6: whether GS-1 voices `chords`/`lead`.
-   *
-   * Owned by the studio (the engine holds it, persisted with the other audio settings); the
-   * toolbar only reflects it and asks for a change, like every other control here.
-   */
-  /** Optional, like the console toggle: the control renders only when a handler is given. */
   gs1Enabled?: boolean;
   onToggleGs1?: () => void;
-  /**
-   * Opens the audio settings panel (master level / hearing protection / latency
-   * compensation / GS-1). Optional so the toolbar still renders in isolation.
-   */
   onOpenAudioSettings?: () => void;
   bpm: number;
   swing: number;
@@ -113,11 +83,6 @@ export interface ToolbarProps {
   blindCompare?: boolean;
   isMetronome?: boolean;
   isCountIn?: boolean;
-  /**
-   * B3: opens the arrangement view. Optional, like the console toggle — the entry renders only where a host can
-   * actually open it, and the studio passes it only when it is not the phone. That keeps "the phone has no
-   * arrangement surface" a decision of the surface rather than a branch inside the toolbar.
-   */
   onOpenArrangement?: () => void;
   isArrangementOpen?: boolean;
   onTogglePlay: () => void;
@@ -130,13 +95,8 @@ export interface ToolbarProps {
   onSelectBar: (barIdx: number) => void;
   onToggleVelocityLane: () => void;
   isPianoRollOpen?: boolean;
-  /** Piano roll toggle (item ⑦). Optional so an unwired toolbar still renders. */
   onTogglePianoRoll?: () => void;
   onOpenEuclidean: () => void;
-  /**
-   * Opens the help centre at the sequencer's chapter (U5). Optional, like the console toggle: the
-   * entry renders only when the host can actually open help.
-   */
   onOpenHelp?: (chapterId?: string) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -180,11 +140,9 @@ export interface ToolbarProps {
   onToggleDrumsOnly?: () => void;
   isAnalyzerOpen?: boolean;
   onToggleAnalyzer?: () => void;
-  /** Feature #2: float the mixing console over the studio. */
   isConsoleOpen?: boolean;
   onToggleConsole?: () => void;
 }
-
 interface MeterControlsProps {
   timeSignature: string;
   resolution: "1/8" | "1/16" | "1/32";
@@ -196,12 +154,6 @@ interface MeterControlsProps {
   onChangeStepCount: (count: number) => void;
   onChangeMobileEditMode: (mode: MobileEditMode) => void;
 }
-
-/**
- * A-03: metre / resolution / length / tool-mode are low-frequency controls.
- * Keeping them in a memo component means a transport tick (isPlaying, bpm,
- * viewedBar) no longer re-renders this whole block.
- */
 const MeterControls = memo<MeterControlsProps>(function MeterControls({
   timeSignature,
   resolution,
@@ -214,14 +166,11 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
   onChangeMobileEditMode,
 }) {
   const { t } = useLanguage();
-
   return (
     <>
       {/* Meter Select Dropdown */}
       <div className="flex items-center h-8 bg-panel2 hover:bg-[#14151a] border border-line hover:border-[#3a3e48] rounded-lg px-2 text-xs transition-colors shrink-0">
-        <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">
-          {t("toolbar_meter_label")}
-        </span>
+        <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">{t("toolbar_meter_label")}</span>
         <select
           data-toolbar-id="meter" data-toolbar-tier="2"
           value={timeSignature}
@@ -241,12 +190,9 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
           <option value="7/8" className="bg-panel text-text">7/8 {t("toolbar_meter_78")}</option>
         </select>
       </div>
-
       {/* Quantize Resolution Select Dropdown */}
       <div className="flex items-center h-8 bg-panel2 hover:bg-[#14151a] border border-line hover:border-[#3a3e48] rounded-lg px-2 text-xs transition-colors shrink-0">
-        <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">
-          {t("toolbar_grid_label")}
-        </span>
+        <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">{t("toolbar_grid_label")}</span>
         <select
           data-toolbar-id="grid" data-toolbar-tier="2"
           value={resolution}
@@ -259,12 +205,9 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
           <option value="1/32" className="bg-panel text-text">1/32 {t("toolbar_grid_132")}</option>
         </select>
       </div>
-
       {/* Step Length Select Dropdown */}
       <div className="flex items-center h-8 bg-panel2 hover:bg-[#14151a] border border-line hover:border-[#3a3e48] rounded-lg px-2 text-xs transition-colors shrink-0">
-        <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">
-          {t("toolbar_length_label")}
-        </span>
+        <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">{t("toolbar_length_label")}</span>
         <select
           data-toolbar-id="length" data-toolbar-tier="2"
           value={stepCount}
@@ -278,13 +221,10 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
           <option value={64} className="bg-panel text-text">64 {t("toolbar_steps_4_bars")}</option>
           <option value={128} className="bg-panel text-text">128 {t("toolbar_steps_8_bars")}</option>
           {![16, 32, 48, 64, 128].includes(stepCount) && (
-            <option value={stepCount} className="bg-panel text-text">
-              {stepCount} {t("toolbar_steps_n_bars", { count: barCount })}
-            </option>
+            <option value={stepCount} className="bg-panel text-text">{stepCount} {t("toolbar_steps_n_bars", { count: barCount })}</option>
           )}
         </select>
       </div>
-
       {/* Tool Mode Select Dropdown */}
       <div
         className="flex items-center h-8 bg-panel2 hover:bg-[#14151a] border border-line hover:border-[#3a3e48] rounded-lg px-2 text-xs transition-colors shrink-0"
@@ -300,9 +240,7 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
             : (t("toolbar_tool_plocks_tip"))
         }
       >
-        <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">
-          {t("toolbar_tool_label")}
-        </span>
+        <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">{t("toolbar_tool_label")}</span>
         <select
           data-toolbar-id="tool-mode" data-toolbar-tier="2"
           value={mobileEditMode}
@@ -320,7 +258,6 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
     </>
   );
 });
-
 interface PatternSlotControlsProps {
   activeSlot: ClipSlot;
   songMode: boolean;
@@ -329,17 +266,10 @@ interface PatternSlotControlsProps {
   onCopySlot?: (from: ClipSlot, to: ClipSlot) => void;
   onToggleSongMode?: () => void;
   onToggleBlindCompare?: () => void;
-  /** B3: opens the arrangement view (desktop/iPad only — the host decides by passing a handler). */
   onOpenArrangement?: () => void;
   isArrangementOpen?: boolean;
-  /** Advanced density: song mode and blind compare are Tier 2 and Tier 3 (see `toolbarTiers`). */
   showAdvancedControls: boolean;
 }
-
-/**
- * A-03: pattern slots / song mode / blind compare only change on an explicit
- * user action, so they are sharded out of the transport re-render path.
- */
 const PatternSlotControls = memo<PatternSlotControlsProps>(function PatternSlotControls({
   activeSlot,
   songMode,
@@ -354,7 +284,6 @@ const PatternSlotControls = memo<PatternSlotControlsProps>(function PatternSlotC
 }) {
   const { t } = useLanguage();
   const shows = (id: string) => isControlVisible(id, showAdvancedControls);
-
   return (
     <>
       {/* Pattern Slots Switcher (P3-02) */}
@@ -397,8 +326,7 @@ const PatternSlotControls = memo<PatternSlotControlsProps>(function PatternSlotC
                   ? t("toolbar_copy_a_to_b")
                   : activeSlot === "B"
                     ? t("toolbar_copy_b_to_a")
-                    : // Beyond the two translated cases the target is named directly: inventing keys for a copy that nobody has
-                      // translated yet would be inventing copy, not translating it.
+                    :
                       `${activeSlot} → ${CLIP_SLOTS[(CLIP_SLOTS.indexOf(activeSlot) + 1) % CLIP_SLOTS.length]}`
               }
               aria-label="Copy pattern slot to the next slot"
@@ -408,7 +336,6 @@ const PatternSlotControls = memo<PatternSlotControlsProps>(function PatternSlotC
           )}
         </div>
       )}
-
       {/* Song Mode Toggle (P3-02) */}
       {onToggleSongMode && shows("song-mode") && (
         <button
@@ -427,7 +354,6 @@ const PatternSlotControls = memo<PatternSlotControlsProps>(function PatternSlotC
           <span className="hidden sm:inline font-['JetBrains_Mono']">SONG</span>
         </button>
       )}
-
       {/* Arrangement view (B3). Tier 2 beside song mode: it is the editor for the chain that toggle turns on. */}
       {onOpenArrangement && shows("arrangement") && (
         <button
@@ -448,7 +374,6 @@ const PatternSlotControls = memo<PatternSlotControlsProps>(function PatternSlotC
           <span className="hidden md:inline font-['JetBrains_Mono']">{t("toolbar_arrangement_label")}</span>
         </button>
       )}
-
       {/* Blind Compare Toggle (P3-02) */}
       {onToggleBlindCompare && shows("blind-compare") && (
         <button
@@ -470,7 +395,6 @@ const PatternSlotControls = memo<PatternSlotControlsProps>(function PatternSlotC
     </>
   );
 });
-
 interface ExportMenuProps {
   isExportingAudio?: boolean;
   onExportMidi: () => void;
@@ -480,12 +404,6 @@ interface ExportMenuProps {
   onExportMp3?: () => void;
   onExportStems?: () => void;
 }
-
-/**
- * A-03: the export dropdown carries its own open state and outside-click listener,
- * so it is fully isolated from every other toolbar concern. Only a change to
- * `isExportingAudio` or to the export callbacks can re-render it.
- */
 const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
   isExportingAudio = false,
   onExportMidi,
@@ -498,7 +416,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
   const { t } = useLanguage();
   const [exportOpen, setExportOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
-
   useEffect(() => {
     if (!exportOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -509,7 +426,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
     window.addEventListener("pointerdown", handleClickOutside);
     return () => window.removeEventListener("pointerdown", handleClickOutside);
   }, [exportOpen]);
-
   return (
     <div className="relative shrink-0" ref={exportMenuRef}>
       <button
@@ -518,8 +434,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
         onClick={() => setExportOpen((prev) => !prev)}
         disabled={isExportingAudio}
         className="h-8 px-2 sm:px-2.5 flex items-center gap-1 text-xs text-text-sub hover:text-text hover:border-[#3a3e48] border border-line rounded-lg transition-colors bg-panel2 shrink-0 font-['JetBrains_Mono'] disabled:opacity-50"
-        /* Its own label: `export` is the key for "MIDI" in this app, so the menu was titled after one of its
-           five items. */
         title={t("toolbar_export_menu")}
         aria-label={t("toolbar_export_menu")}
         aria-haspopup="true"
@@ -534,7 +448,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
         <span className="hidden sm:inline">{t("toolbar_export_menu")}</span>
         <ChevronDown className={`w-3 h-3 transition-transform ${exportOpen ? "rotate-180" : ""}`} />
       </button>
-
       {exportOpen && (
         <div className="absolute right-0 top-full mt-1.5 w-52 py-1 bg-[#0f1118] border border-line-strong rounded-xl shadow-[0_16px_36px_rgba(0,0,0,0.9)] z-50 text-xs font-['JetBrains_Mono'] divide-y divide-line/40">
           <div className="p-1 space-y-0.5">
@@ -551,7 +464,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
                 <span className="text-[10px] text-text-dim">.mid (8 轨完整伴奏)</span>
               </div>
             </button>
-
             <button
               onClick={() => {
                 onExportAls?.();
@@ -565,7 +477,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
                 <span className="text-[10px] text-text-dim">.als (8 轨独立 MIDI Clip)</span>
               </div>
             </button>
-
             <button
               onClick={() => {
                 onExportGroove?.();
@@ -580,7 +491,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
               </div>
             </button>
           </div>
-
           <div className="p-1 space-y-0.5">
             <button
               data-testid="export-wav"
@@ -596,7 +506,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
                 <span className="text-[10px] text-text-dim">16-bit 44.1kHz PCM (.wav)</span>
               </div>
             </button>
-
             {/* MP3 sits right under the WAV: same master, different codec, and the one users ask for by name. */}
             <button
               data-testid="export-mp3"
@@ -612,7 +521,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
                 <span className="text-[10px] text-text-dim">192kbps CBR (.mp3)</span>
               </div>
             </button>
-
             <button
               onClick={() => {
                 onExportStems?.();
@@ -632,7 +540,6 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
     </div>
   );
 });
-
 export const Toolbar = memo<ToolbarProps>(function Toolbar({
   gs1Enabled = true,
   onToggleGs1,
@@ -723,18 +630,11 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
 }) {
   const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
   const [customKicks, setCustomKicks] = useState<CustomKickPreset[]>(() => loadCustomKickPresets());
-
-  // P8-01: Haptic feedback toggle & intensity state
   const [hapticOn, setHapticOn] = useState(() => getHapticSettings().enabled);
   const [hapticLevel, setHapticLevel] = useState(() => getHapticSettings().intensity);
-
-  // D-05: the drawer's secondary FX parameters (filter Q, chorus rate) stay collapsed
-  // by default so the four primary effect parameters fit the one-line drawer.
   const [showFxAdvanced, setShowFxAdvanced] = useState(false);
   const advancedRef = useRef<HTMLDivElement | null>(null);
-
   useEffect(() => {
     if (!showAdvancedControls) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -742,24 +642,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
       if (target.closest("[role='dialog'], [data-testid='track-inspector'], .fixed.inset-0")) {
         return;
       }
-      /**
-       * A control the toolbar itself renders must not dismiss the density.
-       *
-       * Two problems, one rule. Controls that are only on screen *because* the density is on mostly
-       * live outside this panel — the transport group, the groove selects, the roll and console
-       * toggles, the whole project group — and treating their press as an outside click made them
-       * unclickable: the mousedown closed the density, the control unmounted, and the click event
-       * landed on nothing, so the control looked dead until it was pressed twice. (The release
-       * matrix caught that as "the piano roll never opens".)
-       *
-       * The same rule also stops Tier 1 controls from closing it, which is what makes the density
-       * predictable: it opens and closes only on its own control, on Escape, or on a press that is
-       * genuinely outside the toolbar. A disclosure that snapped shut every time the user touched
-       * the toolbar would be the thing that feels broken.
-       *
-       * The selector is the stamp every control carries (`toolbarTiers.ts`), so this comes from the
-       * table that decided visibility rather than from a second list that could drift from it.
-       */
       if (target.closest("[data-toolbar-id], [data-toolbar-tier]")) return;
       if (
         advancedRef.current &&
@@ -784,7 +666,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [showAdvancedControls, onToggleAdvancedControls]);
-
   useEffect(() => {
     const handleUpdate = () => {
       setCustomKicks(loadCustomKickPresets());
@@ -792,16 +673,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
     window.addEventListener("groove_kick_presets_changed", handleUpdate);
     return () => window.removeEventListener("groove_kick_presets_changed", handleUpdate);
   }, []);
-
-  /**
-   * Which controls are shown, decided by the tier table and nothing else.
-   *
-   * G.10 measured this toolbar at 36-38 always-visible controls and 215 px (24 % of a 1440x900
-   * viewport) against a Tier 1 design of 12. The table already recorded every control's frequency;
-   * this is the line that makes it load-bearing.
-   */
   const shows = (id: string) => isControlVisible(id, showAdvancedControls);
-
   const [isToolbarFolded, setIsToolbarFolded] = useState(() => {
     try {
       return localStorage.getItem("groove_toolbar_folded") === "true";
@@ -811,7 +683,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
   });
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
-
   const toggleToolbarFolded = () => {
     setIsToolbarFolded((prev) => {
       const next = !prev;
@@ -821,7 +692,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
       return next;
     });
   };
-
   useEffect(() => {
     if (!isMoreMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -832,36 +702,8 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isMoreMenuOpen]);
-
-  /**
-   * The transport, as its own sticky strip (G.47).
-   *
-   * The page scrolls — the studio panel is taller than most viewports — and the transport used to
-   * scroll away with it: measured at 1440×900, scrolled to the bottom, the group sat at `top −247`
-   * and its centre hit-tested as nothing. A phone fixes its transport to the bottom for the same
-   * reason; on PC/iPad the header is the one bar that always stays, so the transport parks directly
-   * underneath it.
-   *
-   * Two details are load-bearing:
-   *
-   *   - `top` is `var(--app-header-h)`, the header's own height (`src/index.css`), because a sticky
-   *     element has to be told how much of the viewport top is already spoken for. Too small and the
-   *     strip parks *behind* the header, where nothing can click it; the E2E matrix asserts the
-   *     rendered header still measures the token and that the strip is hit-testable at the bottom of
-   *     the page.
-   *   - the strip is rendered as a *sibling* of the toolbar (the fragment below), not inside it. A
-   *     sticky element can only move inside its parent's box, and the toolbar is one 116 px row:
-   *     inside it the strip had 63 px of travel and scrolled away anyway. Its parent is now the
-   *     panel section, which is as tall as the whole panel.
-   *
-   * Only the transport moves here: the edit, view and project groups keep scrolling with the page,
-   * so the permanently occupied band stays one row (~52 px) rather than a whole toolbar.
-   */
   const transportStrip = (
-    <div
-      data-testid="toolbar-transport-strip"
-      className="sticky top-[var(--app-header-h)] z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-1 bg-panel/95 backdrop-blur-md border-b border-line-subtle"
-    >
+    <div data-testid="toolbar-transport-strip" className="sticky top-[var(--app-header-h)] z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-1 bg-panel/95 backdrop-blur-md border-b border-line-subtle">
       <div className="flex items-center gap-2 min-w-0 max-w-full">
           {/* Group 1: 播放控制组 (Playback & Transport Group) */}
           <div
@@ -871,13 +713,8 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
             {/* Maximize/Sidebar indicator badge */}
             {isEditorMaximized ? (
               <div className="flex items-center gap-1.5 h-8 px-2 sm:px-2.5 bg-[#14151a] border border-line rounded-lg shrink-0">
-                <span
-                  className="w-2 h-2 rounded-full shadow-[0_0_8px_var(--g)] shrink-0"
-                  style={{ backgroundColor: "var(--g)" }}
-                />
-                <span className="font-['Space_Grotesk'] font-bold text-xs text-text truncate max-w-[100px] sm:max-w-[150px]">
-                  {genreName}
-                </span>
+                <span className="w-2 h-2 rounded-full shadow-[0_0_8px_var(--g)] shrink-0" style={{ backgroundColor: "var(--g)" }} />
+                <span className="font-['Space_Grotesk'] font-bold text-xs text-text truncate max-w-[100px] sm:max-w-[150px]">{genreName}</span>
               </div>
             ) : (
               isSidebarCollapsed && (
@@ -892,7 +729,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 </button>
               )
             )}
-
             {/* Play / Pause Button */}
             <button
               data-toolbar-id="play" data-toolbar-tier="1"
@@ -910,11 +746,8 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               ) : (
                 <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
               )}
-              <span className="font-['JetBrains_Mono'] text-xs">
-                {isPlaying ? (t("toolbar_pause")) : (t("toolbar_play"))}
-              </span>
+              <span className="font-['JetBrains_Mono'] text-xs">{isPlaying ? (t("toolbar_pause")) : (t("toolbar_play"))}</span>
             </button>
-
             {/* BPM Input + Micro-nudges */}
             <div className="flex items-center h-8 bg-panel2 border border-line rounded-lg px-1 text-xs shrink-0">
               <button
@@ -949,7 +782,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 +
               </button>
             </div>
-
             {/* Tap Tempo Button (P3-07) */}
             {onTapTempo && shows("tap-tempo") && (
               <button
@@ -963,7 +795,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 TAP
               </button>
             )}
-
             {/* Metronome Toggle (P3-07) */}
             {onToggleMetronome && shows("metronome") && (
               <button
@@ -982,7 +813,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 <span className="hidden xl:inline font-['JetBrains_Mono']">{t("toolbar_metronome_label")}</span>
               </button>
             )}
-
             {/* Count-In Toggle (P3-07) */}
             {onToggleCountIn && shows("count-in") && (
               <button
@@ -1000,7 +830,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 <span className="font-['JetBrains_Mono'] font-bold text-[10px]">1-4</span>
               </button>
             )}
-
             {/* Live Recording Toggle (P5-05) */}
             {onToggleRecordArmed && shows("record-arm") && (
               <button
@@ -1019,13 +848,10 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 <span>REC</span>
               </button>
             )}
-
             {/* Drum Kit Model Selector (P5-02) */}
             {onChangeDrumKit && shows("drum-kit") && (
               <div className="flex items-center h-8 bg-panel2 hover:bg-[#14151a] border border-line hover:border-[#3a3e48] rounded-lg px-2 text-xs transition-colors shrink-0">
-                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none hidden sm:inline">
-                  {t("toolbar_drum_kit_label")}
-                </span>
+                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none hidden sm:inline">{t("toolbar_drum_kit_label")}</span>
                 <select
                   data-toolbar-id="drum-kit" data-toolbar-tier="2"
                   value={drumKit}
@@ -1040,24 +866,12 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                     <option value="cyber" className="bg-panel text-text">Cyber (Wave)</option>
                   </optgroup>
                   <optgroup label={t("toolbar_drum_kit_kick_group")}>
-                    <option value="kick:berlin-orphic" className="bg-panel text-text">
-                      {t("toolbar_kick_berlin_orphic")}
-                    </option>
-                    <option value="kick:detroit-mechanical" className="bg-panel text-text">
-                      {t("toolbar_kick_detroit_mechanical")}
-                    </option>
-                    <option value="kick:somatic-808-gravity" className="bg-panel text-text">
-                      {t("toolbar_kick_visceral_808")}
-                    </option>
-                    <option value="kick:industrial-revolt" className="bg-panel text-text">
-                      {t("toolbar_kick_industrial_revolt")}
-                    </option>
-                    <option value="kick:acoustic-beater-skin" className="bg-panel text-text">
-                      {t("toolbar_kick_acoustic_skin")}
-                    </option>
-                    <option value="kick:neural-click-clock" className="bg-panel text-text">
-                      {t("toolbar_kick_neural_click")}
-                    </option>
+                    <option value="kick:berlin-orphic" className="bg-panel text-text">{t("toolbar_kick_berlin_orphic")}</option>
+                    <option value="kick:detroit-mechanical" className="bg-panel text-text">{t("toolbar_kick_detroit_mechanical")}</option>
+                    <option value="kick:somatic-808-gravity" className="bg-panel text-text">{t("toolbar_kick_visceral_808")}</option>
+                    <option value="kick:industrial-revolt" className="bg-panel text-text">{t("toolbar_kick_industrial_revolt")}</option>
+                    <option value="kick:acoustic-beater-skin" className="bg-panel text-text">{t("toolbar_kick_acoustic_skin")}</option>
+                    <option value="kick:neural-click-clock" className="bg-panel text-text">{t("toolbar_kick_neural_click")}</option>
                   </optgroup>
                   {customKicks.length > 0 && (
                     <optgroup label={t("toolbar_kick_custom_group")}>
@@ -1071,7 +885,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 </select>
               </div>
             )}
-
             {/* Drums Only Toggle */}
             {onToggleDrumsOnly && shows("drums-only") && (
               <button
@@ -1094,7 +907,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 {isDrumsOnly && <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />}
               </button>
             )}
-
             <PatternSlotControls
               activeSlot={activeSlot}
               songMode={songMode}
@@ -1107,7 +919,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               isArrangementOpen={isArrangementOpen}
               showAdvancedControls={showAdvancedControls}
             />
-
             {/* Compact Fold Toggle (Item 8) */}
             <button
               data-toolbar-id="fold-toggle" data-toolbar-tier="1"
@@ -1124,11 +935,8 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               aria-label={isToolbarFolded ? t("toolbar_fold_expand") : t("toolbar_fold_compact")}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">
-                {isToolbarFolded ? t("toolbar_fold_expand") : t("toolbar_fold_compact")}
-              </span>
+              <span className="hidden sm:inline">{isToolbarFolded ? t("toolbar_fold_expand") : t("toolbar_fold_compact")}</span>
             </button>
-
             {/* Collapsible Advanced Settings (always reachable on all viewports) */}
             <button
               data-toolbar-id="more" data-toolbar-tier="1"
@@ -1144,12 +952,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               aria-label={t("toolbar_advanced_title")}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline font-['JetBrains_Mono']">
-                {t("toolbar_advanced_label")}
-              </span>
+              <span className="hidden xl:inline font-['JetBrains_Mono']">{t("toolbar_advanced_label")}</span>
               <ChevronDown className={`w-3 h-3 transition-transform ${showAdvancedControls ? "rotate-180" : ""}`} />
             </button>
-
             {/* More Menu Popover Trigger (Item 8: visible when folded or on small viewports) */}
             <div className="relative shrink-0" ref={moreMenuRef}>
               <button
@@ -1168,7 +973,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 <MoreHorizontal className="w-4 h-4" />
                 <span className="hidden sm:inline">{t("toolbar_more_tools")}</span>
               </button>
-
               {isMoreMenuOpen && (
                 <div
                   data-testid="toolbar-more-menu"
@@ -1176,9 +980,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 >
                   {/* Section 1: 编辑操作 */}
                   <div className="flex flex-col gap-1 pb-2 border-b border-line/40">
-                    <span className="text-[10px] uppercase font-bold text-text-dim tracking-wider">
-                      {t("toolbar_group_edit_label")}
-                    </span>
+                    <span className="text-[10px] uppercase font-bold text-text-dim tracking-wider">{t("toolbar_group_edit_label")}</span>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
@@ -1205,12 +1007,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                       </button>
                     </div>
                   </div>
-
                   {/* Section 2: 视图切换 */}
                   <div className="flex flex-col gap-1 pb-2 border-b border-line/40">
-                    <span className="text-[10px] uppercase font-bold text-text-dim tracking-wider">
-                      {t("toolbar_group_views_label")}
-                    </span>
+                    <span className="text-[10px] uppercase font-bold text-text-dim tracking-wider">{t("toolbar_group_views_label")}</span>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {onTogglePianoRoll && (
                         <button
@@ -1257,13 +1056,10 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                       )}
                     </div>
                   </div>
-
                   {/* Section 4: 帮助 (U5) — the sequencer had no way into the help centre. */}
                   {onOpenHelp && (
                     <div className="flex flex-col gap-1 pb-2 border-b border-line/40">
-                      <span className="text-[10px] uppercase font-bold text-text-dim tracking-wider">
-                        {t("toolbar_group_help_label")}
-                      </span>
+                      <span className="text-[10px] uppercase font-bold text-text-dim tracking-wider">{t("toolbar_group_help_label")}</span>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button
                           type="button"
@@ -1277,12 +1073,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                       </div>
                     </div>
                   )}
-
                   {/* Section 3: 工程管理 */}
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] uppercase font-bold text-text-dim tracking-wider">
-                      {t("toolbar_group_project_label")}
-                    </span>
+                    <span className="text-[10px] uppercase font-bold text-text-dim tracking-wider">{t("toolbar_group_project_label")}</span>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {onOpenProjectHub && (
                         <button
@@ -1325,7 +1118,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
       </div>
     </div>
   );
-
   return (
     <>
       {transportStrip}
@@ -1334,7 +1126,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
       <div className="w-full flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 pb-2 mb-1.5 border-b border-line-subtle select-none min-w-0">
         {/* Left Section: Transport Group & Edit Group */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0 max-w-full">
-
           {/* Group 2: 编辑操作组 (Edit Operations Group) */}
           {!isToolbarFolded && (
             <div
@@ -1354,7 +1145,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   onChangeMobileEditMode={onChangeMobileEditMode}
                 />
               )}
-
               {/* Undo & Redo */}
               <div className="flex items-center gap-1 shrink-0">
                 <button
@@ -1388,7 +1178,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   <Redo2 className="w-3.5 h-3.5" />
                 </button>
               </div>
-
               {/* Quick Tools Dropdown */}
               {shows("quick-tools") && (
                 <div className="flex items-center h-8 bg-panel2 hover:bg-[#14151a] border border-line hover:border-[#3a3e48] rounded-lg px-2 text-xs transition-colors shrink-0">
@@ -1399,34 +1188,19 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   className="bg-transparent text-text-sub hover:text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
                   aria-label={t("toolbar_quick_actions_aria")}
                 >
-                  <option value="" disabled className="bg-panel text-text-sub">
-                    ⚡ {t("toolbar_quick_tools_placeholder")}
-                  </option>
-                  <option value="open_hub" className="bg-panel text-accent font-bold">
-                    📁 {t("toolbar_quick_project_hub")}
-                  </option>
-                  <option value="dup_bar1" className="bg-panel text-text">
-                    📋 {t("toolbar_quick_duplicate_bar1")}
-                  </option>
-                  <option value="humanize" className="bg-panel text-text">
-                    ✨ {t("toolbar_quick_humanize")}
-                  </option>
-                  <option value="clear_all" className="bg-panel text-[#ff5964]">
-                    🗑️ {t("toolbar_quick_clear_all")}
-                  </option>
-                  <option value="reset_preset" className="bg-panel text-text">
-                    🔄 {t("toolbar_quick_reset_preset")}
-                  </option>
-                  <option value="clear_saved" className="bg-panel text-[#f87171]">
-                      🧹 {t("toolbar_quick_clear_saved")}
-                    </option>
+                  <option value="" disabled className="bg-panel text-text-sub"> ⚡ {t("toolbar_quick_tools_placeholder")}</option>
+                  <option value="open_hub" className="bg-panel text-accent font-bold"> 📁 {t("toolbar_quick_project_hub")}</option>
+                  <option value="dup_bar1" className="bg-panel text-text"> 📋 {t("toolbar_quick_duplicate_bar1")}</option>
+                  <option value="humanize" className="bg-panel text-text"> ✨ {t("toolbar_quick_humanize")}</option>
+                  <option value="clear_all" className="bg-panel text-[#ff5964]"> 🗑️ {t("toolbar_quick_clear_all")}</option>
+                  <option value="reset_preset" className="bg-panel text-text"> 🔄 {t("toolbar_quick_reset_preset")}</option>
+                  <option value="clear_saved" className="bg-panel text-[#f87171]"> 🧹 {t("toolbar_quick_clear_saved")}</option>
                   </select>
                 </div>
               )}
             </div>
           )}
         </div>
-
         {/* Right Section: View Switchers & Project Management */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 ml-auto min-w-0 max-w-full">
           {/* Group 3: 视图切换组 (View Switchers Group) */}
@@ -1438,9 +1212,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               {/* Bar Navigation Select (shown when barCount > 1) */}
               {barCount > 1 && (
                 <div className="flex items-center h-8 bg-panel2 hover:bg-[#14151a] border border-line hover:border-[#3a3e48] rounded-lg px-2 text-xs transition-colors shrink-0">
-                  <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">
-                    {t("toolbar_bar_label")}
-                  </span>
+                  <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-1 select-none">{t("toolbar_bar_label")}</span>
                   <select
                     data-toolbar-id="bar-nav" data-toolbar-tier="1"
                     value={viewedBar}
@@ -1452,15 +1224,12 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                       const startStep = bIdx * stepsPerBar + 1;
                       const endStep = Math.min(stepCount, (bIdx + 1) * stepsPerBar);
                       return (
-                        <option key={bIdx} value={bIdx} className="bg-panel text-text">
-                          Bar {bIdx + 1} ({startStep}-{endStep})
-                        </option>
+                        <option key={bIdx} value={bIdx} className="bg-panel text-text"> Bar {bIdx + 1} ({startStep}-{endStep}) </option>
                       );
                     })}
                   </select>
                 </div>
               )}
-
               {/* Velocity Lane Toggle */}
               <button
                 data-toolbar-id="velocity-lane" data-toolbar-tier="1"
@@ -1475,7 +1244,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 <Sliders className="w-3.5 h-3.5 text-[#45e0c9]" />
                 <span className="hidden sm:inline font-['JetBrains_Mono']">{t("toolbar_velocity_label")}</span>
               </button>
-
               {/* Piano Roll Toggle (item ⑦) */}
               {onTogglePianoRoll && shows("piano-roll-toggle") && (
                 <button
@@ -1494,7 +1262,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   <span className="hidden sm:inline font-['JetBrains_Mono']">{t("roll_toggle")}</span>
                 </button>
               )}
-
               {/* Euclidean Rhythm Generator */}
               <button
                 data-toolbar-id="euclid" data-toolbar-tier="1"
@@ -1505,7 +1272,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 <Sparkles className="w-3.5 h-3.5 text-accent" />
                 <span className="hidden sm:inline font-['JetBrains_Mono']">{t("toolbar_euclid_label")}</span>
               </button>
-
               {/* Master Panoramic Analyzer Toggle (P6-05) */}
               {onToggleAnalyzer && (
                 <button
@@ -1524,7 +1290,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   <span className="hidden sm:inline font-['JetBrains_Mono']">{t("toolbar_analyzer_label")}</span>
                 </button>
               )}
-
               {/* Floating Mixing Console Toggle (feature #2) */}
               {onToggleConsole && shows("console") && (
                 <button
@@ -1542,12 +1307,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   title={t("console_float_toggle_title")}
                 >
                   <AudioLines className="w-3.5 h-3.5 text-accent" />
-                  <span className="hidden sm:inline font-['JetBrains_Mono']">
-                    {t("console_float_toggle")}
-                  </span>
+                  <span className="hidden sm:inline font-['JetBrains_Mono']">{t("console_float_toggle")}</span>
                 </button>
               )}
-
               {/* Fullscreen Maximize / Minimize Toggle */}
               <button
                 data-toolbar-id="maximize" data-toolbar-tier="1"
@@ -1566,22 +1328,17 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                 {isEditorMaximized ? (
                   <>
                     <Minimize2 className="w-3.5 h-3.5 text-accent" />
-                    <span className="hidden sm:inline font-['JetBrains_Mono']">
-                      {t("toolbar_fullscreen_exit_label")}
-                    </span>
+                    <span className="hidden sm:inline font-['JetBrains_Mono']">{t("toolbar_fullscreen_exit_label")}</span>
                   </>
                 ) : (
                   <>
                     <Maximize2 className="w-3.5 h-3.5 text-accent" />
-                    <span className="hidden sm:inline font-['JetBrains_Mono']">
-                      {t("toolbar_fullscreen_enter_label")}
-                    </span>
+                    <span className="hidden sm:inline font-['JetBrains_Mono']">{t("toolbar_fullscreen_enter_label")}</span>
                   </>
                 )}
               </button>
             </div>
           )}
-
           {/* Group 4: 工程管理组 (Project Management & I/O Group) — Tier 2/3: project context,
               exports and niche modes, so the group arrives with the advanced density. */}
           {!isToolbarFolded && shows("project-hub") && (
@@ -1601,7 +1358,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   <span className="hidden xl:inline">{t("toolbar_inspire_label")}</span>
                 </button>
               )}
-
               {/* Import MIDI (P4-03) */}
               {onImportMidi && (
                 <>
@@ -1629,7 +1385,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   </button>
                 </>
               )}
-
               {/* Live Keyboard / Web MIDI Input (P4-04) */}
               {onToggleKeyboardMode && (
                 <button
@@ -1651,7 +1406,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   )}
                 </button>
               )}
-
               {/* Multi-Project Hub Button (P7-02) */}
               {onOpenProjectHub && (
                 <button
@@ -1663,12 +1417,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   aria-label={t("toolbar_project_hub_aria")}
                 >
                   <FolderKanban className="w-3.5 h-3.5 text-accent shrink-0" />
-                  <span className="hidden lg:inline max-w-[90px] xl:max-w-[120px] truncate text-text font-medium">
-                    {activeProjectName || (t("toolbar_projects_fallback"))}
-                  </span>
+                  <span className="hidden lg:inline max-w-[90px] xl:max-w-[120px] truncate text-text font-medium">{activeProjectName || (t("toolbar_projects_fallback"))}</span>
                 </button>
               )}
-
               {/* Custom Genre Maker Button (P7-03) */}
               {onOpenGenreMaker && (
                 <button
@@ -1680,13 +1431,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   aria-label={t("toolbar_genre_maker_aria")}
                 >
                   <Wand2 className="w-3.5 h-3.5 text-accent shrink-0" />
-                  <span className="hidden xl:inline text-text font-medium">
-                    {t("toolbar_genre_maker_label")}
-                  </span>
+                  <span className="hidden xl:inline text-text font-medium">{t("toolbar_genre_maker_label")}</span>
                 </button>
               )}
-
-
               {/* Share Groove */}
               {!isEditorMaximized && (
                 <button
@@ -1699,13 +1446,10 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   <Share2 className="w-3.5 h-3.5" />
                 </button>
               )}
-
             </div>
           )}
-
             {/*
               Export has its own guard, and that is the fix for the report that started this.
-
               The menu used to sit *inside* the `project-hub` block, and `project-hub` is a Tier-2 control:
               so the only way to reach WAV export was to first turn on "advanced controls" — and on a phone
               or iPad the block is not rendered at all (`isToolbarFolded`), which is why there was no export
@@ -1713,19 +1457,10 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               writing it out is that export's visibility stops being a side effect of an unrelated control.
             */}
             {shows("export") && (
-              <ExportMenu
-                isExportingAudio={isExportingAudio}
-                onExportMidi={onExportMidi}
-                onExportAls={onExportAls}
-                onExportGroove={onExportGroove}
-                onExportWav={onExportWav}
-                onExportMp3={onExportMp3}
-                onExportStems={onExportStems}
-              />
+              <ExportMenu isExportingAudio={isExportingAudio} onExportMidi={onExportMidi} onExportAls={onExportAls} onExportGroove={onExportGroove} onExportWav={onExportWav} onExportMp3={onExportMp3} onExportStems={onExportStems} />
             )}
         </div>
       </div>
-
       {/* Collapsible Advanced Settings Popover/Overlay */}
       {showAdvancedControls && (
         <div
@@ -1737,21 +1472,11 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
             <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase whitespace-nowrap">
               {t("swing")}: <b className="text-text font-normal">{swing}%</b>
             </span>
-            <input
-              type="range"
-              min="0"
-              max="75"
-              value={swing}
-              onChange={(e) => onChangeSwing(+e.target.value)}
-              className="w-20 sm:w-28 accent-accent cursor-pointer"
-            />
+            <input type="range" min="0" max="75" value={swing} onChange={(e) => onChangeSwing(+e.target.value)} className="w-20 sm:w-28 accent-accent cursor-pointer" />
           </div>
-
           {/* Fine-grained Step adjustments */}
           <div className="flex items-center gap-1 bg-panel px-2 py-1 rounded-lg border border-line-subtle">
-            <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim mr-1 hidden sm:inline whitespace-nowrap">
-              {t("toolbar_fine_steps_label")}
-            </span>
+            <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim mr-1 hidden sm:inline whitespace-nowrap">{t("toolbar_fine_steps_label")}</span>
             <button
               onClick={() => onRemoveSteps(groupSize)}
               className="h-6 px-1.5 flex items-center justify-center rounded bg-[#17181c] hover:bg-line text-text-sub hover:text-text border border-line font-['JetBrains_Mono'] text-[10px]"
@@ -1781,14 +1506,10 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               +2 Bars
             </button>
           </div>
-
           {/* Master DSP Effects Rack Controls (P5-04 / D-05) */}
           {effectsRackState && onChangeEffectsRack && (
             <div className="flex items-center gap-1.5 bg-panel px-2 py-1 rounded-lg border border-line-subtle">
-              <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-0.5 whitespace-nowrap">
-                {t("toolbar_fx_label")}
-              </span>
-
+              <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-0.5 whitespace-nowrap">{t("toolbar_fx_label")}</span>
               {/* Filter: bypass + log cutoff + type */}
               <button
                 type="button"
@@ -1818,9 +1539,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   title={t("toolbar_fx_filter_cutoff")}
                   data-fx-param="filterCutoff"
                 />
-                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-9 text-right">
-                  {formatFxCutoff(effectsRackState.filterCutoff)}
-                </span>
+                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-9 text-right">{formatFxCutoff(effectsRackState.filterCutoff)}</span>
                 <select
                   value={effectsRackState.filterType}
                   onChange={(e) =>
@@ -1832,9 +1551,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   data-fx-param="filterType"
                 >
                   {FX_FILTER_TYPES.map((type) => (
-                    <option key={type} value={type} className="bg-panel text-text">
-                      {type === "lowpass" ? "LP" : type === "highpass" ? "HP" : "BP"}
-                    </option>
+                    <option key={type} value={type} className="bg-panel text-text">{type === "lowpass" ? "LP" : type === "highpass" ? "HP" : "BP"}</option>
                   ))}
                 </select>
               </div>
@@ -1854,12 +1571,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                     title={t("toolbar_fx_filter_q")}
                     data-fx-param="filterQ"
                   />
-                  <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-6 text-right">
-                    {effectsRackState.filterQ.toFixed(1)}
-                  </span>
+                  <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-6 text-right">{effectsRackState.filterQ.toFixed(1)}</span>
                 </div>
               )}
-
               {/* Saturation: bypass + drive */}
               <button
                 type="button"
@@ -1887,11 +1601,8 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   title={t("toolbar_fx_saturation_drive")}
                   data-fx-param="saturationDrive"
                 />
-                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-7 text-right">
-                  {effectsRackState.saturationDrive.toFixed(1)}x
-                </span>
+                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-7 text-right">{effectsRackState.saturationDrive.toFixed(1)}x </span>
               </div>
-
               {/* Chorus: bypass + mix (+ rate in the advanced row) */}
               <button
                 type="button"
@@ -1919,9 +1630,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   title={t("toolbar_fx_chorus_mix")}
                   data-fx-param="chorusMix"
                 />
-                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-8 text-right">
-                  {Math.round(effectsRackState.chorusMix * 100)}%
-                </span>
+                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-8 text-right">{Math.round(effectsRackState.chorusMix * 100)}% </span>
               </div>
               {showFxAdvanced && (
                 <div className="flex items-center gap-1">
@@ -1939,12 +1648,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                     title={t("toolbar_fx_chorus_rate")}
                     data-fx-param="chorusRate"
                   />
-                  <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-10 text-right">
-                    {effectsRackState.chorusRate.toFixed(1)}Hz
-                  </span>
+                  <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-10 text-right">{effectsRackState.chorusRate.toFixed(1)}Hz </span>
                 </div>
               )}
-
               {/* Bitcrusher: bypass + bit depth */}
               <button
                 type="button"
@@ -1972,11 +1678,8 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   title={t("toolbar_fx_bit_depth")}
                   data-fx-param="bitDepth"
                 />
-                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-9 text-right">
-                  {effectsRackState.bitDepth}bit
-                </span>
+                <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tabular-nums w-9 text-right">{effectsRackState.bitDepth}bit </span>
               </div>
-
               {/* D-05 secondary row: filterQ / chorusRate live behind this toggle */}
               <button
                 type="button"
@@ -1994,7 +1697,6 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               </button>
             </div>
           )}
-
           {/* Audio settings entry point. Opens the panel that holds the engine-level,
               non-per-track settings: GS-1 voices, master level, hearing protection and
               latency compensation. The GS-1 quick toggle below stays for one-click access. */}
@@ -2008,19 +1710,14 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               className="flex items-center gap-1.5 bg-panel px-2 py-1 rounded-lg border border-line-subtle text-text-sub hover:text-text transition-colors"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="font-['JetBrains_Mono'] text-[10px] tracking-wider uppercase whitespace-nowrap">
-                {t("audio_settings_open")}
-              </span>
+              <span className="font-['JetBrains_Mono'] text-[10px] tracking-wider uppercase whitespace-nowrap">{t("audio_settings_open")}</span>
             </button>
           )}
-
           {/* GS-1 voices for chords/lead (P6). Beside the haptics switch on purpose: both are
               "how should the audio engine behave" settings, not per-track controls. */}
           {onToggleGs1 && (
           <div className="flex items-center gap-1.5 bg-panel px-2 py-1 rounded-lg border border-line-subtle">
-            <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-0.5 whitespace-nowrap">
-              {t("toolbar_gs1_label")}
-            </span>
+            <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-0.5 whitespace-nowrap">{t("toolbar_gs1_label")}</span>
             <button
               type="button"
               onClick={onToggleGs1}
@@ -2037,12 +1734,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
             </button>
           </div>
           )}
-
           {/* Haptic Feedback Control (P8-01) */}
           <div className="flex items-center gap-1.5 bg-panel px-2 py-1 rounded-lg border border-line-subtle">
-            <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-0.5 whitespace-nowrap">
-              {t("toolbar_haptic_label")}
-            </span>
+            <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase mr-0.5 whitespace-nowrap">{t("toolbar_haptic_label")}</span>
             <button
               type="button"
               onClick={() => {
@@ -2077,12 +1771,9 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               />
             )}
           </div>
-
           {/* Pan Navigation */}
           <div className="flex items-center gap-1.5 ml-auto text-text-dim">
-            <span className="hidden lg:inline font-['JetBrains_Mono'] text-[10px] whitespace-nowrap">
-              {t("toolbar_pan_hint")}
-            </span>
+            <span className="hidden lg:inline font-['JetBrains_Mono'] text-[10px] whitespace-nowrap">{t("toolbar_pan_hint")}</span>
             <button
               onClick={() => onScrollByPixels(-240)}
               className="w-6 h-6 rounded bg-panel border border-line hover:border-accent text-text-sub hover:text-accent flex items-center justify-center text-xs transition-colors"
@@ -2097,11 +1788,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
             >
               ▶
             </button>
-            <button
-              onClick={onToggleAdvancedControls}
-              className="ml-2 text-[10px] text-text-sub hover:text-text font-['JetBrains_Mono'] px-1.5 py-0.5 rounded bg-[#17181c] border border-line"
-              title={t("toolbar_drawer_close")}
-            >
+            <button onClick={onToggleAdvancedControls} className="ml-2 text-[10px] text-text-sub hover:text-text font-['JetBrains_Mono'] px-1.5 py-0.5 rounded bg-[#17181c] border border-line" title={t("toolbar_drawer_close")}>
               ✕
             </button>
           </div>

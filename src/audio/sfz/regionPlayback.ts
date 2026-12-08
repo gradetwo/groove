@@ -27,19 +27,9 @@ function semitoneRatio(semitones: number): number {
 export function playbackForNote(
   regions: readonly SfzRegion[],
   note: number,
-  { velocity = 100, nth = 0, switch: keyswitch, switchDefault, down, up, previousNote, previousVelocity }: {
-    velocity?: number;
-    nth?: number;
-  } & SwitchGate = {}
+  { velocity = 100, nth = 0, switch: keyswitch, switchDefault, down, up, previousNote, previousVelocity }: { velocity?: number; nth?: number; } & SwitchGate = {}
 ): RegionPlayback | null {
-  const covering = regionsForNote(regions, note, velocity, 1, {
-    switch: keyswitch,
-    switchDefault,
-    down,
-    up,
-    previousNote,
-    previousVelocity,
-  });
+  const covering = regionsForNote(regions, note, velocity, 1, { switch: keyswitch, switchDefault, down, up, previousNote, previousVelocity });
   if (covering.length === 0) return null;
   const region = roundRobinPick(covering, nth);
   if (!region) return null;

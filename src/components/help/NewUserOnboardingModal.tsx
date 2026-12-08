@@ -1,37 +1,15 @@
 import React, { useState } from "react";
 import { Modal } from "../../ui/Modal";
 import { useLanguage } from "../../i18n/LanguageContext";
-import {
-  Sparkles,
-  Sliders,
-  Music,
-  SlidersHorizontal,
-  Activity,
-  Compass,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  CheckCircle2,
-  BookOpen,
-  Play,
-} from "lucide-react";
-
+import { Sparkles, Sliders, Music, SlidersHorizontal, Activity, Compass, ArrowRight, ChevronLeft, ChevronRight, CheckCircle2, BookOpen, Play } from "lucide-react";
 export interface NewUserOnboardingModalProps {
   isOpen: boolean;
   onClose: () => void;
   onStartLesson1?: () => void;
   onStartStudio?: () => void;
-  /**
-   * U2: the single action the guide offers on its first slide — "hear this genre now".
-   *
-   * The guide hands this to the host (which owns navigation and the studio) rather than starting
-   * anything itself; `App` switches to the studio and asks it to play as soon as its engine exists.
-   */
   onAudition?: () => void;
 }
-
 export const ONBOARDING_COMPLETED_KEY = "groove_onboarding_completed";
-
 export const NewUserOnboardingModal: React.FC<NewUserOnboardingModalProps> = ({
   isOpen,
   onClose,
@@ -41,7 +19,6 @@ export const NewUserOnboardingModal: React.FC<NewUserOnboardingModalProps> = ({
 }) => {
   const { t, isZh } = useLanguage();
   const [currentSlide, setCurrentSlide] = useState(0);
-
   const slides = [
     {
       id: 1,
@@ -100,10 +77,8 @@ export const NewUserOnboardingModal: React.FC<NewUserOnboardingModalProps> = ({
       highlight: isZh ? "随时按 ? 查看按键 · 10 种导出格式" : "Press '?' for keys · 10 Export Formats",
     },
   ];
-
   const total = slides.length;
   const slide = slides[currentSlide];
-
   const handleFinish = () => {
     try {
       localStorage.setItem(ONBOARDING_COMPLETED_KEY, "true");
@@ -112,103 +87,59 @@ export const NewUserOnboardingModal: React.FC<NewUserOnboardingModalProps> = ({
     }
     onClose();
   };
-
-  /**
-   * Closing the overlay is **not** finishing the guide.
-   *
-   * `Modal`'s `onClose` fires for a click on the mask and for Escape, and it used to be wired
-   * straight to `handleFinish` — which writes the "completed" flag. One stray click outside the card
-   * therefore dismissed the walkthrough *permanently*, which is how a first-run guide disappears for
-   * the users who need it most. The flag is now written only by the explicit Skip button and by the
-   * last slide's actions; dismissing leaves the guide to be offered again next time.
-   */
   const handleDismiss = () => {
     onClose();
   };
-
-  /**
-   * The first slide's action: leave the guide and start playing the current genre.
-   *
-   * Deliberately *not* `handleFinish`: the user asked to hear the groove, not to be told they have
-   * finished reading. The guide comes back next session, and Settings can replay it on demand.
-   */
   const handleAuditionNow = () => {
     onClose();
     onAudition?.();
   };
-
   const handleLaunchLesson1 = () => {
     handleFinish();
     if (onStartLesson1) {
       onStartLesson1();
     }
   };
-
   const handleLaunchStudio = () => {
     handleFinish();
     if (onStartStudio) {
       onStartStudio();
     }
   };
-
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleDismiss}
-      maxWidth="2xl"
-      className="p-0 overflow-hidden bg-[#0a0b12] border-line-strong"
-    >
+    <Modal isOpen={isOpen} onClose={handleDismiss} maxWidth="2xl" className="p-0 overflow-hidden bg-[#0a0b12] border-line-strong">
       <div className="flex flex-col max-h-[85vh]">
         {/* Top Header */}
         <div className="p-4 sm:p-5 border-b border-line/60 bg-gradient-to-r from-accent/15 via-[#121522] to-[#0a0c14] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-5 h-5 text-accent" />
-            <span className="font-bold text-sm sm:text-base text-text">
-              {t("onboarding_modal_title")}
-            </span>
+            <span className="font-bold text-sm sm:text-base text-text">{t("onboarding_modal_title")}</span>
           </div>
-
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono px-2 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent font-bold">
-              {currentSlide + 1} / {total}
-            </span>
+            <span className="text-xs font-mono px-2 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent font-bold">{currentSlide + 1} / {total}</span>
           </div>
         </div>
-
         {/* Slide Content Body */}
         <div className="p-6 sm:p-8 space-y-6 flex-1 overflow-y-auto">
           {/* Milestone Badge & Title */}
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
-              <div className="p-2.5 rounded-xl bg-accent/10 border border-accent/30 shadow-inner">
-                {slide.icon}
-              </div>
+              <div className="p-2.5 rounded-xl bg-accent/10 border border-accent/30 shadow-inner">{slide.icon}</div>
               <div>
-                <span className="text-[11px] font-mono text-accent font-bold uppercase tracking-wider">
-                  {slide.highlight}
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold text-text">
-                  {t(slide.titleKey)}
-                </h3>
+                <span className="text-[11px] font-mono text-accent font-bold uppercase tracking-wider">{slide.highlight}</span>
+                <h3 className="text-lg sm:text-xl font-bold text-text">{t(slide.titleKey)}</h3>
               </div>
             </div>
-
-            <p className="text-xs sm:text-sm text-text-sub leading-relaxed pt-2">
-              {t(slide.descKey)}
-            </p>
+            <p className="text-xs sm:text-sm text-text-sub leading-relaxed pt-2">{t(slide.descKey)}</p>
           </div>
-
           {/* Practical Callout Tip Box */}
           <div className="p-4 rounded-xl bg-[#111422] border border-accent/30 space-y-1">
             <div className="text-xs font-bold text-accent flex items-center gap-1.5">
               <span>💡</span>
               <span>{isZh ? "核心要领与技巧" : "Core Tip"}</span>
             </div>
-            <p className="text-xs text-text-sub leading-relaxed pl-5 font-mono">
-              {t(slide.tipKey)}
-            </p>
+            <p className="text-xs text-text-sub leading-relaxed pl-5 font-mono">{t(slide.tipKey)}</p>
           </div>
-
           {/* Visual Step Progress Dots */}
           <div className="flex items-center justify-center gap-2 pt-2">
             {slides.map((s, idx) => (
@@ -226,18 +157,11 @@ export const NewUserOnboardingModal: React.FC<NewUserOnboardingModalProps> = ({
             ))}
           </div>
         </div>
-
         {/* Footer Navigation Controls */}
         <div className="p-4 sm:p-5 border-t border-line/60 bg-[#0c0e18] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={handleFinish}
-            className="text-xs text-text-dim hover:text-text font-medium underline-offset-4 hover:underline self-start sm:self-center"
-            data-testid="onboarding-skip-btn"
-          >
+          <button type="button" onClick={handleFinish} className="text-xs text-text-dim hover:text-text font-medium underline-offset-4 hover:underline self-start sm:self-center" data-testid="onboarding-skip-btn">
             {t("onboarding_skip_btn")}
           </button>
-
           <div className="flex items-center gap-2 self-end sm:self-center">
             {currentSlide > 0 && (
               <button
@@ -250,7 +174,6 @@ export const NewUserOnboardingModal: React.FC<NewUserOnboardingModalProps> = ({
                 <span>{t("onboarding_prev_btn")}</span>
               </button>
             )}
-
             {currentSlide === 0 && onAudition && (
               <button
                 type="button"
@@ -262,7 +185,6 @@ export const NewUserOnboardingModal: React.FC<NewUserOnboardingModalProps> = ({
                 <span>{t("onboarding_listen_now")}</span>
               </button>
             )}
-
             {currentSlide < total - 1 ? (
               <button
                 type="button"

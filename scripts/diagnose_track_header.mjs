@@ -1,20 +1,10 @@
-/**
- * Diagnostic: per-element geometry of the track header column.
- *
- *   node scripts/diagnose_track_header.mjs [target]
- *
- * "轨道头区域也有点乱" is a geometry claim, so this prints the real boxes and the
- * real overflow chain instead of guessing which of the ~15 controls does not fit.
- */
 import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-
 const require = createRequire(import.meta.url);
 const playwright = require("playwright");
 const ROOT = process.cwd();
-
 const MIME = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -26,7 +16,6 @@ const MIME = {
   ".woff2": "font/woff2",
   ".wasm": "application/wasm",
 };
-
 const server = http.createServer((req, res) => {
   const rel = req.url.split("?")[0] === "/" ? "/index.html" : req.url.split("?")[0];
   const file = path.join(ROOT, "dist", rel);
@@ -40,7 +29,6 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const port = server.address().port;
-
 const PROBE = `((rowIdx) => {
   const round = (n) => Math.round(n * 10) / 10;
   const box = (el) => {
@@ -73,7 +61,6 @@ const PROBE = `((rowIdx) => {
   };
   const ruler = document.querySelector(".custom-sequencer-scroll [class*='sticky'][class*='z-30']");
   if (ruler) out.ruler = { box: box(ruler), z: getComputedStyle(ruler).zIndex, w: getComputedStyle(ruler).width };
-
   const walk = (el, depth) => {
     if (depth > 3) return;
     for (const child of el.children) {
@@ -97,18 +84,14 @@ const PROBE = `((rowIdx) => {
   walk(head, 0);
   return out;
 })`;
-
 const TARGETS = {
   desktop: ["desktop-1440", 1440, 900, null, null],
   portrait: ["iPhone14-portrait", 390, 664, playwright.devices["iPhone 14"], null],
   landscape: ["iPhone14-landscape", 844, 390, playwright.devices["iPhone 14"], null],
 };
-
 const wanted = process.argv[2] ? [TARGETS[process.argv[2]]] : Object.values(TARGETS);
 const ROW = Number(process.argv[3] ?? 2);
-
 const browser = await playwright.chromium.launch({ args: ["--no-sandbox"] });
-
 for (const [label, width, height, device] of wanted) {
   const context = await browser.newContext({ ...(device ?? {}) });
   await context.addInitScript(() => {
@@ -142,6 +125,5 @@ localStorage.setItem("groove_audio_started", "1");
   }
   await context.close();
 }
-
 await browser.close();
 server.close();

@@ -1,22 +1,6 @@
 import { SequencerTrack } from "../types/genre";
 import { DrumKitType } from "../audio/DrumKitModels";
-
-const DRUM_TRACK_IDS = new Set([
-  "kick",
-  "snare",
-  "hihat",
-  "percussion",
-  "perc",
-  "clap",
-  "hat",
-  "cymbals",
-  "toms",
-]);
-
-/**
- * Accurately determines whether a sequencer track is part of the rhythmic drum kit
- * or a melodic/harmonic track (bass, chords, lead, etc.)
- */
+const DRUM_TRACK_IDS = new Set(["kick", "snare", "hihat", "percussion", "perc", "clap", "hat", "cymbals", "toms"]);
 export function isDrumTrack(
   track: Partial<SequencerTrack> | { track_id?: string; name?: string; instrument?: string },
   index: number
@@ -24,10 +8,8 @@ export function isDrumTrack(
   const trackId = (track.track_id || "").toLowerCase();
   if (trackId === "audio") return false;
   if (trackId && DRUM_TRACK_IDS.has(trackId)) return true;
-
   const combined = `${trackId} ${track.name || ""} ${track.instrument || ""}`.toLowerCase();
   const tokens = combined.split(/[\s_\-/,.#:]+/).filter(Boolean);
-
   const nonDrumKeywords = [
     "bass",
     "sub",
@@ -56,7 +38,6 @@ export function isDrumTrack(
   if (tokens.some((token) => nonDrumKeywords.some((k) => token === k || token.startsWith(k)))) {
     return false;
   }
-
   const drumKeywords = [
     "kick",
     "snare",
@@ -86,30 +67,15 @@ export function isDrumTrack(
   if (tokens.some((token) => drumKeywords.some((k) => token === k || token.startsWith(k)))) {
     return true;
   }
-
-  // Fallback heuristic: first 4 tracks in standard template are rhythm section
   return index < 4;
 }
-
-/**
- * Returns the historically authentic default drum machine model for a given genre
- * (e.g. TR-808, TR-909, Vintage Acoustic, or Cyber Wave)
- */
 export function getDefaultDrumKitForGenre(
-  genre: {
-    id?: string;
-    category?: string;
-    name?: string;
-    default_drum_kit?: string;
-  } | null | undefined
+  genre: { id?: string; category?: string; name?: string; default_drum_kit?: string; } | null | undefined
 ): DrumKitType {
   if (!genre) return "808";
   if (genre.default_drum_kit) return genre.default_drum_kit as DrumKitType;
-
   const id = (genre.id || "").toLowerCase();
   const category = (genre.category || "").toLowerCase();
-
-  // 1. Acoustic Drum Kit: Rock/Metal, Jazz/Blues, Latin/World, Acoustic/Folk/Soul
   if (
     category.includes("rock") ||
     category.includes("metal") ||
@@ -127,8 +93,6 @@ export function getDefaultDrumKitForGenre(
   ) {
     return "acoustic";
   }
-
-  // Vintage Funk / Motown / Soul / Live Acoustic Disco
   if (
     id.includes("funk") ||
     id.includes("soul") ||
@@ -140,8 +104,6 @@ export function getDefaultDrumKitForGenre(
       return "acoustic";
     }
   }
-
-  // 2. Cyber Wave Drum Kit: Modern Synthwave, Cyberpunk, Hyperpop, Future Bass, Dubstep, Chiptune
   if (
     id.includes("synthwave") ||
     id.includes("retrowave") ||
@@ -161,8 +123,6 @@ export function getDefaultDrumKitForGenre(
   ) {
     return "cyber";
   }
-
-  // 3. TR-808 (Analog Boom & Snappy Crisp): Hip Hop, Trap, Drill, Footwork, Miami Bass, Contemporary R&B, Reggaeton
   if (
     category.includes("hip hop") ||
     id.includes("trap") ||
@@ -182,8 +142,6 @@ export function getDefaultDrumKitForGenre(
   ) {
     return "808";
   }
-
-  // 4. TR-909 (Punch Attack & Snappy FM Wire): House, Techno, Trance, Drum & Bass, Jungle, UK Garage, Hardcore
   if (
     id.includes("house") ||
     id.includes("techno") ||
@@ -200,6 +158,5 @@ export function getDefaultDrumKitForGenre(
   ) {
     return "909";
   }
-
   return "808";
 }

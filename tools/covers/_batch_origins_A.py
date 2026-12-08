@@ -1,6 +1,3 @@
-# Origin/history anchors (R5). Concrete place + era + signature equipment, venue
-# or artefact for each genre. Used as ONE context element in the subject clause,
-# never as a tourist-postcard of a city. No artists, brands or album covers.
 ORIGINS = {
     "2-step-garage": "South London garage parties of the late 1990s, pirate radio and a two-step swing",
     "acid-house": "Chicago warehouse parties of 1987 and the squelching silver TB-303 bass machine",

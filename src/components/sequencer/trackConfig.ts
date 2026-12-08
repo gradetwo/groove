@@ -1,11 +1,5 @@
 import type { TrackMetaConfig } from "./TrackRow";
 import type { TrackColourRole } from "../../utils/trackColours";
-
-/**
- * A-02: the 8-track demo colour/name mapping used by the matrix, the velocity
- * drawer, the Euclidean modal and the pitch picker. Moved out of `StudioView.tsx`
- * so the extracted subcomponents can share it without importing the view.
- */
 export const DEMO_TRACKS_CONFIG: TrackMetaConfig[] = [
   { id: "kick", name: "KICK", sub: { zh: "底鼓", en: "Kick" }, colourRole: "kick" },
   { id: "snare", name: "SNARE", sub: { zh: "军鼓/拍手", en: "Snare/Clap" }, colourRole: "snare" },

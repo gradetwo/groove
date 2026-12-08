@@ -2,34 +2,16 @@ import React, { useState } from "react";
 import { Zap } from "lucide-react";
 import { useLanguage } from "../i18n/LanguageContext";
 import { applyLightPlayer, applyStoredLightPlayer } from "../hooks/useLightPlayer";
-
-/**
- * The "lighter player" switch (更多 → 播放器).
- *
- * A real `role="switch"` with `aria-checked`, not a button whose label happens to change: it is a state, and a screen
- * reader should announce it as one. The visual is the app's own pill, so it reads as part of the settings list rather
- * than as a new control language.
- *
- * The copy says what it does **not** do, because that is the surprising part: the record stops moving, the sound does not
- * change (the canvas keeps its clock and its tempo — see `VinylCanvas`'s `lite` prop).
- */
 export function LightPlayerToggle() {
   const { t } = useLanguage();
-  /**
-   * ⭐ **v2 turned this hook into two functions** (`applyLightPlayer` / `applyStoredLightPlayer`), so the port keeps the
-   * switch's own state and calls them — same behaviour, the shape the current code uses.
-   */
   const [lightPlayer, setLightPlayerState] = useState(() => applyStoredLightPlayer());
   const setLightPlayer = (next: boolean) => {
     setLightPlayerState(next);
     applyLightPlayer(next);
   };
-
   return (
     <section className="mt-3" aria-labelledby="m-light-player-heading" data-testid="mobile-light-player">
-      <h2 id="m-light-player-heading" className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--m-ink-2)]">
-        {t("mobile_more_player")}
-      </h2>
+      <h2 id="m-light-player-heading" className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--m-ink-2)]">{t("mobile_more_player")}</h2>
       <button
         type="button"
         role="switch"

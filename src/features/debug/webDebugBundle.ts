@@ -1,33 +1,15 @@
 import { APP_VERSION } from "../../version";
 import { buildTar, type TarEntry } from "./tar";
-
-/**
- * ⭐ **The web side's debug bundle: the same shape as the server's, collected on demand and downloaded as one file.**
- *
- * The collection is a **whitelist** and it takes the two things it cannot reach as **optional arguments** rather than
- * guessing at them: the caller passes an arrangement summary and the audio context's state if it has them, and whatever is
- * missing is named in `omissions` with the reason. That keeps this a pure function a criterion can call, and keeps a gap a
- * stated fact rather than a silence.
- */
-/** ⭐ Only these two fields leave this function; the address is deliberately not part of its shape. */
-export interface WebFailedRequest {
-  status: number;
-  method: string;
-}
-
+export interface WebFailedRequest { status: number; method: string; }
 export interface WebDebugBundleInput {
   arrangement?: unknown;
   files?: Array<{ name: string; bytes: Uint8Array }>;
   audioContext?: { sampleRate?: number; state?: string };
-  /** ⭐ The errors `telemetry` already keeps. Messages, never the work. */
   errors?: readonly string[];
-  /** ⭐ A failed request keeps its status and method; its address may carry a token. */
   failedRequests?: readonly WebFailedRequest[];
   note?: string;
-  /** ⭐ Injected so a criterion can pin the stamp; the surface passes the clock. */
   now?: () => Date;
 }
-
 export interface WebDebugBundle {
   collectedAt: string;
   appVersion: string;
@@ -39,16 +21,12 @@ export interface WebDebugBundle {
   note?: string;
   errors?: string[];
   failedRequests?: WebFailedRequest[];
-  /** ⭐ Bytes per section, so a reader sees the weight of each part without opening it. */
   sizes: Record<string, number>;
-  /** ⭐ What a reader must not expect to find here. */
   omitted: string[];
   manifest: Array<{ section: string; what: string; why: string }>;
   omissions: string[];
 }
-
 const OMITTED = ["the work itself", "note content", "file paths", "tokens", "request addresses"] as const;
-
 const MANIFEST = [
   { section: "collectedAt", what: "when this bundle was written", why: "a reading is only meaningful with its time" },
   { section: "appVersion", what: "the application version", why: "behaviour changes between versions" },
@@ -61,7 +39,6 @@ const MANIFEST = [
   { section: "errors", what: "the messages the interface recorded", why: "the first error often names the cause" },
   { section: "failedRequests", what: "the status and method of requests that failed", why: "a status locates the fault; an address may carry a token" },
 ];
-
 export function collectWebDebugBundle(input: WebDebugBundleInput = {}): WebDebugBundle {
   const omissions: string[] = [];
   if (!input.arrangement) {
@@ -76,7 +53,6 @@ export function collectWebDebugBundle(input: WebDebugBundleInput = {}): WebDebug
   const nav = typeof navigator === "undefined" ? undefined : navigator;
   const perf = typeof performance === "undefined" ? undefined : performance;
   const collectedAt = (input.now ?? (() => new Date()))().toISOString();
-  /** ⭐ Bytes per section, measured off the same values the bundle carries. */
   const sizes: Record<string, number> = {};
   const weigh = (key: string, value: unknown) => {
     if (value !== undefined) sizes[key] = JSON.stringify(value).length;
@@ -89,12 +65,7 @@ export function collectWebDebugBundle(input: WebDebugBundleInput = {}): WebDebug
   return {
     collectedAt,
     appVersion: APP_VERSION,
-    runtime: {
-      userAgent: nav?.userAgent ?? "unavailable",
-      platform: nav?.platform ?? "unavailable",
-      language: nav?.language ?? "unavailable",
-      online: nav?.onLine ?? "unavailable",
-    },
+    runtime: { userAgent: nav?.userAgent ?? "unavailable", platform: nav?.platform ?? "unavailable", language: nav?.language ?? "unavailable", online: nav?.onLine ?? "unavailable" },
     viewport: {
       width: typeof window === "undefined" ? 0 : window.innerWidth,
       height: typeof window === "undefined" ? 0 : window.innerHeight,
@@ -119,22 +90,8 @@ export function collectWebDebugBundle(input: WebDebugBundleInput = {}): WebDebug
     omissions,
   };
 }
-
-/** ⭐ A ceiling per file, the same one the server uses, so neither side can grow a bundle without bound. */
 export const WEB_DEBUG_FILE_LIMIT = 8 * 1024 * 1024;
-
-export interface WebDebugArchive {
-  blob: Blob;
-  entries: string[];
-  carriesWork: boolean;
-  omitted: string[];
-}
-
-/**
- * ⭐ **The archive, built the same way the server builds its own**: the metadata bundle, a readme that explains each part, a
- * manifest, the arrangement when the caller can read it, and any related files under the ceiling. The tar writer is the
- * module both sides share; only the compression differs, and the browser has a stream for it.
- */
+export interface WebDebugArchive { blob: Blob; entries: string[]; carriesWork: boolean; omitted: string[]; }
 export async function collectWebDebugArchive(input: WebDebugBundleInput = {}): Promise<WebDebugArchive> {
   const bundle = collectWebDebugBundle(input);
   const omitted = [...bundle.omissions];
@@ -191,8 +148,6 @@ export async function collectWebDebugArchive(input: WebDebugBundleInput = {}): P
       `${JSON.stringify({ collectedAt: bundle.collectedAt, carriesWork, entries: entries.map((entry) => ({ name: entry.name, bytes: entry.bytes.length })), omitted }, null, 2)}\n`
     ),
   });
-  // ⭐ A stream is fed by hand rather than taken from a Blob: not every environment gives a Blob one, and the bytes are
-  // already in hand.
   const tar = buildTar(entries);
   const source = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -200,7 +155,6 @@ export async function collectWebDebugArchive(input: WebDebugBundleInput = {}): P
       controller.close();
     },
   });
-  // ⭐ The stream types disagree on the buffer flavour; the cast is narrow and local.
   const compressed = source.pipeThrough(new CompressionStream("gzip") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
   return {
     blob: await new Response(compressed).blob(),
@@ -209,8 +163,6 @@ export async function collectWebDebugArchive(input: WebDebugBundleInput = {}): P
     omitted,
   };
 }
-
-/** ⭐ One download, named the same way the server names its archive, so the two sit side by side in a report. */
 export function downloadArchive(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -219,7 +171,6 @@ export function downloadArchive(filename: string, blob: Blob): void {
   anchor.click();
   URL.revokeObjectURL(url);
 }
-
 export function webDebugBundleFileName(at: string): string {
   return `groove-debug-${at.replace(/[:.]/g, "-")}.tar.gz`;
 }

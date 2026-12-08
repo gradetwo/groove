@@ -1,85 +1,29 @@
-/**
- * The first block of the Logic-ward arrangement: a list of tracks that can be added, removed, muted, soloed and folded.
- *
- * **It is thin on purpose.** Everything it does is a pure function that already has criteria — `addTrack`, `removeTrack`, `setTrackFlag`, `setTrackParent`, `setCollapsed` — so this file's only job is to turn
- * clicks into those calls and rows into markup. A component that grows its own rules is where a UI and its model start disagreeing, and a song that is muted on screen but not in the engine is the kind of bug
- * that gets reported against the audio system.
- *
- * The one thing it does add is **indentation for grouped tracks**, computed from `parentId` rather than stored, so a track's visual depth cannot drift from its grouping.
- */
 import { useState } from "react";
 import { stepsFromNotes, stepCountFor } from "../../data/noteEvents";
 import { InstrumentBrowserV2 } from "./InstrumentBrowserV2";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { ArrangementV2, TrackKindV2, TrackV2 } from "../../types/arrangementV2";
 import { KIND_LABEL_KEY, TRACK_KIND_ORDER } from "./kindLabels";
-
 export interface TrackListV2Props {
   arrangement: ArrangementV2;
   onAddTrack: (kind: TrackKindV2, name: string) => void;
   onRemoveTrack: (trackId: string) => void;
   onToggle: (trackId: string, flag: "muted" | "soloed", value: boolean) => void;
   onToggleCollapse: (trackId: string, collapsed: boolean) => void;
-  /** ⭐ Changing what a track **is**. The rule for what happens to its type-specific fields lives in `changeTrackKind`, not here. */
   onChangeKind: (trackId: string, kind: TrackKindV2) => void;
-  /**
-   * The instruments a sampler track can play, from the catalogue the application actually loaded. Empty until that load finishes, and empty on a deployment whose manifest carries none — in which case the row shows no
-   * chooser rather than an empty one.
-   */
   instruments?: readonly InstrumentChoice[];
   onChangeInstrument?: (trackId: string, assetId: string) => void;
-  /** ⭐ Audition a candidate before choosing it (owner's instruction 2026-10-10); absent ⇒ no ▷ is drawn. */
   onAudition?: (assetId: string) => void;
-  /** ⭐ The synth presets a track may name, and what to do when one is chosen (fifth Web evaluation, P2). */
   presets?: readonly string[];
   onChangePreset?: (trackId: string, preset: string) => void;
-  /**
-   * ⭐ **The synth project's own factory library, offered as `gs1Patch`** — and deliberately a *second* control rather
-   * than more rows in the list above, because the two write **different fields**: `presets` sets `track.instrument` (the
-   * handwritten, genre-tuned patches the engine's resolver reads), while a factory preset sets `track.gs1Patch`, the
-   * lane's own share code. Merging them into one `<select>` would make two model fields share one value, so choosing a
-   * factory preset would have to clear the other.
-   */
   synthPresets?: readonly { id: string; name: string; cat: string }[];
   onChangeSynthPreset?: (trackId: string, presetId: string) => void;
-  /**
-   * Turn one of a track's own steps on or off. Optional so the list can be rendered as a report of the arrangement, without an editing surface.
-   */
   onToggleStep?: (trackId: string, index: number) => void;
-  /**
-   * Which bar the step strips show, 0-based. **One bar at a time**, because an eight-bar arrangement is 128 squares: at fourteen pixels each that is a row eighteen hundred pixels wide, which is a scroll bar rather than a grid. The roll is where the whole thing is
-   * visible and editable; the strip keeps the job it is good at, which is a pattern at a glance.
-   */
   bar?: number;
-  /** A track's level in dB and its place in the stereo field, both inline — Logic's track header has both for a reason: they are what a person reaches for while listening. */
   onChangeGain?: (trackId: string, gainDb: number) => void;
   onChangePan?: (trackId: string, pan: number) => void;
 }
-
-/**
- * How many squares to draw for a track.
- *
- * Sixteen — one bar of sixteenths — unless the track already has notes past that, in which case the grid grows to hold them rather than hiding them: a note written in bar two must be visible, and a fixed sixteen would drop it silently.
- */
-
-export interface InstrumentChoice {
-  assetId: string;
-  name: string;
-  /**
-   * Which library it came from. Kept as well as the category because they answer different questions — "everything from this download" and "every bass I have" — and the library is what a missing category falls back to.
-   */
-  library?: string;
-  /** What kind of instrument it is, declared in the manifest and surfaced by the catalogue. The library browser's left column is built from these. */
-  category?: string;
-  /** The second level, for a category whose list is still long. The library browser shows it as a third column only when it actually divides the category. */
-  subcategory?: string;
-}
-
-/** The library a catalogue id belongs to: `entry` for a single-instrument one, `entry:program` for a member of a multi-instrument library. */
-/**
- * The instruments grouped for rendering: one entry per library, in the order the caller gave them, or a single unlabelled group when the caller does not say which library each came from. `undefined` as the label is what the renderer uses to
- * decide between `<optgroup>` and a plain list.
- */
+export interface InstrumentChoice { assetId: string; name: string; library?: string; category?: string; subcategory?: string; }
 export function groupInstruments(
   instruments: readonly InstrumentChoice[]
 ): Array<[string | undefined, InstrumentChoice[]]> {
@@ -93,35 +37,26 @@ export function groupInstruments(
   }
   return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
-
 export function libraryOfAsset(assetId: string): string {
   const separator = assetId.indexOf(":");
   return separator === -1 ? assetId : assetId.slice(0, separator);
 }
-
-/** Depth from `parentId`, so what is drawn and what is grouped are the same fact. */
 function depthOf(track: TrackV2, all: readonly TrackV2[], seen = new Set<string>()): number {
   if (!track.parentId || seen.has(track.id)) return 0;
   seen.add(track.id);
   const parent = all.find((candidate) => candidate.id === track.parentId);
   return parent ? 1 + depthOf(parent, all, seen) : 0;
 }
-
-/** The kinds the add menu offers — one table, shared with the new-project panel and the kind chooser. */
 const ADDABLE = TRACK_KIND_ORDER;
-
 export function TrackListV2({ arrangement, onAddTrack, onRemoveTrack, onToggle, onToggleCollapse, onChangeKind, instruments = [], onChangeInstrument, onAudition, presets, onChangePreset, synthPresets, onChangeSynthPreset, onToggleStep, bar = 0, onChangeGain, onChangePan }: TrackListV2Props) {
   const { t } = useLanguage();
-  // Which row's library panel is open. One at a time: two panels open would make the list jump as each one changes its height.
   const [openLibraryFor, setOpenLibraryFor] = useState<string | undefined>(undefined);
-  // A folded folder hides its children from the list; folding is a display state and this is the only place it is read.
   const hidden = new Set<string>();
   for (const track of arrangement.tracks) {
     if (track.collapsed && track.kind === "folder") {
       for (const child of arrangement.tracks) if (child.parentId === track.id) hidden.add(child.id);
     }
   }
-
   return (
     <div data-testid="track-list-v2" className="flex flex-col gap-3 p-4">
       <div data-testid="track-list-add" className="flex flex-wrap gap-2">
@@ -145,9 +80,7 @@ export function TrackListV2({ arrangement, onAddTrack, onRemoveTrack, onToggle, 
                 onChange={(event) => onChangeKind(track.id, event.target.value as TrackKindV2)}
               >
                 {ADDABLE.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {t(KIND_LABEL_KEY[kind])}
-                  </option>
+                  <option key={kind} value={kind}>{t(KIND_LABEL_KEY[kind])}</option>
                 ))}
               </select>
               {/*
@@ -161,13 +94,6 @@ export function TrackListV2({ arrangement, onAddTrack, onRemoveTrack, onToggle, 
                 to disagree about what a track plays.
               */}
               {track.kind === "synth" && onChangePreset && (presets?.length ?? 0) > 0 && (
-                /**
-                 * ⭐ **A synth track names its preset here** (fifth Web evaluation of v2.35.9, P2: *"非 sampler 軌道沒有樂器
-                 * 切換入口"*). A synth's sound *is* a preset — `instrument` is the field the engine's resolver reads first —
-                 * so this is the control that was missing, not a new concept. Only `synth` tracks get it: a drum track
-                 * plays one built-in kit through its roles and a sampler takes an asset id, so a list there would be a
-                 * choice nobody can hear.
-                 */
                 <select
                   data-testid={`track-preset-${track.id}`}
                   aria-label={`${track.name} preset`}
@@ -176,21 +102,11 @@ export function TrackListV2({ arrangement, onAddTrack, onRemoveTrack, onToggle, 
                   className="h-7 shrink-0 rounded border border-[rgb(var(--d-line))] bg-transparent text-center text-[10px] text-text"
                 >
                   {presets!.map((preset) => (
-                    <option key={preset} value={preset} label={preset}>
-                      {preset}
-                    </option>
+                    <option key={preset} value={preset} label={preset}>{preset}</option>
                   ))}
                 </select>
               )}
-
               {track.kind === "synth" && onChangeSynthPreset && (synthPresets?.length ?? 0) > 0 && (
-                /**
-                 * ⭐ **The 120 factory presets, grouped by the synth's own categories.** A `<select>` with `<optgroup>`
-                 * rather than a bespoke popover on purpose: 120 rows is exactly the size where a native control still
-                 * wins — it is searchable by first keystroke in every browser, keyboard-reachable for free, and needs no
-                 * state of its own. `value` reads `""` when the lane's code is not one of ours (a share code pasted from
-                 * the synth, say), so the control shows "默认" instead of silently claiming a preset.
-                 */
                 <select
                   data-testid={`track-synth-preset-${track.id}`}
                   aria-label={`${track.name} factory preset`}
@@ -204,9 +120,7 @@ export function TrackListV2({ arrangement, onAddTrack, onRemoveTrack, onToggle, 
                       {synthPresets!
                         .filter((preset) => preset.cat === cat)
                         .map((preset) => (
-                          <option key={preset.id} value={preset.id} label={preset.name}>
-                            {preset.name}
-                          </option>
+                          <option key={preset.id} value={preset.id} label={preset.name}>{preset.name}</option>
                         ))}
                     </optgroup>
                   ))}

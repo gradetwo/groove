@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Genre } from '../types/genre';
-import { 
-  ALL_GENRES, 
+import {
+  ALL_GENRES,
   GENRES_MAP,
   HOUSE_GENRES,
   TECHNO_GENRES,
@@ -19,7 +19,6 @@ import {
   LATIN_WORLD_GENRES
 } from './genres';
 import { GENRE_RELATIONS } from './relations';
-
 export interface MajorCluster {
   id: string;
   name: string;
@@ -31,7 +30,6 @@ export interface MajorCluster {
   desc: { zh: string; en: string };
   genreIds: string[];
 }
-
 export interface NebulaNode {
   idx: number;
   id: string;
@@ -51,7 +49,6 @@ export interface NebulaNode {
   anchor: THREE.Vector3;
   genre?: Genre;
 }
-
 export interface NebulaEdge {
   i: number;
   from: NebulaNode;
@@ -67,7 +64,6 @@ export interface NebulaEdge {
   clock: number;
   flowIdx: number[];
 }
-
 export const MAJOR_CLUSTERS: MajorCluster[] = [
   {
     id: 'house',
@@ -77,10 +73,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#e05a7a',
     anchor: [-430, 90, -220],
     spiral: [-0.2, 0.45, -0.15],
-    desc: {
-      zh: '发源于芝加哥 The Warehouse 俱乐部，四四拍与反拍开镲构筑起现代舞曲的永动机。',
-      en: 'Born in Chicago warehouses, the hypnotic four-on-the-floor beat powering global dance floors.'
-    },
+    desc: { zh: '发源于芝加哥 The Warehouse 俱乐部，四四拍与反拍开镲构筑起现代舞曲的永动机。', en: 'Born in Chicago warehouses, the hypnotic four-on-the-floor beat powering global dance floors.' },
     genreIds: HOUSE_GENRES.map(g => g.id),
   },
   {
@@ -91,10 +84,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#4ad8c8',
     anchor: [-500, 190, 180],
     spiral: [-0.55, 0.4, 0.1],
-    desc: {
-      zh: '底特律工业机器的钢铁灵魂，极简音序与深邃循环的科幻图景。',
-      en: "Detroit's mechanical soul, minimal repetition, and futuristic soundscapes."
-    },
+    desc: { zh: '底特律工业机器的钢铁灵魂，极简音序与深邃循环的科幻图景。', en: "Detroit's mechanical soul, minimal repetition, and futuristic soundscapes." },
     genreIds: TECHNO_GENRES.map(g => g.id),
   },
   {
@@ -105,10 +95,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#5c8df6',
     anchor: [-280, 430, -290],
     spiral: [0.35, -0.4, 0.25],
-    desc: {
-      zh: '欧洲派对的高潮律动，史诗般的和弦进行与潮汐般层叠的琶音。',
-      en: 'Epic build-ups, emotional melodies, and soaring euphoric arpeggios.'
-    },
+    desc: { zh: '欧洲派对的高潮律动，史诗般的和弦进行与潮汐般层叠的琶音。', en: 'Epic build-ups, emotional melodies, and soaring euphoric arpeggios.' },
     genreIds: TRANCE_GENRES.map(g => g.id),
   },
   {
@@ -119,10 +106,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#9d7be8',
     anchor: [300, 340, 280],
     spiral: [-0.25, 0.35, 0.3],
-    desc: {
-      zh: '南伦敦黑夜里的重低音地震，半速下潜节拍与激变低频撕裂感。',
-      en: "South London's sub-bass tremors, half-time beats, and devastating wobble bass."
-    },
+    desc: { zh: '南伦敦黑夜里的重低音地震，半速下潜节拍与激变低频撕裂感。', en: "South London's sub-bass tremors, half-time beats, and devastating wobble bass." },
     genreIds: DUBSTEP_GENRES.map(g => g.id),
   },
   {
@@ -133,10 +117,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#f08a46',
     anchor: [-100, 470, 270],
     spiral: [-0.15, 0.5, 0.35],
-    desc: {
-      zh: '174 BPM 的超速心跳，复杂碎拍重组与亚低频的物理轰鸣。',
-      en: 'High-octane 174 BPM breakbeats combined with heavy sub-bass pressure.'
-    },
+    desc: { zh: '174 BPM 的超速心跳，复杂碎拍重组与亚低频的物理轰鸣。', en: 'High-octane 174 BPM breakbeats combined with heavy sub-bass pressure.' },
     genreIds: DNB_GENRES.map(g => g.id),
   },
   {
@@ -147,10 +128,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#4ac88a',
     anchor: [60, 220, 530],
     spiral: [0.2, 0.35, -0.2],
-    desc: {
-      zh: '海盗电台与车库切分，2-Step、Grime 与低频游走的地下先锋。',
-      en: 'Syncopated 2-Step swing, Grime grit, and dynamic UK underground low-end.'
-    },
+    desc: { zh: '海盗电台与车库切分，2-Step、Grime 与低频游走的地下先锋。', en: 'Syncopated 2-Step swing, Grime grit, and dynamic UK underground low-end.' },
     genreIds: UK_BASS_GENRES.map(g => g.id),
   },
   {
@@ -160,10 +138,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     color: 0xE5A93C,
     hexColor: '#e5a93c',
     anchor: [370, -80, 420],
-    desc: {
-      zh: '亚特兰大与芝加哥寒夜，滚奏三连踩镲、滑音808与冷峻节拍。',
-      en: 'Rolling hi-hat triplets, sliding 808 subs, and dark street narratives.'
-    },
+    desc: { zh: '亚特兰大与芝加哥寒夜，滚奏三连踩镲、滑音808与冷峻节拍。', en: 'Rolling hi-hat triplets, sliding 808 subs, and dark street narratives.' },
     genreIds: TRAP_DRILL_GENRES.map(g => g.id),
   },
   {
@@ -174,10 +149,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#d47fa6',
     anchor: [-240, -350, -370],
     spiral: [0.4, 0.3, -0.2],
-    desc: {
-      zh: '失重混响、摇摆切片与赛博梦境，从 Vaporwave、Lo-Fi 到 Future Bass 的诗意流动。',
-      en: 'Sidechained lush supersaws, lo-fi textures, and ambient sonic voyages.'
-    },
+    desc: { zh: '失重混响、摇摆切片与赛博梦境，从 Vaporwave、Lo-Fi 到 Future Bass 的诗意流动。', en: 'Sidechained lush supersaws, lo-fi textures, and ambient sonic voyages.' },
     genreIds: FUTURE_DOWNTEMPO_GENRES.map(g => g.id),
   },
   {
@@ -188,10 +160,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#e84855',
     anchor: [-530, -210, -210],
     spiral: [-0.3, 0.2, 0.4],
-    desc: {
-      zh: '极限失真反向反弹音、失速硬舞与高压脉冲的冲击波。',
-      en: 'Distorted kicks, high-BPM gabber, raw phonk, and electro breaks.'
-    },
+    desc: { zh: '极限失真反向反弹音、失速硬舞与高压脉冲的冲击波。', en: 'Distorted kicks, high-BPM gabber, raw phonk, and electro breaks.' },
     genreIds: HARD_ELECTRO_GENRES.map(g => g.id),
   },
   {
@@ -202,10 +171,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#d85a6a',
     anchor: [80, -40, -540],
     spiral: [-0.35, -0.5, 0.2],
-    desc: {
-      zh: '通电吉他的狂怒轰鸣，半个世纪叛逆之声与壮丽旋臂。',
-      en: 'Overdriven tube amplifiers, power chords, and the legendary saga of rebellion.'
-    },
+    desc: { zh: '通电吉他的狂怒轰鸣，半个世纪叛逆之声与壮丽旋臂。', en: 'Overdriven tube amplifiers, power chords, and the legendary saga of rebellion.' },
     genreIds: ROCK_METAL_GENRES.map(g => g.id),
   },
   {
@@ -216,10 +182,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#e06a3c',
     anchor: [190, -330, 240],
     spiral: [0.25, -0.3, 0.4],
-    desc: {
-      zh: '布朗克斯派对的两台黑胶唱机，采样重组、繁复押韵与街头编年史。',
-      en: 'Two turntables, dusty vinyl breaks, urban storytelling, and timeless groove.'
-    },
+    desc: { zh: '布朗克斯派对的两台黑胶唱机，采样重组、繁复押韵与街头编年史。', en: 'Two turntables, dusty vinyl breaks, urban storytelling, and timeless groove.' },
     genreIds: HIPHOP_GENRES.map(g => g.id),
   },
   {
@@ -230,10 +193,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#6e8cd8',
     anchor: [-350, -130, 290],
     spiral: [-0.2, -0.4, 0.3],
-    desc: {
-      zh: '密西西比河与新奥尔良的即兴源流，近现代所有流行音乐的引力源泉。',
-      en: 'The delta blues and street improvisations that seeded modern Western harmony.'
-    },
+    desc: { zh: '密西西比河与新奥尔良的即兴源流，近现代所有流行音乐的引力源泉。', en: 'The delta blues and street improvisations that seeded modern Western harmony.' },
     genreIds: JAZZ_BLUES_GENRES.map(g => g.id),
   },
   {
@@ -244,10 +204,7 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#d878ac',
     anchor: [450, 140, -300],
     spiral: [0.3, -0.35, 0.15],
-    desc: {
-      zh: '闪烁迪斯科球、灵魂放克与黄金旋律，触及亿万听众的感染力引擎。',
-      en: 'Catchy hooks, dance-pop synth sheen, and silky vocal harmonies.'
-    },
+    desc: { zh: '闪烁迪斯科球、灵魂放克与黄金旋律，触及亿万听众的感染力引擎。', en: 'Catchy hooks, dance-pop synth sheen, and silky vocal harmonies.' },
     genreIds: POP_RNB_GENRES.map(g => g.id),
   },
   {
@@ -258,65 +215,33 @@ export const MAJOR_CLUSTERS: MajorCluster[] = [
     hexColor: '#aec06a',
     anchor: [540, -190, 110],
     spiral: [-0.3, 0.4, -0.2],
-    desc: {
-      zh: '加勒比阳光、非洲复节奏与多米尼加切分，跨越海洋的原始跳动。',
-      en: 'Polyrhythmic hand percussion, syncopated montunos, and irresistible island sway.'
-    },
+    desc: { zh: '加勒比阳光、非洲复节奏与多米尼加切分，跨越海洋的原始跳动。', en: 'Polyrhythmic hand percussion, syncopated montunos, and irresistible island sway.' },
     genreIds: LATIN_WORLD_GENRES.map(g => g.id),
   },
 ];
-
 export const CLUSTER_MAP: Record<string, MajorCluster> = MAJOR_CLUSTERS.reduce((acc, c) => {
   acc[c.id] = c;
   return acc;
 }, {} as Record<string, MajorCluster>);
-
 export const GENRE_TO_CLUSTER: Record<string, MajorCluster> = {};
 MAJOR_CLUSTERS.forEach(c => {
   c.genreIds.forEach(gid => {
     GENRE_TO_CLUSTER[gid] = c;
   });
 });
-
 function gauss(): number {
   return (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 }
-
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
-
 const UPV = new THREE.Vector3(0, 1, 0);
-
 export function buildNebulaGraph() {
   const nodes: NebulaNode[] = [];
   const byId: Record<string, NebulaNode> = {};
-
-  // 1. Origin Singularity Node
-  const originNode: NebulaNode = {
-    idx: 0,
-    id: 'origin',
-    name: '音乐奇点',
-    zhName: '音乐奇点',
-    en: 'THE SINGULARITY',
-    type: 'origin',
-    cluster: 'origin',
-    parent: null,
-    year: 0,
-    desc: {
-      zh: '在留声机刻下第一道沟纹之前，音乐只是空气中的震颤与篝火旁的呐喊。所有星云，皆由这一点萌发。',
-      en: 'Before recorded history, music was vibrations in air and rhythms around primeval campfires.'
-    },
-    artists: '人声 · 骨笛 · 皮面鼓',
-    children: [],
-    depth: 0,
-    pos: new THREE.Vector3(0, 0, 0),
-    anchor: new THREE.Vector3(0, 0, 0),
-  };
+  const originNode: NebulaNode = { idx: 0, id: 'origin', name: '音乐奇点', zhName: '音乐奇点', en: 'THE SINGULARITY', type: 'origin', cluster: 'origin', parent: null, year: 0, desc: { zh: '在留声机刻下第一道沟纹之前，音乐只是空气中的震颤与篝火旁的呐喊。所有星云，皆由这一点萌发。', en: 'Before recorded history, music was vibrations in air and rhythms around primeval campfires.' }, artists: '人声 · 骨笛 · 皮面鼓', children: [], depth: 0, pos: new THREE.Vector3(0, 0, 0), anchor: new THREE.Vector3(0, 0, 0) };
   nodes.push(originNode);
   byId['origin'] = originNode;
-
-  // 2. 14 Major Cluster Core Nodes
   MAJOR_CLUSTERS.forEach((c) => {
     const coreId = `${c.id}-core`;
     const coreNode: NebulaNode = {
@@ -339,13 +264,9 @@ export function buildNebulaGraph() {
     nodes.push(coreNode);
     byId[coreId] = coreNode;
   });
-
-  // 3. 159 Subgenre Nodes
   ALL_GENRES.forEach((genre) => {
     const cluster = GENRE_TO_CLUSTER[genre.id] || MAJOR_CLUSTERS[0];
     const yearVal = parseInt(genre.origin_year, 10) || genre.origin_decade || 1980;
-    
-    // Find parent: check if any parent_genres exists in database, or check GENRE_RELATIONS
     let parentId = `${cluster.id}-core`;
     if (genre.parent_genres && genre.parent_genres.length > 0) {
       for (const p of genre.parent_genres) {
@@ -355,56 +276,26 @@ export function buildNebulaGraph() {
         }
       }
     }
-    
     const zhAlias = genre.aliases && genre.aliases.length > 0 ? genre.aliases[0] : genre.name;
     const artistsStr = genre.representative_tracks
       ? genre.representative_tracks.slice(0, 3).map(t => `${t.artist} - ${t.title}`).join(' · ')
       : '';
-
-    const subNode: NebulaNode = {
-      idx: nodes.length,
-      id: genre.id,
-      name: genre.name,
-      zhName: zhAlias,
-      en: genre.name,
-      type: 'sub',
-      cluster: cluster.id,
-      parent: parentId,
-      year: yearVal,
-      bpm: genre.default_bpm,
-      desc: {
-        zh: genre.cultural_context?.zh || genre.key_characteristics?.zh || '',
-        en: genre.cultural_context?.en || genre.key_characteristics?.en || ''
-      },
-      artists: artistsStr,
-      children: [],
-      depth: 2,
-      pos: new THREE.Vector3(),
-      anchor: new THREE.Vector3(...cluster.anchor),
-      genre: genre,
-    };
+    const subNode: NebulaNode = { idx: nodes.length, id: genre.id, name: genre.name, zhName: zhAlias, en: genre.name, type: 'sub', cluster: cluster.id, parent: parentId, year: yearVal, bpm: genre.default_bpm, desc: { zh: genre.cultural_context?.zh || genre.key_characteristics?.zh || '', en: genre.cultural_context?.en || genre.key_characteristics?.en || '' }, artists: artistsStr, children: [], depth: 2, pos: new THREE.Vector3(), anchor: new THREE.Vector3(...cluster.anchor), genre: genre };
     nodes.push(subNode);
     byId[genre.id] = subNode;
   });
-
-  // Link children
   nodes.forEach(n => {
     if (n.parent && byId[n.parent]) {
       byId[n.parent].children.push(n);
     }
   });
-
-  // Set depth recursively
   function setDepth(n: NebulaNode, d: number) {
     n.depth = d;
     n.children.forEach(c => setDepth(c, d + 1));
   }
   setDepth(originNode, 0);
-
-  // 4. Force-directed spatial layout
   const GA = 2.39996;
   const clusterItemCount: Record<string, number> = {};
-
   nodes.forEach(n => {
     if (n.type === 'origin') {
       n.pos.set(0, 0, 0);
@@ -418,22 +309,16 @@ export function buildNebulaGraph() {
     clusterItemCount[c] = (clusterItemCount[c] || 0) + 1;
     const itemIdx = clusterItemCount[c];
     const cIdx = MAJOR_CLUSTERS.findIndex(cl => cl.id === c);
-    
     const angle = itemIdx * GA + (cIdx * 1.5);
     const rad = 45 + (itemIdx % 5) * 18 + n.depth * 8;
-    
     n.pos.copy(n.anchor);
     n.pos.x += Math.cos(angle) * rad + gauss() * 16;
     n.pos.y += Math.sin(angle * 1.4 + cIdx) * rad * 0.45 + gauss() * 16;
     n.pos.z += Math.sin(angle) * rad + gauss() * 16;
   });
-
-  // Relaxation passes
   const F = nodes.map(() => new THREE.Vector3());
   for (let it = 0; it < 120; it++) {
     F.forEach(v => v.set(0, 0, 0));
-    
-    // Repulsion
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i], b = nodes[j];
@@ -449,8 +334,6 @@ export function buildNebulaGraph() {
         F[j].x += dx * inv * f; F[j].y += dy * inv * f; F[j].z += dz * inv * f;
       }
     }
-
-    // Spring to parent & anchor
     nodes.forEach(n => {
       if (n.type === 'origin') return;
       const p = n.parent && byId[n.parent] ? byId[n.parent] : null;
@@ -472,7 +355,6 @@ export function buildNebulaGraph() {
         }
       }
     });
-
     nodes.forEach(n => {
       if (n.type === 'origin') return;
       n.pos.addScaledVector(F[n.idx], 0.4);
@@ -487,11 +369,7 @@ export function buildNebulaGraph() {
       }
     });
   }
-
-  // 5. Gravitational filaments (Edges)
   const edges: NebulaEdge[] = [];
-  
-  // A. Core seeds from origin
   MAJOR_CLUSTERS.forEach(c => {
     const core = byId[`${c.id}-core`];
     if (core) {
@@ -512,57 +390,22 @@ export function buildNebulaGraph() {
       });
     }
   });
-
-  // B. Subgenre parent linkages
   nodes.forEach(n => {
     if (n.type !== 'sub' || !n.parent || !byId[n.parent]) return;
     const p = byId[n.parent];
     const isSameCluster = p.cluster === n.cluster;
-    edges.push({
-      i: edges.length,
-      from: p,
-      to: n,
-      kind: isSameCluster ? 'inner' : 'inter',
-      note: null,
-      born: n.year,
-      pts: [],
-      len: 0,
-      flowN: isSameCluster ? 6 : 9,
-      speed: 0.12,
-      phase: [],
-      clock: 0,
-      flowIdx: [],
-    });
+    edges.push({ i: edges.length, from: p, to: n, kind: isSameCluster ? 'inner' : 'inter', note: null, born: n.year, pts: [], len: 0, flowN: isSameCluster ? 6 : 9, speed: 0.12, phase: [], clock: 0, flowIdx: [] });
   });
-
-  // C. Relations linkages from GENRE_RELATIONS
   GENRE_RELATIONS.forEach(rel => {
     const from = byId[rel.source];
     const to = byId[rel.target];
     if (from && to && from !== to) {
-      // Avoid duplicate parallel edge if already added
       const already = edges.some(e => (e.from === from && e.to === to) || (e.from === to && e.to === from));
       if (!already) {
-        edges.push({
-          i: edges.length,
-          from,
-          to,
-          kind: 'influence',
-          note: rel.description?.zh || rel.description?.en || null,
-          born: Math.max(from.year, to.year) + 2,
-          pts: [],
-          len: 0,
-          flowN: 8,
-          speed: 0.14,
-          phase: [],
-          clock: 0,
-          flowIdx: [],
-        });
+        edges.push({ i: edges.length, from, to, kind: 'influence', note: rel.description?.zh || rel.description?.en || null, born: Math.max(from.year, to.year) + 2, pts: [], len: 0, flowN: 8, speed: 0.14, phase: [], clock: 0, flowIdx: [] });
       }
     }
   });
-
-  // Compute curved Bezier spline points
   edges.forEach((e, i) => {
     e.i = i;
     const a = e.from.pos;
@@ -574,21 +417,15 @@ export function buildNebulaGraph() {
     perp.normalize();
     const side = (i % 2) ? 1 : -1;
     const amt = e.kind === 'inner' ? 8 + len * 0.04 : (e.kind === 'seed' ? 18 : 22 + len * 0.09);
-    
     const mid = a.clone().add(b).multiplyScalar(0.5);
     mid.addScaledVector(perp, amt * side);
     mid.addScaledVector(UPV, amt * 0.2 * side);
-    
     const seg = e.kind === 'inner' ? clamp(Math.round(len / 7), 14, 38) : clamp(Math.round(len / 6), 20, 52);
     e.pts = [];
     for (let k = 0; k <= seg; k++) {
       const t = k / seg;
       const u = 1 - t;
-      e.pts.push(new THREE.Vector3(
-        u * u * a.x + 2 * u * t * mid.x + t * t * b.x,
-        u * u * a.y + 2 * u * t * mid.y + t * t * b.y,
-        u * u * a.z + 2 * u * t * mid.z + t * t * b.z
-      ));
+      e.pts.push(new THREE.Vector3(u * u * a.x + 2 * u * t * mid.x + t * t * b.x, u * u * a.y + 2 * u * t * mid.y + t * t * b.y, u * u * a.z + 2 * u * t * mid.z + t * t * b.z));
     }
     e.len = len;
     e.speed = (e.kind === 'inner' ? 14 : (e.kind === 'seed' ? 8 : 22)) / Math.max(len, 30);
@@ -598,16 +435,8 @@ export function buildNebulaGraph() {
       e.phase.push(Math.random());
     }
   });
-
-  return {
-    clusters: MAJOR_CLUSTERS,
-    clusterMap: CLUSTER_MAP,
-    nodes,
-    byId,
-    edges,
-  };
+  return { clusters: MAJOR_CLUSTERS, clusterMap: CLUSTER_MAP, nodes, byId, edges };
 }
-
 export function samplePt(pts: THREE.Vector3[], t: number, out: THREE.Vector3): THREE.Vector3 {
   const f = clamp(t, 0, 1) * (pts.length - 1);
   const i = Math.min(Math.floor(f), pts.length - 2);

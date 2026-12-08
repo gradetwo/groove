@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTar, readTar } from "../features/debug/tar";
-
 const text = (value: string) => new TextEncoder().encode(value);
-
 describe("the tar writer both surfaces share", () => {
   it("round trips names and bytes, including an empty file and a full block", () => {
     const entries = [
@@ -17,7 +15,6 @@ describe("the tar writer both surfaces share", () => {
     expect(read[2]!.bytes.length).toBe(512);
     expect(read[2]!.bytes.every((byte) => byte === 7)).toBe(true);
   });
-
   it("writes a ustar header with the checksum the format needs", () => {
     const archive = buildTar([{ name: "bundle.json", bytes: text("x"), mtimeSeconds: 1_700_000_000 }]);
     const block = archive.subarray(0, 512);
@@ -26,10 +23,8 @@ describe("the tar writer both surfaces share", () => {
     const copy = block.slice();
     copy.fill(0x20, 148, 156);
     expect(copy.reduce((sum, byte) => sum + byte, 0)).toBe(stored);
-    // ⭐ The archive ends with two empty blocks, which is how an extractor knows it is complete.
     expect(archive.subarray(archive.length - 1024).every((byte) => byte === 0)).toBe(true);
   });
-
   it("refuses an absolute name rather than quietly rewriting it", () => {
     expect(() => buildTar([{ name: "/etc/passwd", bytes: text("x") }])).toThrow(/relative/);
     expect(() => buildTar([{ name: "a".repeat(101), bytes: text("x") }])).toThrow(/longer than/);

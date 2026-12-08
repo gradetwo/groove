@@ -1,51 +1,9 @@
-/**
- * The arrangement, laid out the way the manual-reading survey says every DAW lays one out.
- *
- * `docs/ARRANGEMENT_UI_DESIGN.md` §1 records the structure from REAPER's, Bitwig's, Cubase's and Live's own manuals:
- * time runs left to right, tracks stack downward, a **fixed track-header column sits beside a lane area**, the
- * **ruler spans the lanes only**, and a global transport bar runs across the top. §8 ranks what to build first, and
- * this file is that ranking in DOM order:
- *
- * 1. one global toolbar — transport, position, tempo, bars, snap (visible value **and** toggle), loop, zoom, and the
- *    editor tabs on the right (§8 items 1 and 6);
- * 2. a 240 px fixed header column beside the lanes, the ruler over the lanes only (§8 item 2);
- * 3. a ruler label that subdivides with zoom (§8 item 3);
- * 7. track headers carrying Bitwig's documented minimum set in Bitwig's order (§8 item 7, §2);
- * 9. one region per track with a non-editable note miniature (§8 item 9, §4 option (a));
- * 4/5. a playhead and a play-start as **two** indicators, and a loop brace settable by pointer **and** keyboard
- *    (§8 items 4 and 5, with §7's WCAG 2.5.7 requirement).
- *
- * **What is deliberately absent**: modal tool palettes, editing region contents in the lane, and 24 px controls on
- * touch. Those are §5's rejected conventions, and each has a reason recorded there rather than here.
- *
- * **It owns no rules, still.** Adding, muting, arming, moving takes and playing are pure functions with their own
- * criteria; this file holds the arrangement value, the view state that is genuinely a view's (which bar, which zoom,
- * which tab), and calls them. That is the discipline the previous version of this file documented, kept.
- *
- * Two pieces of view state are **the model's** rather than this file's, which is worth saying because it looks like
- * an inconsistency: the loop range and the record-arm flag live on `arrangement` (arm) or in `loopRange` (loop) so
- * that "what will repeat" and "which track is armed" survive a re-render for reasons other than a click.
- *
- * ⭐ **The loop brace used to be a picture, and this file said so** — "a ruler-level loop that no audio path reads".
- * That was true: `AudioEngine.setLoopRange` existed and the transport read it, but nothing on this route ever called
- * it. The brace is now handed to the transport through {@link ArrangementViewV2Props.setTransportLoopRange}, in the
- * steps the engine counts rather than the bars the ruler draws (`features/arrangement/loopSteps.ts` holds the
- * conversion and the reason it is not a constant). The record-arm flag is still not persisted.
- */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Redo2, Undo2 } from "lucide-react";
 import type { AutomationLane } from "../../data/automation";
 import type { ArrangementV2, TrackKindV2, TrackRegion } from "../../types/arrangementV2";
 import { createArrangementFromTemplate, quantizeArrangementNoteLengths, rampArrangementNoteVelocity, legatoNotesInRect, arpeggiateNotesInRect, stampChordInRect, humanizeArrangementNoteVelocity } from "../../data/arrangementEdits";
 import { setterCommand } from "../../data/arrangementHistory";
-/**
- * ⭐ **The genre is loaded when one is chosen, not imported with the surface.**
- *
- * `GENRES_MAP` aggregated all fourteen genre modules at import time, so the landing surface fetched every
- * genre chunk on first paint (`perf:check`: 14 against a budget of one). The seed path is the only place
- * this file needs a full record, and it can afford to wait for it: `loadGenre` fetches just that genre's
- * chunk through the loader whose whole purpose is this split.
- */
 import { loadGenre } from "../../data/index/loader";
 import { arrangementSeededFromGenre } from "../../data/arrangementProjection";
 import {
@@ -105,10 +63,7 @@ import { transposeNotesInRange } from "../../data/arrangementEdits";
 import { useInitialAutoPlay } from "../../features/sequencer/hooks/useInitialAutoPlay";
 import { useSyncExternalStore } from "react";
 import { SaveIndicator } from "../sequencer/SaveIndicator";
-import {
-  getArrangementSaveStatusSnapshot,
-  subscribeArrangementSaveStatus,
-} from "../../features/sequencer/projectDb";
+import { getArrangementSaveStatusSnapshot, subscribeArrangementSaveStatus } from "../../features/sequencer/projectDb";
 import type { AudioEngine, EffectsRackState } from "../../audio/AudioEngine";
 import { mergeEffectsOverrides } from "../../data/effectsOverrides";
 import { DEFAULT_FX_STATE } from "../../audio/EffectsRack";
@@ -116,221 +71,46 @@ import { generateEuclidean } from "../../audio/Euclidean";
 import { useDensityPreference } from "../../hooks/useDensityPreference";
 import { useGs1Setting } from "../../features/sequencer/useGs1Setting";
 import { DEFAULT_SYNTH_PRESETS } from "../../audio/PolySynth";
-import {
-  renameTrackCommand,
-  setArrangementTempoMapCommand,
-  setTrackParentCommand,
-  setArrangementTimeSignatureCommand,
-  setTrackGs1PatchCommand,
-  setTrackInstrumentCommand,
-} from "../../data/arrangementHistory";
+import { renameTrackCommand, setArrangementTempoMapCommand, setTrackParentCommand, setArrangementTimeSignatureCommand, setTrackGs1PatchCommand, setTrackInstrumentCommand } from "../../data/arrangementHistory";
 import { SYNTH_PRESETS } from "../../data/synthPresets.generated";
 import { UserPresetList } from "./UserPresetList";
 import { Gs1PresetPreview } from "../../audio/gs1/Gs1PresetPreview";
 import { deleteUserPreset, exportUserPreset, renameUserPreset, saveUserPreset } from "../../data/userPresets";
 import type { UserPreset } from "../../data/userPresets";
 import { loadUserPresets, updateUserPresets } from "../../features/arrangement/userPresetStore";
-
-/** ⭐ The names a synth track may choose from — the keys of the engine's own preset table, in one place. */
 const SYNTH_PRESET_KEYS = Object.keys(DEFAULT_SYNTH_PRESETS);
 import { FirstRunPrompt } from "../onboarding/FirstRunPrompt";
 import { ArrangementClickTrackV2 } from "./ArrangementClickTrackV2";
 import { useFirstRunPrompt } from "../../features/sequencer/hooks/useFirstRunPrompt";
 import { addTrackNotes, varyArrangementNotes } from "../../data/arrangementEdits";
 import { useMidiInput } from "../../features/sequencer/hooks/useMidiInput";
-
-/**
- * The snap values the toolbar offers, coarsest to finest. The **value** is shown, because a toggle's state is not a value.
- *
- * ⭐ **The ladder starts at a whole note, and that is the change the drag forced.** Until the region could be dragged the
- * value was a label with one consumer (the ruler's corner readout), so the four finest steps were enough to *say*; now
- * that it decides where an edit lands, the coarsest step has to be the unit the surface actually has — **one bar**,
- * which is what the ruler's cells are, what the lane's gridlines are, and what the ported Studio editor gesture and the
- * loop brace both round to. Values are named as note values, which in 4/4 *are* fractions of a bar (a whole note is a
- * bar, a quarter note is a beat, a sixteenth is a sixteenth of a bar) — see `SNAP_BARS`.
- */
-export /**
- * ⭐ **The time signatures a person actually writes**, which is also the set the model accepts. Listing them is what keeps
- * the control from offering a value the model refuses — it throws rather than clamping, deliberately, so the control that
- * feeds it must not be able to produce `"waltz"`.
- */
+export
 const TIME_SIGNATURES = ["4/4", "3/4", "5/4", "6/8", "7/8", "12/8"] as const;
-
 const SNAP_VALUES = ["1/1", "1/2", "1/4", "1/8", "1/16", "1/32"] as const;
 export type SnapValue = (typeof SNAP_VALUES)[number];
-/**
- * ⭐ **The default is a bar**, not the sixteenth the label carried while it did nothing.
- *
- * A bar is the unit the region drag was ported with (`ArrangementPanel` rounds every move to `ARRANGEMENT_BAR_WIDTH`)
- * and the only unit this surface can *show*: the ruler has one cell per bar and the lane one gridline per bar, which is
- * the reason `LoopBraceV2` refuses a loop at bar 2.5 in its own comment. A finer default would mean the ported gesture
- * arrived behaving differently from the one it was ported from.
- */
 const DEFAULT_SNAP: SnapValue = "1/1";
-
-/**
- * ⭐ **A snap value in bars** — the number `ArrangementLaneV2` quantises a drag to.
- *
- * The note value *is* the fraction of a bar only in 4/4 (1/1 = 4 beats = 1 bar, 1/4 = 1 beat, 1/16 = a sixteenth of a
- * bar), and that is the assumption `arrangementLanes.ts` already makes with its `BEATS_PER_BAR = 4`: the lane derives
- * every beat position from it. So the table below is the note value read as a bar fraction, and nothing here invents a
- * second reading of "how long is a bar".
- *
- * All six are exact binary fractions, so a quantised position is exact too — no drift accumulates over a drag.
- */
-export const SNAP_BARS: Record<SnapValue, number> = {
-  "1/1": 1,
-  "1/2": 0.5,
-  "1/4": 0.25,
-  "1/8": 0.125,
-  "1/16": 0.0625,
-  "1/32": 0.03125,
-};
-
-/** The zoom step, applied on every press of − and +. The ends are the ruler's own exported bounds. */
+export const SNAP_BARS: Record<SnapValue, number> = { "1/1": 1, "1/2": 0.5, "1/4": 0.25, "1/8": 0.125, "1/16": 0.0625, "1/32": 0.03125 };
 const ZOOM_FACTOR = 1.5;
-
-/** ⭐ Stands in for a host that has no engine yet, so the MIDI hook is called unconditionally and plays into nothing. */
 const noEngineRef: React.MutableRefObject<AudioEngine | null> = { current: null };
-
 export interface ArrangementViewV2Props {
   songId: string;
-  /** Starting a capture, injected so the view needs no microphone to be rendered — the same seam the capture itself uses. */
   capture: () => Promise<CaptureOutcome>;
-  /**
-   * ⭐ **The project this view is showing, when one was stored.**
-   *
-   * It is an **initial** value and not a controlled one, on purpose: every edit below is a pure function over the
-   * arrangement in state, and threading the arrangement back out through a prop would mean this view could be rendered
-   * mid-drag from a value a slower writer still believes in. The host replaces the project by **re-keying this
-   * component** (`key={projectId}`) when it loads another one — which is the same mechanism React already uses for
-   * "this is a different thing now", rather than a second one invented here.
-   *
-   * Absent means the host stores nothing, which is how every criterion that renders this view on its own keeps working:
-   * the chooser is shown, and an arrangement created from it lives in this component's state exactly as before.
-   */
   initialArrangement?: ArrangementV2;
-  /**
-   * ⭐ **Every change to the arrangement, reported so the host can store it** — and the reason this file needed no
-   * rewriting: the view still owns the arrangement while it is open, and this says when it changed.
-   *
-   * ⚠️ **A report, not a write.** Persistence, its debounce and its degradation reporting belong to the storage layer;
-   * a view that wrote to IndexedDB would be a second saver, and the studio's own history says where that ends.
-   */
   onArrangementChange?: (arrangement: ArrangementV2) => void;
-  /**
-   * ⭐ **The project the chooser just created, and the name the panel decided for it** — the one moment a name exists
-   * and an arrangement exists at the same time.
-   *
-   * Absent for a host that stores nothing, which is why it is optional: the arrangement is then held exactly as it was
-   * before this change, and every existing criterion that renders this view keeps working untouched.
-   */
   onCreateProject?: (name: string, arrangement: ArrangementV2) => void;
-  /**
-   * ⭐ **Why a stored project could not be read**, when one could not. Shown above the chooser rather than swallowed —
-   * the alternative is a person looking at a New Project screen while their work sits unreadable in storage.
-   */
   loadProblem?: string;
-  /** The bar the transport is on; the take selector marks what would be heard there. */
   bar?: number;
-  /**
-   * ⭐ The engine, injected — `playAudioLanes` with the app's context and destination in the application, a fake in a criterion.
-   *
-   * Optional on purpose: the view can be rendered and judged **before** the engine is wired, so the interface work and the audio wiring are not one indivisible change. When it is absent the play button says so
-   * rather than pretending to play.
-   */
   player?: ArrangementPlayer;
-  /**
-   * The instruments a sampler track may play, injected like `player` and `capture` — the view needs no catalogue to be rendered or judged, and the application decides where the list comes from.
-   */
   instruments?: readonly InstrumentChoice[];
-  /**
-   * Where the playhead is, in bars — **the static position, for a host that has no live transport to follow.**
-   *
-   * **Separate from `bar` on purpose, and that is the point of the brief's §8 item 4**: Bitwig's manual draws a
-   * Global Playhead and a Play Start Marker as two indicators, and folding "where playback is" into "where a play
-   * begins" is exactly the conflation that model exists to avoid. Absent means bar 0 — the picture a fresh
-   * arrangement should show — not "hide the playhead".
-   *
-   * ⭐ **When `player.transport` exists, the live position supersedes this and the prop is only the first paint.** It has to work that way rather than arriving as a fresh `playheadBar` each step: a step is a sixteenth of a beat, and
-   * re-rendering this route sixteen times a second over a bar number is the main-thread work `playheadBus.ts` says the studio removed. The live path therefore writes the position into the DOM, which is also what makes the prop still
-   * the honest answer for a host that only has a fixed position to show.
-   */
   playheadBar?: number;
-  /**
-   * ⭐ **The onboarding's request to start playing once the engine exists**, and the acknowledgement that retires it.
-   *
-   * These arrive from `App` the same way they used to reach the studio: `StudioView` consumed them where the engine and the
-   * transport both exist, and on this route that place is here — this view owns the player and its transport, and it is
-   * deliberately renderable with `player` absent, so `ready` is simply whether the player is there yet.
-   */
   initialAutoPlay?: boolean;
   onClearInitialAutoPlay?: () => void;
-  /**
-   * ⭐ **The project's song, when the host holds one**: the sections and the chain, so a `.groove` exported from this route
-   * carries the structure the person is looking at (third evaluation F09/§6). A view that renders the arrangement without
-   * a song store simply does not pass it, and the file then carries no `song` field.
-   */
   currentSong?: () => { chain: string[]; sections: unknown[] } | undefined;
-  /**
-   * ⭐ **The engine's ref, when the host has one.** Optional for the reason `player` is: this view renders and is judged
-   * without an engine, and the MIDI input needs the ref rather than the value — a device event arrives after the render that
-   * subscribed, so reading `engineRef.current` at that moment is the difference between playing a note and playing a stale
-   * engine.
-   */
   engineRef?: React.MutableRefObject<AudioEngine | null>;
-  /**
-   * ⭐ **The help opener, when the host has one.** `App` owns the help panel and hands the opener to every surface; this view's
-   * toolbar is its own rather than the shared `Toolbar`, so it needs the entry wired here rather than inherited.
-   */
   onOpenHelp?: (chapterId?: string) => void;
-  /**
-   * ⭐ **Where the loop brace goes, in the transport's own unit — steps, half-open `[start, end)`.**
-   *
-   * A function rather than the engine itself, for the reason `player` is a seam: this view can be rendered and judged
-   * with no audio at all, and a host that has no transport simply does not pass one — every existing criterion
-   * therefore keeps the behaviour it had (the brace moves, nothing is called), and the prop being absent is the same
-   * fact as "there is no engine to loop".
-   *
-   * ⚠️ **Not bars.** The brace is stored in bars (`data/arrangementLoop`), the engine counts steps
-   * (`AudioEngine.setLoopRange` is compared against the scheduler's own step index), and the conversion between them
-   * is `features/arrangement/loopSteps.ts`'s whole job. The name says the unit because that is the one thing a caller
-   * cannot see from the type: `[number, number]` looks the same in both.
-   *
-   * `null` means "no loop", which is also how the transport is told that the brace was switched off.
-   */
   setTransportLoopRange?: (range: [number, number] | null) => void;
-  /**
-   * ⭐ **Where the transport's own position goes, in steps — the seek a ruler click means.**
-   *
-   * The ruler draws `<button aria-label="跳到第 4 小节">` with `cursor: pointer`, and until this prop existed the
-   * click moved a **decorative** play-start marker and nothing else: `AudioEngine` had no way to be told a position,
-   * so the transport started at bar 1 however the ruler was clicked (measured in `/var/tmp/uxaudit/seek3.json`).
-   * The engine gained `seek(step)` for exactly this call, and this is its only caller.
-   *
-   * **The unit is the engine's** — steps of the compiled pattern, the same one `setTransportLoopRange` is in — and the
-   * conversion is this view's, because this view is the one that knows `stepsPerBarFor(arrangement.timeSignature)`.
-   *
-   * ⚠️ **Nothing about the recorded lanes here.** This moves the transport; the sampler half is told by
-   * `player.pause()`, which is the only seam that carries a step to it (see {@link onRulerSelect}).
-   *
-   * **It returns where the transport landed**, because the engine clamps a seek to the pattern it actually holds and
-   * the ruler can draw bars that pattern does not have (a template-created arrangement states no `bars`, so the ruler
-   * reads eight and the compile answers one). The view draws the play-start marker from the landing, so an
-   * out-of-range click shows the position the transport really got rather than the one it asked for.
-   */
   seekTransport?: (step: number) => number | undefined;
 }
-
-/**
- * ⭐ **A labelled divider between the toolbar's clusters.**
- *
- * The owner's report was that "the buttons above are incomprehensible": each control did say what it does
- * ("Ramp velocity", "Quantise lengths"), but nothing said which family it belonged to, so five edit verbs, the
- * form buttons, the transport and the click track read as one flat row of 36 controls. This is the smallest
- * thing that answers it — a hairline and a 9 px word at each boundary — and it is `aria-hidden`, because the
- * groups are a reading aid for the eye: the controls inside carry their own accessible names.
- */
 function ToolbarDivider({ label }: { label: string }) {
   return (
     <span aria-hidden="true" data-toolbar-divider={label} className="mx-1 flex shrink-0 items-center gap-1.5 self-stretch">
@@ -339,81 +119,19 @@ function ToolbarDivider({ label }: { label: string }) {
     </span>
   );
 }
-
 export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, player, instruments, playheadBar, initialArrangement, onArrangementChange, onCreateProject, loadProblem, setTransportLoopRange, seekTransport, initialAutoPlay, onClearInitialAutoPlay, engineRef , onOpenHelp }: ArrangementViewV2Props) {
   const { t, isZh } = useLanguage();
-
-  /**
-   * ⭐ **The interface-density setting has to be mounted somewhere on every surface.** It writes `data-density` on `<html>` rather
-   * than holding React state, so a surface that never calls it leaves the attribute unwritten and the setting silently does
-   * nothing there. The studio called it; this is the arrangement surface taking over that duty.
-   */
   useDensityPreference();
-
-  /**
-   * ⭐ **A new project starts by choosing what it is** — which is Logic's `Choose a Project`, and the owner's "there is no good new-project entry". `undefined` means the choice has not been made, and the panel is
-   * what the route shows until it is; only then is there an arrangement to edit.
-   */
-  /**
-   * ⭐ **`choosing`, not an optional arrangement** — and the difference is not stylistic. An `ArrangementV2 | undefined` cannot be narrowed inside the hooks, so every callback would need a guard whose absence is a
-   * runtime bug rather than a type error. A separate flag keeps the arrangement always valid, so "no arrangement yet" is a thing the component *says* rather than a thing it must remember to check.
-   *
-   * ⭐ **And it starts `false` when a project was handed in**: a stored project has already been chosen, so nothing
-   * should ask again. That single line is what makes "refresh, and the arrangement is still there" true rather than a
-   * chooser drawn over the work that was being restored.
-   */
   const [choosing, setChoosing] = useState(initialArrangement === undefined);
   const [arrangement, setArrangement] = useState<ArrangementV2>(() => initialArrangement ?? createArrangementFromTemplate(songId, undefined, "synth"));
-  /**
-   * ⭐ **The arrangement's history, sitting between every edit and the state it edits.**
-   *
-   * `src/data/arrangementHistory.ts` holds the model and the reason for it (an action stack built out of this project's
-   * pure edits, with §28's citations); `useArrangementHistory` is the React binding. **What matters here is that no
-   * call site below writes the arrangement directly**: each one builds the command for what it is about to do and hands
-   * it to `commit`, which is what makes "every edit in this view is undoable" a property of the wiring rather than a
-   * promise each handler has to keep.
-   *
-   * ⚠️ **The two exceptions are deliberate and named**, because a rule with silent exceptions is not a rule: the
-   * chooser's `Create` and the file entries' import both **replace the arrangement wholesale**, and both are the "first
-   * action" every product in §28 treats as un-undoable — Ableton says it outright: "Creating or opening a Set is
-   * treated as the first action in the Undo History and therefore cannot be undone". They still go through
-   * `setArrangement`, so the persistence effect sees them exactly as it sees everything else.
-   */
   const { commit, undo: undoEdit, redo: redoEdit, canUndo, canRedo, undoAction, redoAction } = useArrangementHistory(arrangement, setArrangement);
   const [selectedTrackId, setSelectedTrackId] = useState<string | undefined>(undefined);
-  /**
-   * ⭐ **The lane the preset list saves from and applies to: the selected one, when it is a synth.**
-   *
-   * It used to be the first synth lane, because nothing selected a track — the name control does now, so the list follows
-   * the person's choice. The fallback is kept rather than dropped: with nothing selected, a list anchored on nothing would
-   * be a control that cannot act, and the first synth lane is a defensible default that the label names out loud.
-   */
-  /**
-   * ⭐ **The tempo map's commit, handed to the editor so the control itself stays pure.** It returns nothing when the model
-   * refuses the pair, which is why the editor keeps a draft: a rejected value must not be left looking accepted.
-   */
-  /**
-   * ⭐ **The audition yard, created lazily and torn down with the view.**
-   *
-   * Lazily because it costs a GS-1 host, and disposed on unmount because a worklet-backed voice left running is a leak the
-   * next preview would pay for. It is keyed to the engine's own context and master destination — the *engine's*, so a
-   * preview is audible, and a **separate pool**, so it is never the voice a lane is playing through.
-   */
   const previewRef = useRef<{ play: (code: string) => Promise<{ sounded: boolean; problem?: string }>; stop: () => void; dispose: () => void } | null>(null);
   const [previewProblem, setPreviewProblem] = useState<string | undefined>(undefined);
   useEffect(() => {
-    // An engine torn down (or not yet wired) must not keep a yard alive against a dead context.
     const context = engineRef?.current?.audioContext ?? null;
     const dest = engineRef?.current?.musicDestination ?? null;
     if (context === null || dest === null) return undefined;
-    /**
-     * ⭐ **`genreId: null` and an explicit role, because the preview is not a lane.**
-     *
-     * A genre re-voices a lane through `GENRE_GS1_PATCH_OVERRIDES`, which is right for a track playing in a genre and wrong
-     * here: a factory preset is a **sound**, and a person auditioning `bladerunner` wants to hear `bladerunner`. The role is
-     * stated because voicing depends on it — `planGs1Notes` resolves through `resolveGs1Lane(role, …)` — and `lead` is the
-     * role a single auditioned note reads as.
-     */
     const yard = new Gs1PresetPreview({ context, dest, role: "lead", genreId: null });
     previewRef.current = yard;
     return () => {
@@ -421,11 +139,9 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
       yard.dispose();
     };
   }, [engineRef]);
-
   const onAuditionPreset = useCallback((preset: { shareCode: string }) => {
     const yard = previewRef.current;
     if (yard === null) {
-      // Said rather than silent: a ▷ that does nothing is the control this project refuses.
       setPreviewProblem(t("user_preset_audition_failed"));
       return;
     }
@@ -434,7 +150,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
       if (!outcome.sounded) setPreviewProblem(outcome.problem ?? t("user_preset_audition_failed"));
     });
   }, [t]);
-
   const onTempoMapChange = useCallback(
     (before: readonly { atBar: number; bpm: number; curve?: "jump" | "linear" }[], after: readonly { atBar: number; bpm: number; curve?: "jump" | "linear" }[]) => {
       const command = setArrangementTempoMapCommand(before, after);
@@ -443,12 +158,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
     },
     [commit]
   );
-
-  /**
-   * ⭐ **The folders this track may join: every folder track except itself and its own descendants.** A cycle would make
-   * `depthOf` recurse forever behind its `seen` guard and hide a track behind a fold that cannot open, so the list is
-   * computed rather than trusted — the same reason the control is a closed list.
-   */
   const folderOptionsFor = useCallback(
     (track: { id: string; parentId?: string }): { id: string; name: string }[] => {
       const forbidden = new Set<string>([track.id]);
@@ -468,17 +177,11 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
     },
     [arrangement.tracks]
   );
-
   const userPresetTrack = useMemo(() => {
     const chosen = selectedTrackId === undefined ? undefined : arrangement.tracks.find((row) => row.id === selectedTrackId);
     if (chosen?.kind === "synth") return chosen;
     return arrangement.tracks.find((track) => track.kind === "synth");
   }, [arrangement.tracks, selectedTrackId]);
-  /**
-   * ⭐ **The device's preset library, loaded once and refreshed after each edit.** It is not part of the arrangement, so it
-   * has its own state: writing it must not mark the project dirty or enter the undo stack, and a preset made in one project
-   * is there in the next.
-   */
   const [devicePresets, setDevicePresets] = useState<UserPreset[]>([]);
   useEffect(() => {
     let live = true;
@@ -492,46 +195,17 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
       live = false;
     };
   }, []);
-  /**
-   * Which tracks show their level curve. Per track and local to this surface, because "I am looking at this curve" is a
-   * fact about the session on screen rather than about the song — the same reason the selection above is not in the model.
-   */
   const [openAutomationFor, setOpenAutomationFor] = useState<string[]>([]);
-  /** ⭐ Which field each open lane draws. Local view state, like `openAutomationFor`: it is about the session on screen. */
   const [automationParameterFor, setAutomationParameterFor] = useState<Record<string, string>>({});
-  /** ⭐ **What the roll has marked.** The roll owns the mark; the toolbar acts on it, so the view keeps a copy. */
   const [rollSelection, setRollSelection] = useState<readonly { pitch: number; startBeats: number }[]>([]);
-  /** ⭐ The interval the transpose buttons move a marked span by. */
   const [semitones, setSemitones] = useState(12);
-  /**
-   * ⭐ **Which bar the strips show, which is not the transport's bar.** `bar` above is where the transport is in the underlying song and is what the take selector marks; this is a view choice — which sixteen squares a row draws. They are separate because an arrangement of eight bars still
-   * has one transport, and a person looking at bar three has not thereby moved the playhead.
-   */
   const [stripBar, setStripBar] = useState(0);
-  /**
-   * ⭐ **Which editor is open.** Logic puts Piano Roll, Score and Smart Tempo behind tabs because they are three ways of looking at one performance, and switching between them must not move anything. Two of them here: the roll writes, the score reads.
-   *
-   * The tabs sit at the **right of the global toolbar** because that is where Cubase and Logic put the editor's view
-   * switch, and the brief keeps them out of the mode space: switching a tab is a change of *reading*, not a change of
-   * tool, and it moves neither the playhead nor the scroll position.
-   */
   const [editor, setEditor] = useState<"roll" | "score">("roll");
-  /** The zoom, in pixels per bar — **one number shared by the ruler and the lanes**, so bar 5 cannot sit above beat 3. */
   const [pixelsPerBar, setPixelsPerBar] = useState(DEFAULT_PX_PER_BAR);
-  /** The visible snap value and whether snapping is actually on. Two facts, two pieces of state. */
   const [snap, setSnap] = useState<SnapValue>(DEFAULT_SNAP);
-  // ⭐ The track the two editing actions act on: the selected one, or the first that carries notes.
   const editableTrackId =
     selectedTrackId ??
     arrangement.tracks.find((track) => (arrangement.notesByTrack?.[track.id]?.length ?? 0) > 0)?.id;
-  /**
-   * ⭐ **Where the slider starts**: the velocity of the first note in the roll's selection (or the default the new-note
-   * slider uses). Derived at render rather than stored, so the control cannot disagree with the music.
-   */
-  /**
-   * ⭐ **One setter for both controls.** The panel's toolbar slider and the roll's own one call this, so a change is one
-   * command path (per note, each carrying that note's previous value) and the duplication budget has nothing to catch.
-   */
   const setSelectionVelocity = (velocity: number) => {
     if (editableTrackId === undefined || rollSelection.length === 0) return;
     for (const mark of rollSelection) {
@@ -541,7 +215,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
       commit(setTrackNoteVelocityCommand(editableTrackId, mark, before, velocity));
     }
   };
-
   const selectionVelocity = (() => {
     const first = rollSelection[0];
     if (editableTrackId === undefined || first === undefined) return 100;
@@ -551,45 +224,13 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
     return note?.velocity ?? 100;
   })();
   const [snapOn, setSnapOn] = useState(true);
-  /**
-   * The loop brace. `undefined` is "no loop", which is the state Live starts in; the toolbar's Loop button turns one
-   * on at the bar the view is looking at rather than at bar 1, because the bar on screen is the bar the user means.
-   */
   const [loopRange, setLoopRange] = useState<LoopRange | undefined>(undefined);
-
-  /**
-   * ⭐ **Two switches that belong to the performance, not to the work.** The studio played a metronome and counted in before it
-   * started, and the engine still supports both -- `setMetronome` and `setCountIn` are on it, under its own "Metronome, Count-In
-   * and Loop Region" heading. Nothing on this surface ever turned them on, so the manual documented a feature the code could not
-   * reach. They live here rather than on the arrangement, because a click track is not part of the piece.
-   */
-
-  /**
-   * ⭐ **The Euclidean rhythm the button will write, as a pulse count.** The generator itself is a pure function the studio used
-   * from its own overlay; that overlay went with the view, while the function stayed. This is the arrangement-side shape of the
-   * same idea: the rhythm becomes notes on the selected track rather than switches in a step grid.
-   */
   const [euclideanPulses, setEuclideanPulses] = useState(3);
-
-  /**
-   * ⭐ **The master rack, read rather than assumed.** The engine exposes four setters over the rack it builds, and the studio drove
-   * them from a panel the v1 deletion took with it. This reads the rack's own state when the engine arrives and pushes the whole
-   * record back on every change, so what the buttons show is what the rack holds -- a genre override that changed it is not hidden.
-   */
   const [fxState, setFxState] = useState<EffectsRackState | undefined>(undefined);
   useEffect(() => {
     const rack = engineRef?.current?.getMasterFxRack();
     if (rack) setFxState(rack.getState());
   }, [engineRef, player]);
-
-  /**
-   * ⭐ **The master rack's seven continuous parameters, written the way the four switches are.**
-   *
-   * The engine exposes one setter per block (`setMasterFilter`, `setMasterSaturation`, `setMasterChorus`, `setMasterBitcrusher`), and each
-   * takes the values of its own block, so a patch has to push every block's current values rather than only the one that changed. That is why
-   * this writes all four: it is the same contract `toggleFx` keeps. The studio's toolbar carried four sliders and a filter-type select for
-   * these; they went with the toolbar, and the rack's own switches were left saying "Parameters come after". This is that sentence.
-   */
   const patchEffectsRack = useCallback(
     (patch: Partial<EffectsRackState>) => {
       const current = fxState ?? DEFAULT_FX_STATE;
@@ -600,24 +241,12 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         engineNow.setMasterSaturation(next.saturationEnabled, next.saturationDrive);
         engineNow.setMasterChorus(next.chorusEnabled, next.chorusMix, next.chorusRate);
         engineNow.setMasterBitcrusher(next.bitcrusherEnabled, next.bitDepth);
-        /**
-         * ⭐ **And stored on the arrangement, not only pushed at the engine.** The engine's rack is current state; a
-         * genre change (or a reload) rewrites it from the genre's profile, so a value that lived only there would come
-         * back different. Storing it is what makes the interface's rack an arrangement decision — the same place MCP
-         * writes, so the two paths cannot disagree.
-         *
-         * Merged, not replaced: this callback knows only the stage that changed, and replacing the block would drop the
-         * reverb or delay the same arrangement had set.
-         */
-        engineNow.setEffectsOverrides(
-          mergeEffectsOverrides(engineNow.getEffectsOverrides(), { rack: { ...next } })
-        );
+        engineNow.setEffectsOverrides(mergeEffectsOverrides(engineNow.getEffectsOverrides(), { rack: { ...next } }));
       }
       setFxState(next);
     },
     [engineRef, fxState]
   );
-
   const toggleFx = useCallback(
     (key: "filterEnabled" | "saturationEnabled" | "chorusEnabled" | "bitcrusherEnabled") => {
       const engineNow = engineRef?.current;
@@ -632,102 +261,37 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
     },
     [engineRef, fxState]
   );
-  /**
-   * The play-start marker, in bars. Clicking the ruler sets it — Bitwig's "single click in the upper ruler sets the play start".
-   *
-   * ⭐ **And it is now a marker of something real**: see `onRulerSelect` below, which moves the transport to the same bar.
-   */
   const [playStartBar, setPlayStartBar] = useState(0);
-  /** Which row's instrument library is open. One at a time: two panels would make the header column jump height. */
   const [openLibraryFor, setOpenLibraryFor] = useState<string | undefined>(undefined);
-  /** What the last play reported — **zero is shown, not hidden**: "nothing was planned" is a fact a user should see rather than a silent no-op. */
   const [played, setPlayed] = useState<number | undefined>(undefined);
-  /**
-   * ⭐ **The other half of the reading** (finding F13): how many notes the arrangement actually holds. The two numbers
-   * differ for a good reason — several notes can share one step — and showing both is what stops the difference from being
-   * read as notes that went missing.
-   */
   const noteEventCount = useMemo(
     () => Object.values(arrangement.notesByTrack ?? {}).reduce((total, notes) => total + notes.length, 0),
     [arrangement.notesByTrack]
   );
-  /** Why nothing played, when nothing did — the engine can be unreachable or its instrument unresolvable, and both are answers rather than silence. */
   const [playProblem, setPlayProblem] = useState<string | undefined>(undefined);
-  /**
-   * ⭐ **The window between the press and the transport.** `playArrangementV2` awaits its preparation -- the catalogue, the
-   * sample loads, the engine standing its synthesisers down -- and that wait is real: it is seconds on a cold catalogue, and a
-   * Play button that says nothing for seconds is the silent control this workstream keeps removing.
-   *
-   * It reports that a wait is happening and not a percentage: the arrangement's preparation reports its progress to the studio's
-   * loader, not to this view, and a bar that could not move would be a claim this surface cannot support.
-   */
   const [preparing, setPreparing] = useState(false);
-  /**
-   * ⭐ **A device event is a performance, not an edit.** Web MIDI and the computer keyboard play through the engine without
-   * touching the arrangement, which is what the studio did and what a person plugging in a keyboard expects. The host passes its
-   * engine ref; a view rendered without one -- a criterion, or the gate before a tap -- still calls the hook, because React has no
-   * conditional hooks, and plays into nothing.
-   */
   const [midiNotice, setMidiNotice] = useState<string | undefined>(undefined);
   const midiPattern = useMemo(
     () => compileArrangementToPattern(arrangement, arrangement.notesByTrack ?? {}),
     [arrangement]
   );
-  useMidiInput({
-    pattern: midiPattern,
-    engineRef: engineRef ?? noEngineRef,
-    isZh,
-    showToast: setMidiNotice,
-    isKeyboardMode: true,
-  });
-  /**
-   * ⭐ **Whether the work is safe, read from the store that does the writing.** The arrangement saves automatically, so the
-   * interface owes the person one fact it never stated: that a change has landed. The status and its subscription already
-   * existed in `projectDb`; the component that renders them already existed too, and this is the entry that was missing.
-   */
+  useMidiInput({ pattern: midiPattern, engineRef: engineRef ?? noEngineRef, isZh, showToast: setMidiNotice, isKeyboardMode: true });
   const saveStatus = useSyncExternalStore(subscribeArrangementSaveStatus, getArrangementSaveStatusSnapshot);
-
   const bars = arrangement.bars ?? 8;
   const headerBars = arrangement.tracks.length === 0 ? 0 : bars;
   const laneWidth = Math.max(1, headerBars) * pixelsPerBar;
-
-  /**
-   * ⭐ **The two readings the inverses need.**
-   *
-   * An action stack is only as good as what it knows about the value an edit displaced: undoing a gain change needs the
-   * gain that was there, undoing a note removal needs the note. Both are read **from the arrangement on screen** rather
-   * than from a copy kept alongside it — which is the arrangement this whole change is built on, and the reason there is
-   * still exactly one place the arrangement lives.
-   */
   const trackFor = (trackId: string) => arrangement.tracks.find((candidate) => candidate.id === trackId);
   const noteFor = (trackId: string, at: { pitch: number; startBeats: number }) =>
     (arrangement.notesByTrack?.[trackId] ?? []).find((note) => note.pitch === at.pitch && note.startBeats === at.startBeats);
-
   const onAddTrack = useCallback(
     (kind: TrackKindV2, name: string) => {
       const command = addTrackCommand(kind, name);
       commit(command);
-      /**
-       * The new track becomes the selected one: a track you just created is the track you meant to act on.
-       *
-       * ⭐ **Read off the command, not off a re-render.** The id is minted inside the edit, and a `useEffect` that
-       * waited for the next arrangement would select the track one frame after the person pressed — which is long
-       * enough for a second press to land on the wrong one.
-       */
       setSelectedTrackId(command.addedTrackId);
     },
     [commit]
   );
-
   const selected = useMemo(() => arrangement.tracks.find((track) => track.id === selectedTrackId), [arrangement, selectedTrackId]);
-
-  /**
-   * ⭐ **The arrangement's way in and out** — the door this route shipped without.
-   *
-   * `scoreNotes` is what the Score tab is *reading* (the one `NoteEvent[]` the roll and the stave both draw), so the
-   * MusicXML export writes the notes on screen rather than a second reading of the model. The hook owns the sentences
-   * and the busy flag; the toolbar and the score's header own the buttons.
-   */
   const scoreNotes = useMemo(() => (selected ? (arrangement.notesByTrack?.[selected.id] ?? []) : []), [arrangement, selected]);
   const files = useArrangementFileActions({
     arrangement,
@@ -737,212 +301,48 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
     ...(selected ? { scoreTitle: selected.name } : {}),
     ...(currentSong === undefined ? {} : { currentSong }),
   });
-
-  /**
-   * The toolbar's Loop button.
-   *
-   * ⭐ It does not flip a boolean: a loop that is "on" with no range is a state the model cannot express and the
-   * ruler cannot draw, so switching it on **creates a range** at the bar the view is looking at. Switching it off
-   * removes the range, which is the only honest way to say "no loop".
-   */
   const toggleLoop = useCallback(() => {
     setLoopRange((current) => (current ? undefined : loopRangeAt(bars, stripBar)));
   }, [bars, stripBar]);
-
-  /**
-   * ⭐ **A finished region gesture, as one undo entry.**
-   *
-   * The lane reports the range a gesture displaced and the range it landed on, **once**, when the pointer comes up
-   * (`ArrangementLaneV2` holds the in-flight range itself). That is what makes a drag one press of ⌘Z: this stack has
-   * no coalescing, so an edit per pointer move would put forty entries under one gesture. `setTrackRegionCommand`
-   * carries both ranges, so the inverse is the same setter with the range that was there — and `setTrackRegion`
-   * returns the arrangement itself when the two normalise the same, which is how a drag that lands where it started
-   * records nothing at all.
-   */
   const onRegionChange = useCallback(
     (trackId: string, before: TrackRegion, after: TrackRegion) => {
       commit(setTrackRegionCommand(trackId, before, after));
     },
     [commit]
   );
-
-  /**
-   * ⭐ **The transport's own state, which the buttons report.**
-   *
-   * Two facts, two costs. Which button is lit changes twice a session, so it is React state. **Where the playhead is changes sixteen times a second, so it is not** — it is written into the two DOM nodes below, which is the rule
-   * `playheadBus.ts` records for the studio and the reason `ArrangementTransport` is a subscription rather than a value.
-   */
   const [playing, setPlaying] = useState(false);
-  /**
-   * ⭐ **The first-run hint, wired where the transport is.** `useFirstRunPrompt` retires itself once playback has happened, and the
-   * component is rendered unconditionally with a `visible` prop for the reason its own note gives: a conditional sibling in front of
-   * the lanes changes their position, and React responds by remounting them.
-   */
   const firstRunPrompt = useFirstRunPrompt({ isPlaying: playing });
-
-  /**
-   * ⭐ **The GS-1 setting, read from the shared hook rather than mirrored.** The studio kept one `useState` per surface, which is
-   * how the toolbar and the settings panel came to disagree; `useGs1Setting` subscribes to the module state the schedulers read
-   * and leaves the engine as the owner of the persisted value. The engine ref is optional here, so it is passed as it is.
-   */
   const [gs1Enabled, setGs1Enabled] = useGs1Setting(engineRef?.current ?? null);
-  /**
-   * ⭐ **Whether Stop would return the transport somewhere** — the fact its disabled state reports.
-   *
-   * It used to be `!playing`, which was right only while Pause *was* a stop: a real pause leaves the transport at a
-   * position, and a Stop disabled there is the same missing action the studio's Stop exists to restore. "There is
-   * something to return from" is `running || step > 0`, and it is derived from the same report the playhead is drawn
-   * from rather than from a second source that could disagree with it.
-   */
   const [hasPosition, setHasPosition] = useState(false);
   const playheadRef = useRef<HTMLSpanElement | null>(null);
   const positionRef = useRef<HTMLSpanElement | null>(null);
-  /**
-   * The last bar the transport reported, **kept in a ref and read at render time**.
-   *
-   * That read is the whole point: a re-render for any other reason (the running flag, the zoom) must not put the playhead back where the last React render thought it was. Without it a zoom change would rewind the picture to bar one and the next
-   * step would snap it forward again.
-   */
   const playheadBarRef = useRef(playheadBar ?? 0);
-
   const transport = player?.transport;
-  /** A transport we can actually follow. Absent means the prop above is the only position there is, which is how a host with no live transport still draws one. */
   const liveTransport = transport !== undefined;
-
-  /**
-   * ⭐ **How many of the engine's steps a bar holds**, read from the arrangement's own time signature rather than
-   * assumed to be sixteen: `stepsPerBarFor` is the function the compile already divides by, so the step the transport
-   * reports and the bar the ruler draws cannot disagree — which is the same reason the ruler and the lanes share one
-   * `pixelsPerBar`.
-   */
   const stepsPerBar = stepsPerBarFor(arrangement.timeSignature);
-
-  /**
-   * ⭐ **How long the pattern the transport will hold actually is — the number a seek has to be clamped against.**
-   *
-   * The engine cannot answer this before the first press: it learns its length from `setPattern`, which the player
-   * sends when a pass starts. The **view** can, because the compile is the same call the brace below already makes, and
-   * it is the compile's answer that matters rather than the ruler's — the two disagree for an arrangement that states
-   * no `bars` (the ruler falls back to eight, the compile to one), which is the disagreement
-   * `features/arrangement/loopSteps.ts` documents at length.
-   *
-   * Clamped here rather than only in the engine so the **marker can be drawn from a length this view knows**: a click
-   * on a bar past the pattern's end moves the transport to the last step that exists and the play-start triangle goes
-   * with it, instead of the triangle claiming bar six over a one-bar pattern.
-   *
-   * Nothing is compiled when there is no transport to seek (a view rendered as a picture, every existing criterion) —
-   * the same rule the brace's memo follows.
-   */
   const seekPatternSteps = useMemo(() => {
     if (seekTransport === undefined) return undefined;
     return midiPattern.totalSteps ?? midiPattern.tracks[0]?.steps.length ?? STEPS_PER_BAR;
   }, [seekTransport, midiPattern]);
-
-  /**
-   * ⭐ **The ruler click, which is a seek — the whole of the audit's hardest finding.**
-   *
-   * ## What it used to do
-   *
-   * Two `setState` calls and nothing else. The ruler draws a `<button>` whose name is 「跳到第 4 小节」 and whose
-   * cursor is a pointer, so the interface promised a move it could not make: measured on the live build
-   * (`/var/tmp/uxaudit/seek3.json`, load 18.4), the click moved `arrangement-play-start` from x 245 to 629 while
-   * `arrangement-position` stayed `1.1` and all sixteen sampled steps after the next Play were `1.1…1.4`. Ableton's
-   * arrangement view states the contract this was pretending to honour — *"You can click anywhere within a track to
-   * move the insert marker and set a new play position"* — so this was one step in a DAW and **no** steps here.
-   *
-   * ## The three things a click now does, and why each is needed
-   *
-   * 1. **The view's own two facts** (which strip of bars is shown, where the play-start triangle is drawn). Unchanged.
-   * 2. **The transport is moved to the same bar**, in the engine's unit: `seekTransport(next * stepsPerBar)`, clamped
-   *    to `seekPatternSteps`. `stepsPerBar` is the shared number above, so bar *N* here is the same step the playhead
-   *    and the brace mean by bar *N* — `loopSteps.ts`'s own reading, applied to the one other caller of it — and the
-   *    clamp is the compile's own length for the same reason the brace's is.
-   * 3. ⭐ **The player is told, by `pause()` — and without this the seek is a lie for every recorded lane.**
-   *
-   *    `playerFromEngine.play` holds its own idea of where a pass starts (`pausedAtStep`) and, when it has none,
-   *    **stops the engine first** — which is `currentStep = 0` — and then re-plans the sampler lanes from step 0. So a
-   *    bare `seek` would be wiped by the very press it was meant to affect, and the arrangement's recorded lanes would
-   *    sound the top of the piece while the engine played bar six: the §26 "locating loses the first beats" failure.
-   *    `pause()` is the seam that carries the step across (`pausedAtStep = engine.getCurrentStep()`, and the sampler
-   *    scheduler receives `{ fromStep }` on the play that follows), and its documented meaning — *hold the transport's
-   *    place, so the next play continues from there* — is exactly what setting a play position is. **Order matters**:
-   *    the seek is written first, so the step the player captures is the step the user clicked.
-   *
-   * ⚠️ **A click while the transport is running relocates and holds it**, rather than relocating mid-flight. That is
-   * deliberate and it is the honest limit of doing this without touching the recorded-lane scheduler: a pass that is
-   * already planned cannot be re-planned mid-flight, so continuing to play would leave the engine at bar six and the
-   * recordings on their old plan. Holding both halves at the same step is a smaller lie than a seek that only half
-   * happens.
-   *
-   * ⭐ **And the marker follows the landing, not the request.** `seek` answers with the step it clamped to, so a click
-   * on a bar the pattern does not reach leaves the triangle where the transport actually is. A marker drawn from the
-   * requested bar would be the same decorative triangle this change removes, one clamp further along.
-   */
   const onRulerSelect = useCallback(
     (next: number) => {
       setStripBar(next);
-      /**
-       * The bar the transport can actually reach: the ruler draws eight bars whatever the pattern holds, so a click
-       * past the end lands on the last step that exists rather than on a step the scheduler would wrap away.
-       */
       const limit = seekPatternSteps === undefined ? Number.POSITIVE_INFINITY : Math.max(0, seekPatternSteps - 1);
       const target = Math.min(next * stepsPerBar, limit);
       const landed = seekTransport?.(target);
-      /**
-       * The ruler click sets where a play will begin, which is Bitwig's gesture and why the play-start marker is here
-       * — and it is drawn from the transport's own answer when there is a transport to ask. No engine (a view rendered
-       * as a picture, every existing criterion) keeps the requested bar, which is exactly what it drew before.
-       */
       setPlayStartBar(Math.floor((landed ?? target) / stepsPerBar));
-      // And the half that owns the recorded lanes — see the note above; this is not an optional extra.
       player?.pause?.();
     },
     [stepsPerBar, seekPatternSteps, seekTransport, player]
   );
-
-  /**
-   * ⭐ **The brace, in the transport's unit — converted once, here, and stated in the one place both units meet.**
-   *
-   * The compile is asked for the length it will give the transport rather than the length the ruler draws, because
-   * the two answers differ for a file that states no `bars`: the ruler falls back to eight (`DEFAULT_REGION_BARS`) and
-   * the compile to one. `loopStepsFor` clamps to the compile's answer, so a brace past the end of the pattern cannot
-   * hand the scheduler a window it will sit in silently. The whole reading, unit included, is in
-   * `features/arrangement/loopSteps.ts`.
-   *
-   * Skipped entirely when there is no brace or no engine to tell: a view rendered without a transport must not pay for
-   * a compile it cannot use, and — more importantly — must not hand anyone a range.
-   */
   const transportLoopRange = useMemo(() => {
     if (setTransportLoopRange === undefined || loopRange === undefined) return null;
-    /**
-     * The compile always states the length, and the fallback below is only here because `SequencerPattern.totalSteps`
-     * is optional in the type: it is **the engine's own fallback, read off `setPattern`**, so the number this clamp
-     * uses and the number the transport will hold cannot be two different readings of "how long is the pattern".
-     */
     const patternSteps = midiPattern.totalSteps ?? midiPattern.tracks[0]?.steps.length ?? STEPS_PER_BAR;
     return loopStepsFor(loopRange, stepsPerBar, patternSteps);
   }, [setTransportLoopRange, loopRange, stepsPerBar, midiPattern]);
-
-  /**
-   * ⭐ **The brace changing is the transport being told, immediately — including when it changes to nothing.**
-   *
-   * An effect rather than a call inside `onChange`, because there are two ways the brace moves (the toolbar's toggle
-   * and `LoopBraceV2`'s own drag/keyboard, which both write `loopRange`) and a third way for it to become stale (the
-   * arrangement is edited underneath it). One effect on the converted value covers all of them, and an edit that
-   * shortens the pattern re-converts rather than leaving the transport looping a window that no longer exists.
-   *
-   * The transport applies it to the **running** scheduler, not only to the next play: `schedulerLoop` reads
-   * `this.loopRange` on every pass of its look-ahead loop, so a brace dragged during playback is in force within the
-   * look-ahead rather than needing a stop — and if the brace has moved past the playhead, the very next pass pulls it
-   * back into the window. That a loop region can be adjusted while the transport runs is the mainstream reading rather
-   * than an invention: Live's manual says of a clip's loop region that "it is possible to adjust the looping region
-   * during playback" (§10.7.3), and REAPER ships a preference for whether changing loop points also seeks playback. It
-   * is also what makes the brace a control rather than a label.
-   */
   useEffect(() => {
     setTransportLoopRange?.(transportLoopRange);
   }, [setTransportLoopRange, transportLoopRange]);
-
   useEffect(() => {
     if (transport === undefined) return;
     const apply = ({ step, playing: running }: ArrangementTransportState) => {
@@ -957,13 +357,10 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         readout.textContent = `${barNumber}.${beatNumber}`;
         readout.title = t("arrangement_position_value", { bar: String(barNumber), beat: String(beatNumber) });
       }
-      // Guarded, so sixteen calls a second do not become sixteen renders.
       setPlaying((current) => (current === running ? current : running));
-      // The other guarded fact: a stop is meaningful while the transport runs or holds a position it can return from.
       const returnable = running || step > 0;
       setHasPosition((current) => (current === returnable ? current : returnable));
     };
-    // The first paint reads rather than waits: a playhead that only appears on the next step is a playhead that is missing for as long as the transport is stopped.
     apply(transport.read());
     return transport.subscribe(apply);
     /**
@@ -971,70 +368,19 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
      * given another chance until the first step of a play. That is the difference between a readout that says bar one and a readout that says nothing at all.
      */
   }, [transport, pixelsPerBar, stepsPerBar, choosing, t]);
-
-  /**
-   * ⭐ **Every arrangement this view holds is reported, including the first one.**
-   *
-   * The first one matters as much as the others: a project restored from storage is reported again (the write is
-   * identical, so it is free), and a project created from the chooser is reported the moment it exists — which is
-   * "a new project saves itself" stated as one effect rather than as a special case in the create handler.
-   *
-   * ⚠️ The report is **the arrangement value**, not a "something changed" signal, because the writer needs the value
-   * and asking the writer to read it back is the round trip this avoids.
-   */
   const reportArrangement = onArrangementChange;
   useEffect(() => {
     if (reportArrangement === undefined) return;
     reportArrangement(arrangement);
   }, [arrangement, reportArrangement]);
-
-  /**
-   * ⭐ **Undo and redo, once, for both the buttons and the keys.**
-   *
-   * A second copy of "call the stack and say what happened" behind the keyboard is how a button and its shortcut start
-   * disagreeing. The announcement matters for the same reason it does in the studio: the buttons' `disabled` state is a
-   * *visual* answer, and a screen reader gets no pixels from it — so an empty history says so out loud rather than
-   * looking like a key that does not work, which is the defect this repository's U7 names.
-   */
   const handleUndo = useCallback(() => {
     announcer.announce(t(undoEdit() ? "transport_undo_done" : "transport_nothing_to_undo"));
   }, [undoEdit, t]);
-
   const handleRedo = useCallback(() => {
     announcer.announce(t(redoEdit() ? "transport_redo_done" : "transport_nothing_to_redo"));
   }, [redoEdit, t]);
-
-  /**
-   * ⭐ **`Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z`, on the arrangement route only — because this component is only mounted
-   * there.** The same reasoning `App.tsx` uses for the `?` popup's scope: a key that is advertised on a route where
-   * nothing listens is a promise the route cannot keep, and mounting the listener with the surface is what makes the
-   * advertisement true rather than merely intended. The studio's `useTransportShortcuts` is not extended for the same
-   * reason — the two surfaces have two functions with two histories, exactly as Cubase keeps a MixConsole history
-   * apart from the project's (`Alt/Opt+Z` vs `Ctrl+Z`).
-   *
-   * **Two guards, and each is a defect this repository already paid for:**
-   *
-   * 1. **A text-entry control keeps its own keys.** The project-name field is a browser input with its own undo stack;
-   *    stealing `Ctrl+Z` inside it would make the app's edit history move while the cursor is in a name, which is both
-   *    surprising and, in the studio's own words for this guard, "a focused control swallows transport keys only when
-   *    it is a text-entry control". The shape is copied from `useTransportShortcuts.isTextEntryTarget`, including the
-   *    `range` exemption, so the two surfaces cannot disagree about what a text field is.
-   * 2. **An open modal dialog wins.** `Esc`-dismissable dialogs own the keyboard while they are up (U-09), and undoing
-   *    an arrangement behind a modal would change a document the person cannot see.
-   *
-   * **Both Ctrl and Cmd are accepted on every platform** rather than the studio's `isMac ? meta : ctrl`, because the
-   * binding this fulfils is literally "Ctrl/Cmd+Z" and a web surface that ignores the other modifier is a key that
-   * works for some people and not others. `Ctrl/Cmd+Y` is accepted as well, which is the alias the studio's toolbar
-   * table already declares for redo.
-   */
   useEffect(() => {
     const isTextEntryTarget = (el: HTMLElement | null): boolean => {
-      /**
-       * ⚠️ **The target is not always an element.** A synthetic `keydown` dispatched on `window` (a criterion, or any
-       * caller that wants to drive the handler directly) arrives with `window` as its target, and `window` has no
-       * `closest` — so the studio's version of this guard, which the rest of it is copied from, throws there. A guard
-       * against stealing a keystroke must never be the thing that breaks the keystroke.
-       */
       if (!el || typeof el.closest !== "function") return false;
       if (el.isContentEditable) return true;
       const editableHost = el.closest<HTMLElement>("[contenteditable]");
@@ -1045,7 +391,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
       const type = (control as HTMLInputElement).type?.toLowerCase() || "text";
       return type !== "range";
     };
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (typeof document !== "undefined" && document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return;
@@ -1061,84 +406,35 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         handleRedo();
       }
     };
-
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleUndo, handleRedo]);
-
   const play = useCallback(async () => {
     if (player === undefined) return;
     setPreparing(true);
-
-    /**
-     * ⭐ **The window is re-stated on the press, not merely left where the effect put it.**
-     *
-     * Pressing Play is the moment the transport reads it: `AudioEngine.play` resumes the pattern at `loopRange[0]`
-     * and `schedulerLoop` wraps inside it. The effect above already keeps it current, so this is deliberately
-     * **idempotent** — it is here because the press is the one point where a caller can see the two facts together
-     * ("this arrangement, from this bar") and because the engine's pattern is replaced on every play
-     * (`playerFromEngine.play` calls `setPattern`), which is exactly when a window measured against the old pattern
-     * would be wrong. It is sent **before** the player starts the transport, never after.
-     */
     setTransportLoopRange?.(transportLoopRange);
-    // ⭐ The arrangement's own notes, not an empty map: they are content and they live with the tracks.
     const result = await playArrangementV2(arrangement, arrangement.notesByTrack ?? {}, player);
     setPreparing(false);
     setPlayed(result.planned);
-    /**
-     * ⭐ **A reason, shown.** The engine path answers with why when it cannot play — not ready, no transport, a
-     * sampler note no region covers — and an interface that discarded that would put the user back in front of a
-     * Play button that does nothing for no stated reason, which is the failure this whole workstream keeps removing.
-     */
     setPlayProblem(result.reason ?? result.problems?.join("; "));
-    // Heard as well as seen: the running flag below is a visual state, and a screen reader gets no pixels from it.
     if (result.reason === undefined) announcer.announce(t("transport_playback_started"));
   }, [arrangement, player, t, setTransportLoopRange, transportLoopRange]);
-
-  /**
-   * ⭐ **The onboarding's auto-play request, consumed where the engine and the transport both exist.**
-   *
-   * `StudioView` used to be that place, and this view is it on this route: it owns the player, so `ready` is simply whether the
-   * player is there yet — the view is deliberately renderable without one, and that is exactly the state the hook has to wait
-   * through rather than start into.
-   */
   useInitialAutoPlay({
     requested: Boolean(initialAutoPlay),
     ready: Boolean(player),
     play,
     onConsumed: () => onClearInitialAutoPlay?.(),
   });
-
   const stop = useCallback(() => {
     player?.stop?.();
-    // The report goes with it: once stopped, "planned N lane events" described a play that is over.
     setPlayed(undefined);
     setPlayProblem(undefined);
     announcer.announce(t("transport_playback_stopped"));
   }, [player, t]);
-
-  /**
-   * ⭐ **The second half of the toggle, which used to be `stop`.**
-   *
-   * The button above is labelled `arrangement_pause` and titled Pause while the transport runs, and it called `stop()` —
-   * so the label promised a pause and the press returned the playhead to the top, which is the owner's report
-   * ("the button says Pause and it jumps back to the top"). `pause()` holds the step, the playhead and the timecode, and
-   * the next play continues from them; **Stop** below is the control that means "back to the top", and it still does.
-   *
-   * The "planned N lane events" report is deliberately *not* cleared: that pass is not over, it is held, and the next
-   * press finishes it.
-   */
   const pause = useCallback(() => {
     player?.pause();
     announcer.announce(t("transport_playback_paused"));
   }, [player, t]);
-
-  /**
-   * ⭐ **Play is the studio's own Play/Pause toggle**, which is the project's convention for this control rather than an invention: `Toolbar.tsx` labels the same button with `toolbar_play`/`toolbar_pause` and swaps its fill, and
-   * `useTransportControls.handleTogglePlay` pauses the transport when it is already playing.
-   *
-   * The running state is read **from the transport, not from React**, so a press that lands while the engine is still awaiting `ctx.resume()` toggles the right way. React state is for the paint; the engine is the truth.
-   */
   const togglePlay = useCallback(() => {
     const running = player?.transport?.read().playing ?? playing;
     if (running) {
@@ -1147,12 +443,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
     }
     void play();
   }, [player, playing, play, pause]);
-
-  /**
-   * ⭐ **Writing a note is heard, through the engine's own audition** — the same seam the keyboard below the roll already uses, rather than a second synthesis path invented for the roll. `audition` resolves one note of one instrument through the SFZ path and sounds it at that note's rate; the roll reports a pitch and this sounds it, which is what keeps the roll a reading of the notes rather than a caller of the engine.
-   *
-   * **One preview at a time.** A click that lands on the next pitch replaces the last voice instead of stacking on it, so sliding a note up a scale is one note moving rather than a chord nobody asked for; the voice is released when the editor goes or another track is selected, because a preview that outlives its editor is a note nobody can stop.
-   */
   const auditioned = useRef<number | undefined>(undefined);
   const releaseAudition = useCallback(() => {
     const midi = auditioned.current;
@@ -1160,8 +450,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
     if (midi !== undefined) player?.releaseNote?.({ midi, trackId: selectedTrackId });
   }, [player, selectedTrackId]);
   useEffect(() => releaseAudition, [releaseAudition]);
-
-  // ⭐ The early return sits **after every hook**, because a conditional hook changes their order: the first version of this had it above `useCallback` and produced six type errors, whose real content was a React bug.
   if (choosing) {
     return (
       <div className="flex flex-col gap-2">
@@ -1180,10 +468,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         )}
         <NewProjectPanelV2
           onCreate={async (templateId, blankKind, name, genreId) => {
-            // ⭐ The panel reports the choice; **what an arrangement is made of** is `createArrangementFromTemplate`'s business, including the default track a blank project still gets.
-            // ⭐ **A chosen genre decides the content.** The genre's arranged pattern is projected into an arrangement —
-            // the same two steps the protocol creator uses — and a template is only the fallback when no genre is chosen.
-            // The record is fetched here rather than imported, so the landing surface does not carry every genre chunk.
             const chosenGenre = genreId === undefined ? undefined : await loadGenre(genreId);
             const created = chosenGenre
               ? arrangementSeededFromGenre(songId, chosenGenre)
@@ -1191,43 +475,18 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             setArrangement(created);
             setSelectedTrackId(undefined);
             setChoosing(false);
-            /**
-             * ⭐ **The host is told what was created, with the name the panel decided** — and this is the only path that
-             * can name it, because the name exists nowhere else by the time the arrangement is on screen. A host that
-             * stores nothing (`onCreateProject` absent, which is how the arrangement's own criteria render this) simply
-             * does not get the report.
-             */
             onCreateProject?.(name, created);
           }}
         />
       </div>
     );
   }
-
-  /** A transport button. 44 px tall like everything else in the bar: the arrangement is a phone surface too. */
-  /**
-   * ⭐ **A button says it is a button when the pointer is on it** (fourth evaluation, P2-1: measured `backgroundColor`
-   * unchanged on hover, so the surface gave no feedback at all). The tint is the surface token the rest of the editor
-   * already uses for hover, and `transition-colors` makes it read as feedback rather than a jump.
-   */
   const toolButton =
     "h-11 shrink-0 rounded border border-[rgb(var(--d-line))] px-2 text-xs text-text transition-colors hover:border-[rgb(var(--d-accent))]/60 hover:bg-white/5 disabled:opacity-50";
-  /**
-   * ⭐ The same button while the transport is running, in the project's own active-control idiom: the accent as the
-   * fill and `--d-on-accent` as the ink — exactly the pair the editor tabs and the Loop/Snap switches use, so the
-   * transport lights up the way every other lit control on this surface does rather than in a colour of its own.
-   */
   const toolButtonActive =
     "h-11 shrink-0 rounded border border-[rgb(var(--d-accent))] bg-[rgb(var(--d-accent))] px-2 text-xs font-bold text-[rgb(var(--d-on-accent))] disabled:opacity-50";
-  /**
-   * Undo and Redo carry a glyph rather than a word, so they get their own square from the same tokens as `toolButton`:
-   * 44 px like everything else in this bar, and **the same `disabled:opacity-50` the other controls here use** rather
-   * than a colour of its own. No new palette value is introduced, which is also why the skin gates have nothing new to
-   * measure.
-   */
   const toolButtonIcon =
     "flex h-11 w-11 shrink-0 items-center justify-center rounded border border-[rgb(var(--d-line))] text-text disabled:opacity-50";
-
   return (
     <div data-testid="arrangement-view-v2" className="flex flex-col gap-2 p-2 text-text">
       {/**
@@ -1248,13 +507,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         * sits directly above Play, which is where it points.
         */}
       <FirstRunPrompt visible={firstRunPrompt.visible} onDismiss={firstRunPrompt.dismiss} />
-      <div
-        data-testid="arrangement-toolbar"
-        role="toolbar"
-        aria-label={t("arrangement_toolbar_label")}
-        className="flex flex-wrap items-center gap-1"
-        style={{ minHeight: "var(--arr-toolbar-h)" }}
-      >
+      <div data-testid="arrangement-toolbar" role="toolbar" aria-label={t("arrangement_toolbar_label")} className="flex flex-wrap items-center gap-1" style={{ minHeight: "var(--arr-toolbar-h)" }}>
         {/**
           * ⭐ **The two editing actions the studio's grid had.** A ramp is craft and a quantiser is time-keeping. Both act on
           * the selected track, or on the first track that actually carries notes, so an arrangement with music in it is never
@@ -1269,8 +522,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           disabled={editableTrackId === undefined}
           onClick={() => {
             if (editableTrackId === undefined) return;
-            // ⭐ **An edit a person can take back.** The ramp and the quantiser go through the same command path as every
-            // other change, with the whole arrangement as the value, so undo restores what was there before.
             commit(setterCommand("Ramp velocity", (_current, value) => value, arrangement, rampArrangementNoteVelocity(arrangement, editableTrackId)));
           }}
         >
@@ -1283,7 +534,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           disabled={editableTrackId === undefined}
           onClick={() => {
             if (editableTrackId === undefined) return;
-            // ⭐ A `1/n` note is `4/n` beats in four four; `off` or anything unreadable falls back to a sixteenth.
             const divisor = Number(snap.split("/")[1]) || 16;
             commit(setterCommand("Quantise lengths", (_current, value) => value, arrangement, quantizeArrangementNoteLengths(arrangement, editableTrackId, 4 / divisor)));
           }}
@@ -1387,7 +637,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         >
           Arpeggio
         </button>
-
         {/**
           * ⭐ **Humanise — the one feature of the three that the live editor did not have.** Chord stamping and arpeggiation
           * were already exposed (`stampChordInRect`, `arpeggiateNotesInRect`), and the arrangement's velocity *ramp* is a
@@ -1406,15 +655,12 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           title={t("arrangement_humanize_hint")}
           onClick={() => {
             if (editableTrackId === undefined) return;
-            const after = humanizeArrangementNoteVelocity(arrangement, editableTrackId, {
-              ...(rollSelection.length === 0 ? {} : { only: rollSelection }),
-            });
+            const after = humanizeArrangementNoteVelocity(arrangement, editableTrackId, { ...(rollSelection.length === 0 ? {} : { only: rollSelection }) });
             commit(setterCommand("Humanise velocity", (_current, value) => value, arrangement, after));
           }}
         >
           {t("arrangement_humanize")}
         </button>
-
         {/* Inspire Me: the same part, varied. Chance lives in the function's default source, not in this call. */}
         <button
           type="button"
@@ -1430,7 +676,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         >
           Inspire Me
         </button>
-
         {/* Euclidean: a rhythm spread as evenly as its pulse count allows, written as notes. */}
         <label className="flex items-center gap-1 text-xs text-text-sub">
           <input
@@ -1594,7 +839,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         >
           {playing ? t("arrangement_pause") : t("arrangement_play")}
         </button>
-
         {/**
          * **Stop, because the sampler's notes are started on the audio clock and the engine's transport cannot reach them.** Without it, pressing play on a piano arrangement and then wanting it to
          * stop left every scheduled note ringing — the arrangement player is the only object that holds those voices, so only this button can silence them.
@@ -1625,18 +869,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           with no track selected, because a take recorded with nowhere to go is captured and dropped — the failure the
           `onTake` seam exists to prevent, and one the toolbar makes easier to hit than the old panel did.
         */}
-        <RecordButtonV2
-          capture={capture}
-          disabled={selected === undefined}
-          /**
-           * ⭐ **A recording is an action like any other** — Ableton's history lists "Record" beside every other edit —
-           * so it goes through the stack. `addTake` is the one edit whose inverse is the **previous track**, because a
-           * take changes three things at once (`takes`, `selectedTakeId`, and `takeRegions`, which `assignTakeToRange`
-           * splits); the reason is written on `addTakeCommand` rather than here.
-           */
-          onTake={(planned) => selected !== undefined && commit(addTakeCommand(selected, planned))}
-        />
-
+        <RecordButtonV2 capture={capture} disabled={selected === undefined} onTake={(planned) => selected !== undefined && commit(addTakeCommand(selected, planned))} />
         {/**
          * ⭐ **The transport's own report**: the position, and — when there is no engine — why the play button is
          * disabled. It kept its own `data-testid` through the rebuild because these two facts are what the
@@ -1669,15 +902,11 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             </span>
           )}
           {preparing && (
-            <span data-testid="arrangement-preparing" className="font-mono text-[10px] uppercase tracking-widest text-text-sub">
-              {t("arrangement_preparing")}
-            </span>
+            <span data-testid="arrangement-preparing" className="font-mono text-[10px] uppercase tracking-widest text-text-sub">{t("arrangement_preparing")}</span>
           )}
           <SaveIndicator visible status={saveStatus} />
           {midiNotice !== undefined && (
-            <span data-testid="arrangement-midi-notice" className="font-mono text-[10px] uppercase tracking-widest text-text-sub">
-              {midiNotice}
-            </span>
+            <span data-testid="arrangement-midi-notice" className="font-mono text-[10px] uppercase tracking-widest text-text-sub">{midiNotice}</span>
           )}
           {playProblem !== undefined && <span data-testid="arrangement-play-problem" className="text-[10px] text-text opacity-70">{playProblem}</span>}
         </span>
@@ -1695,15 +924,10 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
            * fight it. Without one there is no transport position to report, so the selected bar is the honest answer
            * and a host that injects `playheadBar` still gets a readout that agrees with it.
            */}
-          <span
-            ref={positionRef}
-            data-testid="arrangement-position"
-            className="rounded border border-[rgb(var(--d-line))] px-1 font-['JetBrains_Mono'] text-xs"
-          >
+          <span ref={positionRef} data-testid="arrangement-position" className="rounded border border-[rgb(var(--d-line))] px-1 font-['JetBrains_Mono'] text-xs">
             {liveTransport ? undefined : `${stripBar + 1}.1`}
           </span>
         </span>
-
         {/**
          * ⭐ **Undo and Redo, in the toolbar, disabled when there is nothing to do.**
          *
@@ -1747,7 +971,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </span>
-
         </span>
         <span className="flex items-center gap-1">
         <ToolbarDivider label={t("arrangement_group_grid")} />
@@ -1778,7 +1001,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             className="min-h-11 h-11 sm:h-6 w-12 rounded border border-[rgb(var(--d-line))] bg-transparent px-1 font-['JetBrains_Mono'] text-xs text-text"
           />
         </label>
-
         {/**
          * ⭐ **The time signature, which no interface could set** (Web-reachability ledger). A select over the signatures
          * a person actually writes rather than a free-text field: the model *throws* on `"waltz"` on purpose (an
@@ -1796,20 +1018,15 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             value={arrangement.timeSignature ?? "4/4"}
             onChange={(event) => {
               const command = setArrangementTimeSignatureCommand(arrangement.timeSignature ?? "4/4", event.target.value);
-              // `undefined` means the model refused it; the option list should make that unreachable, and if it ever
-              // happens the arrangement must not gain an undo step for a value it does not hold.
               if (command !== undefined) commit(command);
             }}
             className="min-h-11 h-11 sm:h-6 rounded border border-[rgb(var(--d-line))] bg-transparent px-1 font-['JetBrains_Mono'] text-xs text-text"
           >
             {TIME_SIGNATURES.map((signature) => (
-              <option key={signature} value={signature}>
-                {signature}
-              </option>
+              <option key={signature} value={signature}>{signature}</option>
             ))}
           </select>
         </label>
-
         {/**
          * ⭐ **The tempo map, which no interface could write** (Web-reachability ledger: `setArrangementTempoMap`).
          *
@@ -1823,7 +1040,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
          * This states it, testably, without pretending the drag editing exists.
          */}
         {onTempoMapChange && <TempoMapEditor points={arrangement.tempoTrack ?? []} fallbackBpm={arrangement.bpm ?? 120} onCommit={onTempoMapChange} />}
-
         {/**
          * ⭐ **The snap value is visible text, and the toggle is separate from it** (§8 item 6, §3). Live shows the
          * grid spacing in the ruler's corner for the same reason: a switch that says only "on" answers a question
@@ -1844,7 +1060,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           type="button"
           data-testid="arrangement-snap-toggle"
           aria-label={t("arrangement_snap_toggle")}
-          /* ⭐ A visible `#` is a glyph, not a word: the tooltip says what it turns on. */
           title={t("arrangement_snap_toggle")}
           aria-pressed={snapOn}
           onClick={() => setSnapOn((current) => !current)}
@@ -1852,7 +1067,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         >
           #
         </button>
-
         {/* GS-1: the engine's own setting, through the shared hook. */}
         <button
           type="button"
@@ -1864,7 +1078,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         >
           GS-1
         </button>
-
         {/* Help. `App` owns the panel; this is the entry that reaches it. */}
         {onOpenHelp !== undefined && (
           <button
@@ -1878,7 +1091,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             ?
           </button>
         )}
-
         {/* Loop: the switch, and — when it is on — the brace in the ruler. */}
         <button
           type="button"
@@ -1891,10 +1103,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         >
           ⟲
         </button>
-
-
         <ArrangementClickTrackV2 engineRef={engineRef} />
-
         </span>
         <span className="flex items-center gap-1">
         <ToolbarDivider label={t("arrangement_group_fx")} />
@@ -1916,7 +1125,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             </button>
           );
         })}
-
         {/* ⭐ The parameters the four switches above turn on and off. */}
         <span className="flex shrink-0 items-center gap-1" data-testid="arrangement-fx-params">
           <input
@@ -1952,9 +1160,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             className="h-11 shrink-0 rounded border border-[rgb(var(--d-line))] bg-transparent px-1 text-[10px]"
           >
             {(["lowpass", "highpass", "bandpass", "lowshelf", "highshelf", "peaking", "notch", "allpass"] as const).map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
+              <option key={type} value={type}>{type}</option>
             ))}
           </select>
           <input
@@ -2006,7 +1212,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             className="w-16"
           />
         </span>
-
         </span>
         <span className="flex items-center gap-1">
         <ToolbarDivider label={t("arrangement_group_zoom")} />
@@ -2034,10 +1239,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           </button>
           <span
             data-testid="arrangement-zoom-value"
-            /**
-             * ⭐ **The number is named** (fourth evaluation, P3-3: "ZOOM 旁的 64 無單位"): the value is pixels per bar, and
-             * a unit in the accessible name costs no width in a 32 px slot.
-             */
             title={t("arrangement_zoom_value", { pixels: pixelsPerBar })}
             aria-label={t("arrangement_zoom_value", { pixels: pixelsPerBar })}
             className="w-8 text-right font-['JetBrains_Mono'] text-[10px] text-text opacity-70"
@@ -2046,7 +1247,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           </span>
         </span>
         </span>
-
         {/**
          * The editor tabs, on the right (§8 item 1). They read as Logic's do, and they are what makes "look at the
          * score" something a person discovers rather than a setting they have to find. Only for a track that has
@@ -2062,15 +1262,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
                 data-testid={`arrangement-editor-${value}`}
                 aria-selected={editor === value}
                 onClick={() => setEditor(value)}
-                /**
-                 * ⭐ **The selected tab's ink is `--d-on-accent`, not `--d-accent-ink`.**
-                 *
-                 * The same degenerate palette pair `NewProjectPanelV2`'s Create button already documents: in five of
-                 * the six skins `--d-accent-ink` *is* `--d-accent`, so an accent-ink label on an accent fill measured
-                 * **1:1** — the word "Piano Roll" was invisible on default, soviet and pixel and 1.17:1 on minimal.
-                 * `--d-on-accent` is the token that means "the ink that goes on a fill", and it clears 4.5:1 against
-                 * the accent on every skin (5.57 minimal, 5.67 comic, 11.92 soviet, 5.64 sovietYears, 11.82 pixel).
-                 */
                 className={`h-11 rounded px-3 text-xs ${editor === value ? "bg-[rgb(var(--d-accent))] text-[rgb(var(--d-on-accent))]" : "text-text opacity-70"}`}
               >
                 {value === "roll" ? t("view_piano_roll") : t("view_score")}
@@ -2078,7 +1269,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             ))}
           </div>
         )}
-
         {/**
          * ⭐ **The file entries, at the right end of the toolbar and after Zoom** — the position the brief names, and
          * the one place on this route where a person looks for "get this out of here" or "bring that in". Same six
@@ -2106,28 +1296,18 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         {/** Lyrics editor for the selected track — the Web entry for vocal melody binding. */}
         {editableTrackId && (
         <span className="relative flex items-center gap-1">
-          <VocalLyricsPanelV2
-            arrangement={arrangement}
-            trackId={editableTrackId}
-            trackName={arrangement.tracks.find((tr) => tr.id === editableTrackId)?.name ?? editableTrackId}
-            commit={commit}
-            t={t}
-          />
+          <VocalLyricsPanelV2 arrangement={arrangement} trackId={editableTrackId} trackName={arrangement.tracks.find((tr) => tr.id === editableTrackId)?.name ?? editableTrackId} commit={commit} t={t} />
         </span>
         )}
       </div>
-
       {/**
        * What the last file entry did — an export's own report and an import's refusal alike. Shown rather than
        * swallowed, which is the half of the owner's report that was about silence: a button that fails quietly is worse
        * than one that is not there.
        */}
       {files.report !== undefined && (
-        <p data-testid="arrangement-file-report" className="text-[10px] text-text opacity-80">
-          {files.report}
-        </p>
+        <p data-testid="arrangement-file-report" className="text-[10px] text-text opacity-80">{files.report}</p>
       )}
-
       {/**
        * The track picker: a row of names, one press each, for the times the header column is scrolled away or a
        * person is reading the detail dock. It kept its own `data-testid` through the layout rebuild because it is the
@@ -2136,18 +1316,12 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
       <ul data-testid="arrangement-track-picker" className="flex flex-wrap gap-1">
         {arrangement.tracks.map((track) => (
           <li key={track.id}>
-            <button
-              type="button"
-              className="h-11 rounded border border-[rgb(var(--d-line))] px-2 text-xs text-text"
-              onClick={() => setSelectedTrackId(track.id)}
-              aria-pressed={track.id === selectedTrackId}
-            >
+            <button type="button" className="h-11 rounded border border-[rgb(var(--d-line))] px-2 text-xs text-text" onClick={() => setSelectedTrackId(track.id)} aria-pressed={track.id === selectedTrackId}>
               {track.name}
             </button>
           </li>
         ))}
       </ul>
-
       {/**
        * ⭐ **The grid: a fixed header column beside a lane area** (§8 item 2). The structure is what makes three
        * things true at once, and each is a criterion:
@@ -2159,18 +1333,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
        *   column pinned horizontally by `sticky left-0`, which is how the user's own layout convention is usually
        *   implemented, and is why the ruler needs an offset equal to the header width rather than a separate rail.
        */}
-      <div
-        data-testid="arrangement-grid"
-        /*
-          The width as a value, for the same reason `data-start-bar` is a value on a region: a criterion can assert
-          **the structure** (that the ruler is offset by exactly this, that the header column is exactly this wide)
-          without asserting a pixel a stylesheet could legitimately change. It is a literal here because inline styles
-          cannot read a custom property; the value it must equal is asserted in `arrangementGrid.test.tsx` against
-          `index.css`, so the two cannot drift apart silently.
-        */
-        data-header-width="240"
-        className="relative max-h-[60vh] overflow-y-auto rounded border border-[rgb(var(--d-line))]"
-      >
+      <div data-testid="arrangement-grid" data-header-width="240" className="relative max-h-[60vh] overflow-y-auto rounded border border-[rgb(var(--d-line))]">
         <div data-testid="arrangement-track-space" className="flex min-w-max flex-col">
           {/* The ruler's row. The lane column begins after a spacer the width of the header column, so the ruler's
               bar 1 sits exactly above the lane's bar 1. The header column has no ruler because this row is inside the
@@ -2180,17 +1343,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             <span data-testid="arrangement-ruler-offset" aria-hidden="true" style={{ width: "var(--arr-head-w)" }} className="shrink-0 border-r border-[rgb(var(--d-line))]" />
             <div className="sticky left-0 min-w-0 flex-1 overflow-x-auto">
               <div className="relative" style={{ width: laneWidth }}>
-                <ArrangementRulerV2
-                  bars={bars}
-                  currentBar={stripBar}
-                  onSelectBar={onRulerSelect}
-                  pixelsPerBar={pixelsPerBar}
-                  /**
-                   * The same value the lane quantises to, drawn where Live draws it — so the readout is a statement
-                   * about what an edit will do rather than a label beside a control that does nothing.
-                   */
-                  snapLabel={snapOn ? snap : undefined}
-                />
+                <ArrangementRulerV2 bars={bars} currentBar={stripBar} onSelectBar={onRulerSelect} pixelsPerBar={pixelsPerBar} snapLabel={snapOn ? snap : undefined} />
                 {/* The loop brace lives in the ruler, which is where Live and Bitwig draw it. */}
                 {loopRange !== undefined && (
                   <LoopBraceV2 loop={loopRange} pixelsPerBar={pixelsPerBar} bars={bars} onChange={setLoopRange} />
@@ -2208,7 +1361,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
               </div>
             </div>
           </div>
-
           {/**
            * ⭐ **The add-track row is its own row above the two columns, not the header column's first child.**
            *
@@ -2223,7 +1375,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
               </button>
             ))}
           </div>
-
           {/* Track rows. One flex row per track: the header (sticky, so it stays while the lanes scroll sideways) and
               the lane. Headers and lanes are siblings inside one vertical scroller, so their heights cannot drift. */}
           <div data-testid="arrangement-header-column" aria-label={t("arrangement_tracks_label")} className="flex min-w-max">
@@ -2234,13 +1385,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
                   data-testid={`arrangement-header-row-${track.id}`}
                   onFocusCapture={() => setSelectedTrackId(track.id)}
                   onPointerDown={() => setSelectedTrackId(track.id)}
-                  /**
-                   * ⭐ **The row is exactly `--arr-track-h`, and its separator is painted inside that box.**
-                   *
-                   * The lane row is `--arr-track-h` (96 px) and carries no border of its own; this wrapper used to add
-                   * a `border-b` around a 96 px child, so it measured 97 px against the lane's 96 and the two columns
-                   * drifted a pixel per track. An inset shadow draws the same line without taking a pixel of layout.
-                   */
                   style={{ height: "var(--arr-track-h, 96px)", boxShadow: "inset 0 -1px 0 rgb(var(--d-line))" }}
                   className={track.id === selectedTrackId ? "bg-white/5" : ""}
                 >
@@ -2260,35 +1404,15 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
                     onToggleArm={(trackId, armed) => commit(setTrackFlagCommand(trackId, "armed", armed))}
                     onChangeGain={(trackId, gainDb) => commit(setTrackGainCommand(trackId, trackFor(trackId)?.gainDb ?? 0, gainDb))}
                     onChangeKind={(trackId, kind) => {
-                      /**
-                       * ⭐ **The previous track travels with the command**, because a kind change is the one edit whose
-                       * inverse is not a setter: leaving `sampler` drops the sample on purpose, so
-                       * `setTrackKind(a, id, previousKind)` would restore the kind and leave the instrument gone.
-                       */
                       const previous = trackFor(trackId);
                       if (previous !== undefined) commit(changeTrackKindCommand(previous, kind));
                     }}
                     onToggleCollapse={(trackId, collapsed) => commit(setCollapsedCommand(trackId, collapsed))}
-                    /**
-                     * ⭐ **Renaming, which the interface could not do** (Web-reachability ledger: `renameTrack` was
-                     * reachable from the protocol and from nothing else). One command per committed name, so a rename is
-                     * one undo step.
-                     */
                     onRenameTrack={(trackId, name) =>
                       commit(renameTrackCommand(trackId, trackFor(trackId)?.name ?? "", name))
                     }
-                    /**
-                     * ⭐ **The name press selects the track.** `selectedTrackId` has existed in this view all along with
-                     * nothing setting it, which is why every per-track surface had to guess; the preset list below is the
-                     * first that needed to know.
-                     */
                     onSelectTrack={(trackId) => setSelectedTrackId(trackId)}
                     selected={selectedTrackId === track.id}
-                    /**
-                     * ⭐ **Grouping, which the model could do and nothing could ask for** (the ledger's last entry).
-                     * `parentId` has been read by the indentation, by a folded folder hiding its children and by `depthOf`,
-                     * so the grouping always rendered; this is the control.
-                     */
                     parentId={track.parentId}
                     folderOptions={folderOptionsFor(track)}
                     onChangeParent={(trackId, parentId) =>
@@ -2306,7 +1430,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
                     }
                     onRemoveTrack={(trackId) => {
                       commit(removeTrackCommand(arrangement, trackId));
-                      // A removed track must not stay selected: the take selector would then describe something that is gone.
                       setSelectedTrackId((current) => (current === trackId ? undefined : current));
                     }}
                   />
@@ -2343,12 +1466,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
                 pixelsPerBar={pixelsPerBar}
                 {...(selectedTrackId !== undefined ? { selectedTrackId } : {})}
                 onSelectTrack={setSelectedTrackId}
-                /**
-                 * ⭐ **The snap value reaches the lane here, and this is the line that makes the toolbar's grid real.**
-                 * `undefined` is the toggle being off — the same meaning the bypass modifier has inside the lane — and
-                 * the value is the visible one, so what the ruler's corner says and what an edit rounds to are one
-                 * number rather than two that agree today.
-                 */
                 {...(snapOn ? { snapBars: SNAP_BARS[snap] } : {})}
                 onRegionChange={onRegionChange}
               />
@@ -2362,11 +1479,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
                   */}
                 {arrangement.tracks.map((track) => {
                   if (!openAutomationFor.includes(track.id)) return null;
-                  /**
-                   * ⭐ **One parameter at a time per track, chosen in the header's select.** A track can automate all
-                   * four fields, but the lane draws one curve — the axis belongs to a parameter, so two curves of
-                   * different units on one axis would be a picture nobody can read.
-                   */
                   const parameter = (automationParameterFor[track.id] ?? "gainDb") as AutomationParameter;
                   const lanePoints = track.automation?.find((entry) => entry.parameter === parameter)?.points ?? [];
                   return (
@@ -2404,7 +1516,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           </div>
         </div>
       </div>
-
       {/**
        * ⭐ **The detail dock**, below the grid. The brief keeps the editor tabs' *content* out of the global toolbar
        * (§6.2): one `NoteEvent[]`, two readings, one at a time, and switching views must not move the playhead, scroll
@@ -2412,7 +1523,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
        */}
       <div data-testid="arrangement-detail" className="flex flex-col gap-2 rounded border border-[rgb(var(--d-line))] bg-white/5 p-3">
         {selected === undefined ? (
-          // Said rather than left blank, so an empty panel reads as "nothing selected" instead of "something is broken".
           <p>{t("arrangement_detail_empty")}</p>
         ) : (
           <>
@@ -2421,13 +1531,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
              * **The roll, for a track that plays pitches.** It is here rather than in a separate editor because the owner's complaint was having to leave the arrangement to enter notes; the keyboard below plays, this writes, and both act on the selected track.
              */}
             {selected.kind !== "fx" && selected.kind !== "folder" && editor === "score" && (
-              /**
-               * **The score and the roll show the same notes.** That is the whole claim of having both, and it is why neither owns the data: they are two readings of one `NoteEvent[]`.
-               *
-               * ⭐ **And the score is where MusicXML leaves and arrives.** The same tab that draws the notes is the one
-               * that reads them from, and writes them to, the format every notation program understands — the handlers
-               * `await import` the two modules, so a route that never opens the score never loads a notation parser.
-               */
               <ScoreV2
                 notes={arrangement.notesByTrack?.[selected.id] ?? []}
                 bars={bars}
@@ -2442,28 +1545,13 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             {selected.kind !== "fx" && selected.kind !== "folder" && editor === "roll" && (
               <PianoRollV2
                 notes={arrangement.notesByTrack?.[selected.id] ?? []}
-                // The roll shows the whole arrangement, so its length and the transport's are the same number.
                 beats={bars * 4}
                 onSetBars={(next) => commit(setArrangementBarsCommand(bars, next))}
                 onAddNote={(note) => commit(addTrackNoteCommand(selected.id, note))}
-                /**
-                 * ⭐ **Removing a note keeps the note**, because that is the only thing that can put it back. It is read
-                 * from the arrangement on screen rather than from the roll's own props: the roll is a reading of
-                 * `notesByTrack`, so a second copy of the note here would be the copy that goes stale.
-                 */
                 onSelectionChange={setRollSelection}
-                /**
-                 * ⭐ **And the roll can re-voice what it has selected** (finding D4): the same derived value and the same
-                 * setter the panel's toolbar uses, so the two controls cannot disagree about either the reading or the
-                 * command path.
-                 */
                 selectionVelocity={selectionVelocity}
                 onSetSelectionVelocity={setSelectionVelocity}
                 onRemoveNote={(at) => commit(removeTrackNoteCommand(selected.id, at, noteFor(selected.id, at)))}
-                /**
-                 * ⭐ **One press, one undo.** The roll reports the whole selection when it can, and this commits a single
-                 * command that drops exactly those notes — the notes it named, not a rectangle that might hold others.
-                 */
                 onRemoveSelection={(at) => {
                   const drop = new Set(at.map((note) => `${note.pitch}@${note.startBeats}`));
                   const kept = (arrangement.notesByTrack?.[selected.id] ?? []).filter(
@@ -2474,14 +1562,10 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
                 }}
                 onMoveNote={(from, to) => commit(moveTrackNoteCommand(selected.id, from, to))}
                 onResizeNote={(at, lengthBeats) => commit(setTrackNoteLengthCommand(selected.id, at, noteFor(selected.id, at)?.lengthBeats, lengthBeats))}
-                /**
-                 * ⭐ **The roll writes, the view sounds.** A sampler track is the one with an instrument behind it, so it is the one whose notes can be heard — the same condition the keyboard below is drawn under, so the two cannot disagree about which tracks are audible. A drum or synth track gets no audition rather than a silent one, which is the honest answer and the one its own keyboard is already given.
-                 */
                 onAudition={
                   selected.kind === "sampler" && selected.sample
                     ? (midi) => {
                         releaseAudition();
-                        // Reported rather than discarded, exactly as the keyboard's own press is: a silent audition has to say why it was silent.
                         void player?.audition?.({ assetId: selected.sample!.assetId, midi, trackId: selected.id, gainDb: selected.gainDb })?.then((result) => {
                           setPlayProblem(result && result.ok === false ? result.reason : undefined);
                         });
@@ -2489,26 +1573,12 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
                       }
                     : undefined
                 }
-                /** Space, while the roll has focus — the transport, routed to the same toggle the toolbar's button calls. */
                 onToggleTransport={togglePlay}
               />
             )}
             {selected.kind === "sampler" && selected.sample ? (
-              /**
-               * **The keyboard, where the instrument is.** A sampler track is the one that plays a real instrument, so
-               * it is the one that can be auditioned; a drum or effect track is told why rather than given keys that
-               * would do nothing.
-               *
-               * Pressing a key resolves that instrument's note through the SFZ path and sounds it at the note's rate —
-               * the `audition` half of the player, which is what makes a mirrored library testable by hand.
-               */
               <ArrangementKeyboardV2
                 onNoteOn={(midi, velocity) => {
-                  /**
-                   * ⭐ **The result is reported, not discarded.**
-                   *
-                   * This used to be `void player?.audition?.(…)`, and that is what turned a real failure into "pressing keys does nothing": on any visit where the audio-start gate did not appear, the browser kept the audio context suspended, the audition could not sound, and the one piece of information that would have said so went into `void`. The owner's report — keys silent, nothing in diagnostics, no way to tell why — is the shape of a discarded result.
-                   */
                   void player?.audition?.({ assetId: selected.sample!.assetId, midi, trackId: selected.id, gainDb: selected.gainDb })?.then((result) => {
                     setPlayProblem(result && result.ok === false ? result.reason : undefined);
                   });
@@ -2519,19 +1589,12 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
               />
             ) : (
               <p className="text-xs text-text opacity-70">
-                {t(
-                  selected.kind === "sampler"
-                    ? "keyboard_needs_instrument"
-                    : selected.kind === "drumkit"
-                      ? "keyboard_needs_drumkit"
-                      : "keyboard_needs_sampler"
-                )}
+                {t(selected.kind === "sampler" ? "keyboard_needs_instrument" : selected.kind === "drumkit" ? "keyboard_needs_drumkit" : "keyboard_needs_sampler")}
               </p>
             )}
           </>
         )}
       </div>
-
       {/**
        * The old row-based list, kept as a report of the arrangement rather than as the editing surface.
        *
@@ -2545,9 +1608,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
        * how many tracks it holds.
        */}
       <details data-testid="arrangement-track-list" className="rounded border border-[rgb(var(--d-line))]">
-        <summary className="cursor-pointer list-none px-3 py-2 text-xs text-text opacity-80">
-          {t("arrangement_track_list_summary", { count: arrangement.tracks.length })}
-        </summary>
+        <summary className="cursor-pointer list-none px-3 py-2 text-xs text-text opacity-80">{t("arrangement_track_list_summary", { count: arrangement.tracks.length })}</summary>
         <TrackListV2
         arrangement={arrangement}
         onAddTrack={onAddTrack}
@@ -2566,11 +1627,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         onAudition={(assetId) => void player?.audition?.({ assetId, midi: 60 })}
         presets={SYNTH_PRESET_KEYS}
         onChangePreset={(trackId, preset) => commit(setTrackInstrumentCommand(trackId, trackFor(trackId)?.instrument ?? "", preset))}
-        /**
-         * ⭐ The synth project's own 120 factory presets, on the lane's **own** field. `SYNTH_PRESET_KEYS` above are this
-         * repository's 19 handwritten, genre-tuned patches (`track.instrument`); these are `track.gs1Patch`, which is what
-         * the Web had no control for at all — the 120 were reachable from an agent and from nothing else.
-         */
         synthPresets={SYNTH_PRESETS}
         onChangeSynthPreset={(trackId, presetId) => {
           const preset = SYNTH_PRESETS.find((row) => row.id === presetId);
@@ -2594,35 +1650,17 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
         {userPresetTrack !== undefined && (
           <div className="border-t border-[rgb(var(--d-line))] px-2 py-2">
             <UserPresetList
-              /**
-               * ⭐ **The device's library, not the arrangement's.** A sound somebody shaped belongs to *them* rather than to
-               * whichever project was open (owner decision 2026-10-15), so every project offers the same list and none of
-               * these edits are project history — the `commit`/undo path is therefore deliberately not used here, because
-               * undoing a preset save should not be an arrangement edit.
-               */
               presets={devicePresets}
-              /**
-               * ⭐ Matched by **share code**, because that is what "this lane is currently using this preset" means: two
-               * presets may share a base code and differ only in overrides, and the lane stores the code it was given.
-               */
               selectedId={devicePresets.find((preset) => preset.shareCode === userPresetTrack.gs1Patch)?.id ?? ""}
               trackName={userPresetTrack.name}
               currentCode={userPresetTrack.gs1Patch}
               onSave={(name) => {
                 void updateUserPresets((current) =>
-                  saveUserPreset(current, {
-                    name,
-                    shareCode: userPresetTrack.gs1Patch ?? "",
-                    ...(userPresetTrack.gs1PatchOverrides === undefined
-                      ? {}
-                      : { overrides: userPresetTrack.gs1PatchOverrides }),
-                  })
+                  saveUserPreset(current, { name, shareCode: userPresetTrack.gs1Patch ?? "", ...(userPresetTrack.gs1PatchOverrides === undefined ? {} : { overrides: userPresetTrack.gs1PatchOverrides }) })
                 ).then((result) => setDevicePresets(result.presets));
               }}
               onApply={(preset) =>
-                commit(
-                  setTrackGs1PatchCommand(userPresetTrack.id, userPresetTrack.gs1Patch ?? "", preset.shareCode)
-                )
+                commit(setTrackGs1PatchCommand(userPresetTrack.id, userPresetTrack.gs1Patch ?? "", preset.shareCode))
               }
               onRename={(id, name) => {
                 void updateUserPresets((current) => ({ presets: renameUserPreset(current, id, name) })).then((result) => setDevicePresets(result.presets));
@@ -2641,7 +1679,6 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           </div>
         )}
       </details>
-
       {/**
        * ⭐ **The per-part instrument mapping, when a multi-part MIDI file was chosen.**
        *
@@ -2653,19 +1690,11 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
        * It is the last thing in the view so it draws over everything, exactly like the arrangement panel's own modal.
        */}
       {files.pendingMapping !== undefined && (
-        <ImportInstrumentMappingV2
-          filename={files.pendingMapping.filename}
-          parts={files.pendingMapping.parts}
-          catalogue={instruments}
-          onConfirm={files.confirmMapping}
-          onSkip={files.skipMapping}
-        />
+        <ImportInstrumentMappingV2 filename={files.pendingMapping.filename} parts={files.pendingMapping.parts} catalogue={instruments} onConfirm={files.confirmMapping} onSkip={files.skipMapping} />
       )}
     </div>
   );
 }
-
-/** Depth from `parentId`, so what is drawn and what is grouped are the same fact. Mirrors `TrackListV2`'s own helper. */
 function depthOf(track: { id: string; parentId?: string }, arrangement: ArrangementV2, seen = new Set<string>()): number {
   if (!track.parentId || seen.has(track.id)) return 0;
   seen.add(track.id);

@@ -33,59 +33,17 @@ import {
 import { useLanguage } from "../../i18n/LanguageContext";
 import { Button } from "../../ui/Button";
 import { formatDb, panLabel } from "./meterMath";
-
-/**
- * Per-track inspector (E-10 UI) — the Logic-style "click a track header and get the
- * whole channel strip" panel.
- *
- * The console's `ChannelStrip` gives a track a fader, a pan, two sends, mute and
- * solo. That is only half of what a channel strip is: nothing in the UI shapes the
- * sound *before* the fader, even though `src/data/trackInsert.ts` has defined the
- * high-pass / EQ / compressor / drive chain since E-10. This panel is that missing
- * surface, in three labelled sections — **Timbre**, **Mix**, **Effects** — so the
- * instrument preset, the mix moves and the insert chain are all adjustable from the
- * track that owns them instead of from a separate floating desk.
- *
- * ## Presentational, exactly like `ConsolePanel`
- *
- * Every value arrives as a prop and every edit leaves through a callback; the panel
- * never imports the sequencer store or an audio engine. The host owns the state and
- * decides what a reset/bypass means for undo and persistence.
- *
- * ## One clamp, at the edge
- *
- * Every numeric control passes its value through {@link clampInspectorValue} before
- * calling back, against the frozen `INSERT_*` bounds (and 0..1 / -1..1 for the mix
- * fields). The displayed value is clamped too, so a host that hands this panel an
- * out-of-range value cannot make the slider lie or emit a stray number on the next
- * drag.
- */
-
 export interface TrackInspectorProps {
-  /** Role id, e.g. "kick" — decides the default chain and the label. */
   role: MixTrackId;
-  /** Display name of the track as the sequencer knows it. */
   trackName: string;
-  /** Current instrument/preset name (the "timbre" control). */
   instrument: string;
-  /** Every preset the track could use, for the timbre picker. */
   instrumentOptions: readonly string[];
-  /** Opens the piano roll for this track (item ⑦). Optional: the console omits it. */
   onOpenPianoRoll?: () => void;
-  /**
-   * Previews this track's current timbre. The header's ▶ button is desktop-only now, so this
-   * is the phone's only route to it — without this prop the phone would lose auditioning.
-   * Optional: the console omits it.
-   */
   onAudition?: () => void;
-  /** Context sample rate for the curve views; the filters' shapes barely move with it. */
   sampleRate?: number;
-  /** Reads the live gain reduction (dB, ≤ 0) for the compressor meter. */
   getGainReductionDb?: () => number;
   isPlaying?: boolean;
   onInstrumentChange: (instrument: string) => void;
-
-  // --- mix ---
   volume: number;
   pan: number;
   sendA: number;
@@ -98,64 +56,39 @@ export interface TrackInspectorProps {
   onSendBChange: (v: number) => void;
   onMuteToggle: () => void;
   onSoloToggle: () => void;
-
-  // --- insert chain (E-10) ---
   insert: TrackInsertParams;
   onChangeInsert: (patch: Partial<TrackInsertParams>) => void;
-  /** Restores the role's factory chain; the "Logic default patch" affordance. */
   onResetInsert: () => void;
-  /** Removes the whole chain (all stages bypassed). */
   onBypassInsert: () => void;
-
   onClose: () => void;
 }
-
-/** Mix fader / send travel. Kept here so the clamp and the slider cannot disagree. */
 export const MIX_MIN = 0;
 export const MIX_MAX = 1;
-/** Pan travel, matching `ChannelStrip`'s knob. */
 export const PAN_MIN = -1;
 export const PAN_MAX = 1;
-
-/**
- * Clamp one control value into `[min, max]`.
- *
- * `NaN` (an empty or malformed input) falls back to `min` rather than propagating a
- * non-number; the infinities clamp to the matching end through `Math.min/max`.
- */
 export function clampInspectorValue(value: number, min: number, max: number): number {
   if (Number.isNaN(value)) return min;
   return Math.min(max, Math.max(min, value));
 }
-
-/** `20 Hz` … `18.0 kHz` — the readout used by every frequency slider. */
 function formatHz(hz: number): string {
   if (!Number.isFinite(hz)) return "—";
   return hz >= 1000 ? `${(hz / 1000).toFixed(1)} kHz` : `${Math.round(hz)} Hz`;
 }
-
 function formatGainDb(gainDb: number): string {
   const sign = gainDb > 0 ? "+" : "";
   return `${sign}${gainDb.toFixed(1)} dB`;
 }
-
 function formatPercent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
-
 function formatMs(seconds: number): string {
   const ms = seconds * 1000;
   return `${ms.toFixed(ms < 10 ? 2 : 1)} ms`;
 }
-
 interface SliderRowProps {
-  /** Stable test hook (`data-testid` on the `<input>`). */
   testId: string;
-  /** `data-inspector-param` value — the parameter this control writes. */
   param: string;
-  /** Visible label text (short: the surrounding stage group supplies the context). */
   label: string;
-  /** Full accessible name, scoped to the stage so it is unique on the panel. */
   ariaLabel: string;
   value: number;
   min: number;
@@ -164,7 +97,6 @@ interface SliderRowProps {
   formatValue: (value: number) => string;
   onValueChange: (value: number) => void;
 }
-
 const SliderRow: React.FC<SliderRowProps> = ({
   testId,
   param,
@@ -182,18 +114,8 @@ const SliderRow: React.FC<SliderRowProps> = ({
   return (
     <div className="flex flex-col gap-1" data-inspector-param={param}>
       <div className="flex items-baseline justify-between gap-2">
-        <label
-          htmlFor={fieldId}
-          className="font-['JetBrains_Mono'] text-[10px] uppercase tracking-[0.08em] text-text-sub"
-        >
-          {label}
-        </label>
-        <span
-          aria-hidden="true"
-          className="font-['JetBrains_Mono'] text-[10px] tabular-nums text-accent"
-        >
-          {formatValue(clamped)}
-        </span>
+        <label htmlFor={fieldId} className="font-['JetBrains_Mono'] text-[10px] uppercase tracking-[0.08em] text-text-sub">{label}</label>
+        <span aria-hidden="true" className="font-['JetBrains_Mono'] text-[10px] tabular-nums text-accent">{formatValue(clamped)}</span>
       </div>
       <input
         id={fieldId}
@@ -210,20 +132,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
     </div>
   );
 };
-
-interface StageToggleProps {
-  testId: string;
-  param: string;
-  ariaLabel: string;
-  pressed: boolean;
-  onToggle: () => void;
-}
-
-/**
- * One stage's enable switch. A real `<button aria-pressed>` (the console's idiom for
- * Mute/Solo/Ø): the stage stays visible and its parameters stay reachable while it is
- * off, so a user can dial a chain in before switching it in.
- */
+interface StageToggleProps { testId: string; param: string; ariaLabel: string; pressed: boolean; onToggle: () => void; }
 const StageToggle: React.FC<StageToggleProps> = ({
   testId,
   param,
@@ -249,15 +158,7 @@ const StageToggle: React.FC<StageToggleProps> = ({
     {pressed ? "ON" : "OFF"}
   </button>
 );
-
-interface StageGroupProps {
-  testId: string;
-  title: string;
-  enabled: boolean;
-  toggle: React.ReactNode;
-  children: React.ReactNode;
-}
-
+interface StageGroupProps { testId: string; title: string; enabled: boolean; toggle: React.ReactNode; children: React.ReactNode; }
 const StageGroup: React.FC<StageGroupProps> = ({ testId, title, enabled, toggle, children }) => (
   <div
     role="group"
@@ -269,27 +170,14 @@ const StageGroup: React.FC<StageGroupProps> = ({ testId, title, enabled, toggle,
     }`}
   >
     <div className="flex items-center justify-between gap-2">
-      <h3 className="font-['JetBrains_Mono'] text-[10px] font-bold uppercase tracking-[0.1em] text-text">
-        {title}
-      </h3>
+      <h3 className="font-['JetBrains_Mono'] text-[10px] font-bold uppercase tracking-[0.1em] text-text">{title}</h3>
       {toggle}
     </div>
     <div className="mt-2 flex flex-col gap-2">{children}</div>
   </div>
 );
-
 const SECTION_HEADING =
   "font-['JetBrains_Mono'] text-[11px] font-bold uppercase tracking-[0.14em] text-accent";
-
-/**
- * Logic-style per-track inspector: **Timbre**, **Mix**, **Effects**.
- *
- * `role` selects nothing by itself — the host resolves the chain with
- * `resolveTrackInsertForGenre(role, genreId)` (the role default plus the genre's patch,
- * see `src/data/genreInsert.ts`) and passes it down — but it is surfaced as
- * `data-inspector-role` so the panel, the default chain and any future preset layer
- * can be reconciled by tests and by the host.
- */
 export const TrackInspector: React.FC<TrackInspectorProps> = ({
   role,
   trackName,
@@ -320,30 +208,12 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
   isPlaying = false,
 }) => {
   const { t } = useLanguage();
-  /**
-   * Item ③: the panel used to stack every control, which on a 400 px dock (or a phone sheet)
-   * meant scrolling past the timbre picker to reach the EQ. Three tabs keep each group one screen
-   * tall, and the two controls that must always be reachable — mute and solo — moved into the
-   * header instead of living inside a tab.
-   */
   const [activeTab, setActiveTab] = useState<"timbre" | "mix" | "effects">("timbre");
-  /** Which insert stage the effects page is editing (item ①: one stage at a time, Logic-style). */
   const [effectStage, setEffectStage] = useState<InsertStageId>("eq");
-  /** Which band the EQ curve emphasises: the last band the user touched. */
   const [eqFocusBand, setEqFocusBand] = useState<"hpf" | "low" | "mid" | "high">("mid");
   const uid = useId();
   const fieldId = useCallback((name: string) => `${uid}-${name}`, [uid]);
-
   const bypassed = isTrackInsertBypassed(insert);
-
-  /**
-   * Escape closes the panel.
-   *
-   * It floats above the studio now, so it has to be dismissible by keyboard like any other
-   * overlay — a floating panel you can only close by hitting a 28 px button is a trap.
-   * (The shared `Modal` does this for dialogs; this panel is not a Modal because it stays open
-   * while the track is edited.)
-   */
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -351,92 +221,53 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
-
-  // The current preset must always be selectable, even if the host's option list is
-  // momentarily stale — otherwise a controlled <select> would render blank.
   const options = useMemo(() => {
-    // A current value that is not a preset name — a kick track's instrument is a kick preset, for
-    // instance — is listed so the selection always has a home, and badged (`unlistedValue`) so it
-    // is clear it is not a preset. It disappears once a real preset replaces it, which is correct;
-    // what was *not* correct was the picker opening scoped to that value's family, which left only
-    // two entries on a drum track ("the drum kits were two, and after choosing one only one was
-    // left") and hid the other 114 timbres.
     const list = [...instrumentOptions];
     if (instrument && !list.includes(instrument)) list.unshift(instrument);
     return list;
   }, [instrument, instrumentOptions]);
-
   const patchBand = useCallback(
     (band: "low" | "mid" | "high", patch: Partial<TrackEqBand>) => {
-      // Touching a band focuses it on the curve, so the drawing follows the edit.
       setEqFocusBand(band);
       onChangeInsert({ [band]: { ...insert[band], ...patch } } as Partial<TrackInsertParams>);
     },
     [insert, onChangeInsert]
   );
-
   const stageAria = useCallback(
     (stage: string) => t("track_inspector_stage_aria", { stage }),
     [t]
   );
-
   const panReadoutFor = useCallback((v: number) => {
     const info = panLabel(v);
     return info.side === "C" ? "C" : `${info.side}${info.amount}`;
   }, []);
-
   const hpfLabel = t("track_inspector_hpf");
   const lowLabel = t("track_inspector_low");
   const midLabel = t("track_inspector_mid");
   const highLabel = t("track_inspector_high");
   const compLabel = t("track_inspector_comp");
   const driveLabel = t("track_inspector_drive");
-
   return (
     <>
       {/**
        * Scrim, phones only. On a desktop the panel is docked to the left and must not dim the
        * studio — the whole point of an inspector is to watch the track while you change it.
        */}
-      <div
-        className="fixed inset-0 z-40 bg-black/60 lg:hidden"
-        onClick={onClose}
-        aria-hidden="true"
-        data-testid="track-inspector-scrim"
-      />
+      <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={onClose} aria-hidden="true" data-testid="track-inspector-scrim" />
       <aside
         data-testid="track-inspector"
         data-inspector-role={role}
         data-insert-bypassed={bypassed ? "true" : "false"}
         aria-label={`${trackName} ${t("track_inspector_title")}`}
-        /**
-         * Item ②: it used to render in normal flow *after* the sequencer, so on a phone it
-         * appeared below everything and on a desktop it pushed the layout around. Now it floats
-         * above the current layer on phones (bottom sheet, thumb-reachable, dismissible by
-         * scrim/Escape/close) and docks to the left on desktop, where the studio stays visible.
-         *
-         * The sheet used to be offset by `--mobile-tab-bar-h` to clear the phone's fixed tab bar,
-         * which covered its bottom ~52 px (on a landscape phone, the whole EQ canvas). Both the bar
-         * and the variable went with the phone shell (`docs/OPEN_WORK.md` §十三), so the sheet sits
-         * at `bottom-0` again; the safe-area padding below is the platform part and stays.
-         */
         className="fixed inset-x-0 bottom-0 z-50 flex max-h-[82vh] flex-col gap-3 overflow-y-auto rounded-t-2xl border border-line bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_32px_rgba(0,0,0,0.5)] lg:inset-y-0 lg:left-0 lg:right-auto lg:bottom-auto lg:h-full lg:max-h-none lg:w-[400px] lg:rounded-none lg:rounded-r-2xl lg:border-r lg:pb-3 lg:shadow-[8px_0_32px_rgba(0,0,0,0.45)]"
       >
       {/* Phone affordance: a grab handle says "this sheet is dismissible" without a label. */}
       <div className="mx-auto h-1 w-10 shrink-0 rounded-full bg-line lg:hidden" aria-hidden="true" />
-
       {/* ---------------------------------------------------------------- header */}
       <header className="flex items-start justify-between gap-2 border-b border-line pb-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-['JetBrains_Mono'] text-[9px] uppercase tracking-[0.14em] text-text-dim">
-            {t("track_inspector_title")}
-          </span>
-          <h2
-            className="truncate font-['Space_Grotesk'] text-sm font-bold text-text"
-            title={trackName}
-          >
-            {trackName}
-          </h2>
+          <span className="font-['JetBrains_Mono'] text-[9px] uppercase tracking-[0.14em] text-text-dim">{t("track_inspector_title")}</span>
+          <h2 className="truncate font-['Space_Grotesk'] text-sm font-bold text-text" title={trackName}>{trackName}</h2>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {/* Always visible: muting or soloing must not require finding the right tab. */}
@@ -507,7 +338,6 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
         </button>
         </div>
       </header>
-
       {/* Item ③: tabs, so each group fits one screen. */}
       <div role="tablist" aria-label={t("track_inspector_title")} className="flex gap-1 border-b border-line pb-2">
         {(["timbre", "mix", "effects"] as const).map((tabId) => (
@@ -524,26 +354,13 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
                 : "border-line bg-panel2 text-text-sub hover:text-text"
             }`}
           >
-            {t(
-              tabId === "timbre"
-                ? "track_inspector_section_timbre"
-                : tabId === "mix"
-                  ? "track_inspector_section_mix"
-                  : "track_inspector_section_effects"
-            )}
+            {t(tabId === "timbre" ? "track_inspector_section_timbre" : tabId === "mix" ? "track_inspector_section_mix" : "track_inspector_section_effects")}
           </button>
         ))}
       </div>
-
       {/* ------------------------------------------------------- 1. Timbre / 音色 */}
-      <section
-        data-testid="track-inspector-section-timbre"
-        aria-labelledby={fieldId("timbre-heading")}
-        hidden={activeTab !== "timbre"}
-      >
-        <h3 id={fieldId("timbre-heading")} className={SECTION_HEADING}>
-          {t("track_inspector_section_timbre")}
-        </h3>
+      <section data-testid="track-inspector-section-timbre" aria-labelledby={fieldId("timbre-heading")} hidden={activeTab !== "timbre"}>
+        <h3 id={fieldId("timbre-heading")} className={SECTION_HEADING}>{t("track_inspector_section_timbre")}</h3>
         <div className="mt-2">
           {/**
            * Item ②: a categorized, searchable picker instead of a 115-row flat select. GS-1-routed
@@ -559,16 +376,9 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           />
         </div>
       </section>
-
       {/* ---------------------------------------------------------- 2. Mix / 混音 */}
-      <section
-        data-testid="track-inspector-section-mix"
-        aria-labelledby={fieldId("mix-heading")}
-        hidden={activeTab !== "mix"}
-      >
-        <h3 id={fieldId("mix-heading")} className={SECTION_HEADING}>
-          {t("track_inspector_section_mix")}
-        </h3>
+      <section data-testid="track-inspector-section-mix" aria-labelledby={fieldId("mix-heading")} hidden={activeTab !== "mix"}>
+        <h3 id={fieldId("mix-heading")} className={SECTION_HEADING}>{t("track_inspector_section_mix")}</h3>
         <div className="mt-2 flex flex-col gap-2">
           <SliderRow
             testId="track-inspector-volume"
@@ -620,27 +430,16 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           />
         </div>
       </section>
-
       {/* ------------------------------------------------------ 3. Effects / 效果 */}
-      <section
-        data-testid="track-inspector-section-effects"
-        hidden={activeTab !== "effects"}
-        aria-labelledby={fieldId("effects-heading")}
-      >
+      <section data-testid="track-inspector-section-effects" hidden={activeTab !== "effects"} aria-labelledby={fieldId("effects-heading")}>
         <div className="flex items-center justify-between gap-2">
-          <h3 id={fieldId("effects-heading")} className={SECTION_HEADING}>
-            {t("track_inspector_section_effects")}
-          </h3>
+          <h3 id={fieldId("effects-heading")} className={SECTION_HEADING}>{t("track_inspector_section_effects")}</h3>
           {bypassed && (
-            <span
-              data-testid="track-inspector-bypassed-badge"
-              className="rounded-md border border-line bg-panel2 px-1.5 py-0.5 font-['JetBrains_Mono'] text-[9px] uppercase tracking-[0.1em] text-text-dim"
-            >
+            <span data-testid="track-inspector-bypassed-badge" className="rounded-md border border-line bg-panel2 px-1.5 py-0.5 font-['JetBrains_Mono'] text-[9px] uppercase tracking-[0.1em] text-text-dim">
               {t("track_inspector_bypassed")}
             </span>
           )}
         </div>
-
         {/* Item ①: the signal chain, one slot per processor, in DSP order. */}
         <InsertFlowStrip
           selected={effectStage}
@@ -658,15 +457,9 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
               label: t("insert_stage_eq"),
               enabled: insert.low.enabled || insert.mid.enabled || insert.high.enabled,
               summary: `${formatGainDb(insert.low.gainDb)} · ${formatGainDb(insert.mid.gainDb)} · ${formatGainDb(insert.high.gainDb)}`,
-              // One power dot for the EQ block: it switches the three bands together, while the
-              // individual band switches stay available inside the stage.
               onToggle: () => {
                 const next = !(insert.low.enabled || insert.mid.enabled || insert.high.enabled);
-                onChangeInsert({
-                  low: { ...insert.low, enabled: next },
-                  mid: { ...insert.mid, enabled: next },
-                  high: { ...insert.high, enabled: next },
-                });
+                onChangeInsert({ low: { ...insert.low, enabled: next }, mid: { ...insert.mid, enabled: next }, high: { ...insert.high, enabled: next } });
               },
             },
             {
@@ -685,7 +478,6 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
             },
           ]}
         />
-
         {/* High-pass — three bands, a compressor and drive follow, in signal order. */}
         <div hidden={effectStage !== "hpf"} data-testid="insert-stage-panel-hpf">
 <StageGroup
@@ -693,13 +485,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           title={hpfLabel}
           enabled={insert.hpfEnabled}
           toggle={
-            <StageToggle
-              testId="track-inspector-hpf-enable"
-              param="hpfEnabled"
-              ariaLabel={stageAria(hpfLabel)}
-              pressed={insert.hpfEnabled}
-              onToggle={() => onChangeInsert({ hpfEnabled: !insert.hpfEnabled })}
-            />
+            <StageToggle testId="track-inspector-hpf-enable" param="hpfEnabled" ariaLabel={stageAria(hpfLabel)} pressed={insert.hpfEnabled} onToggle={() => onChangeInsert({ hpfEnabled: !insert.hpfEnabled })} />
           }
         >
           <SliderRow
@@ -728,7 +514,6 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           />
         </StageGroup>
 </div>
-
         {/* Low shelf */}
         <div hidden={effectStage !== "eq"} data-testid="insert-eq-curve-block">
           <EqCurveView
@@ -749,13 +534,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           title={lowLabel}
           enabled={insert.low.enabled}
           toggle={
-            <StageToggle
-              testId="track-inspector-low-enable"
-              param="low.enabled"
-              ariaLabel={stageAria(lowLabel)}
-              pressed={insert.low.enabled}
-              onToggle={() => patchBand("low", { enabled: !insert.low.enabled })}
-            />
+            <StageToggle testId="track-inspector-low-enable" param="low.enabled" ariaLabel={stageAria(lowLabel)} pressed={insert.low.enabled} onToggle={() => patchBand("low", { enabled: !insert.low.enabled })} />
           }
         >
           <SliderRow
@@ -784,7 +563,6 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           />
                 </StageGroup>
 </div>
-
         {/* Mid peaking band — the only band with Q. */}
         <div hidden={effectStage !== "eq"} data-testid="insert-stage-panel-mid">
 <StageGroup
@@ -792,13 +570,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           title={midLabel}
           enabled={insert.mid.enabled}
           toggle={
-            <StageToggle
-              testId="track-inspector-mid-enable"
-              param="mid.enabled"
-              ariaLabel={stageAria(midLabel)}
-              pressed={insert.mid.enabled}
-              onToggle={() => patchBand("mid", { enabled: !insert.mid.enabled })}
-            />
+            <StageToggle testId="track-inspector-mid-enable" param="mid.enabled" ariaLabel={stageAria(midLabel)} pressed={insert.mid.enabled} onToggle={() => patchBand("mid", { enabled: !insert.mid.enabled })} />
           }
         >
           <SliderRow
@@ -839,7 +611,6 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           />
                 </StageGroup>
 </div>
-
         {/* High shelf */}
         <div hidden={effectStage !== "eq"} data-testid="insert-stage-panel-high">
 <StageGroup
@@ -847,13 +618,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           title={highLabel}
           enabled={insert.high.enabled}
           toggle={
-            <StageToggle
-              testId="track-inspector-high-enable"
-              param="high.enabled"
-              ariaLabel={stageAria(highLabel)}
-              pressed={insert.high.enabled}
-              onToggle={() => patchBand("high", { enabled: !insert.high.enabled })}
-            />
+            <StageToggle testId="track-inspector-high-enable" param="high.enabled" ariaLabel={stageAria(highLabel)} pressed={insert.high.enabled} onToggle={() => patchBand("high", { enabled: !insert.high.enabled })} />
           }
         >
           <SliderRow
@@ -882,7 +647,6 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           />
                 </StageGroup>
 </div>
-
         {/* Compressor */}
         <div hidden={effectStage !== "comp"} data-testid="insert-stage-panel-comp">
 <StageGroup
@@ -890,13 +654,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           title={compLabel}
           enabled={insert.compEnabled}
           toggle={
-            <StageToggle
-              testId="track-inspector-comp-enable"
-              param="compEnabled"
-              ariaLabel={stageAria(compLabel)}
-              pressed={insert.compEnabled}
-              onToggle={() => onChangeInsert({ compEnabled: !insert.compEnabled })}
-            />
+            <StageToggle testId="track-inspector-comp-enable" param="compEnabled" ariaLabel={stageAria(compLabel)} pressed={insert.compEnabled} onToggle={() => onChangeInsert({ compEnabled: !insert.compEnabled })} />
           }
         >
           <SliderRow
@@ -962,7 +720,6 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
         <CompressorCurveView params={insert} getGainReductionDb={getGainReductionDb} isPlaying={isPlaying} />
         </StageGroup>
 </div>
-
         {/* Drive */}
         <div hidden={effectStage !== "drive"} data-testid="insert-stage-panel-drive">
 <StageGroup
@@ -970,13 +727,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           title={driveLabel}
           enabled={insert.driveEnabled}
           toggle={
-            <StageToggle
-              testId="track-inspector-drive-enable"
-              param="driveEnabled"
-              ariaLabel={stageAria(driveLabel)}
-              pressed={insert.driveEnabled}
-              onToggle={() => onChangeInsert({ driveEnabled: !insert.driveEnabled })}
-            />
+            <StageToggle testId="track-inspector-drive-enable" param="driveEnabled" ariaLabel={stageAria(driveLabel)} pressed={insert.driveEnabled} onToggle={() => onChangeInsert({ driveEnabled: !insert.driveEnabled })} />
           }
         >
           <SliderRow
@@ -1006,27 +757,10 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
         <DriveCurveView params={insert} />
         </StageGroup>
 </div>
-
         {/* The two "get me back" affordances: without them a broken chain is a dead end. */}
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line-subtle pt-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onResetInsert}
-            title={t("track_inspector_reset_hint")}
-            data-testid="track-inspector-reset"
-          >
-            {t("track_inspector_reset")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onBypassInsert}
-            title={t("track_inspector_bypass_hint")}
-            data-testid="track-inspector-bypass"
-          >
-            {t("track_inspector_bypass")}
-          </Button>
+          <Button variant="secondary" size="sm" onClick={onResetInsert} title={t("track_inspector_reset_hint")} data-testid="track-inspector-reset">{t("track_inspector_reset")}</Button>
+          <Button variant="ghost" size="sm" onClick={onBypassInsert} title={t("track_inspector_bypass_hint")} data-testid="track-inspector-bypass">{t("track_inspector_bypass")}</Button>
         </div>
       </section>
       </aside>

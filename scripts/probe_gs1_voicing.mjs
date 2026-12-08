@@ -1,31 +1,11 @@
-/**
- * Does GS-1 voice a lane the way the **native** render of that lane sounds?
- *
- * The owner's rule is that each genre should voice its own lanes by its own habit, and "sounds right" has to become
- * something a sweep can be run against. The native engine is the reference: those presets are what the parts in the
- * library were written for, and the app has shipped them for the whole project. So for each genre and lane this renders
- * the same stem twice — once with GS-1 routing on, once with `--no-gs1` — and reports two numbers that bracket the
- * complaints that actually arrived:
- *
- *   · **zero-crossing rate** — high-frequency activity, which is what "harsh" means (`uk-garage`'s lead measured
- *     7.9 kHz against the native 2.0 kHz, and the owner heard it before any of this existed);
- *   · **rms and peak** — level, which is what "too quiet" or "too loud" means;
- *   · **last audible window** — where the sound ends, which is what "too short" means.
- *
- * A lane is worth an override when a ratio leaves this band; a lane inside it needs nothing.
- *
- * Usage: node scripts/probe_gs1_voicing.mjs [--genres=a,b] [--lane=lead] [--bars=2] [--json]
- */
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-
 const value = (flag, fallback) => {
   const inline = process.argv.find((a) => a.startsWith(`${flag}=`));
   if (inline) return inline.slice(flag.length + 1);
@@ -36,10 +16,8 @@ const GENRES = value("--genres", "uk-garage,chicago-house,ambient,liquid-dnb").s
 const LANE = value("--lane", "lead");
 const BARS = Number(value("--bars", "2")) || 2;
 const asJson = process.argv.includes("--json");
-/** How far GS-1 may sit from the native lane before it is worth a genre's own patch. */
 const BRIGHTNESS_FACTOR = 1.5;
 const LEVEL_DB = 3;
-
 const readWav = (file) => {
   const b = fs.readFileSync(file);
   const rate = b.readUInt32LE(24);
@@ -69,7 +47,6 @@ const zcrOf = (x) => {
   return crossings / (x.length / 44100);
 };
 const db = (v) => (v <= 1e-9 ? -120 : 20 * Math.log10(v));
-/** The last 250 ms window still within 20 dB of the loudest one: where the sound stops, in seconds. */
 const tailEnd = (x) => {
   const win = Math.round(0.25 * 44100);
   let loudest = 0;
@@ -78,7 +55,6 @@ const tailEnd = (x) => {
   for (let i = 0; i + win < x.length; i += win) if (rmsOf(x, i, i + win) > loudest * 0.1) last = i + win;
   return last / 44100;
 };
-
 const rows = [];
 for (const genre of GENRES) {
   const scratch = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "voicing-"));
@@ -117,7 +93,6 @@ for (const genre of GENRES) {
   }
   fs.rmSync(scratch, { recursive: true, force: true });
 }
-
 if (asJson) {
   console.log(JSON.stringify(rows, null, 1));
 } else {

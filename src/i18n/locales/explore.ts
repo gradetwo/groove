@@ -1,5 +1,4 @@
 export const exploreMessages = {
-  // Radar Chart
   radar_groove: { en: "Groove", zh: "律动摇摆" },
   radar_brightness: { en: "Brightness", zh: "音色明亮度" },
   radar_harmonicComplexity: { en: "Harmonic", zh: "和声复杂度" },
@@ -7,8 +6,6 @@ export const exploreMessages = {
   radar_bassEnergy: { en: "Bass", zh: "低频能量" },
   radar_melodicFocus: { en: "Melody", zh: "旋律聚焦度" },
   radar_data_table_summary: { en: "Six-dimensional Radar Chart Analysis Table", zh: "六维音乐特征雷达图数据表" },
-
-  // Galaxy 3D
   galaxy_unavailable: { en: "WebGL 3D Galaxy Unavailable", zh: "WebGL 3D 星系视图不可用" },
   galaxy_webgl_unsupported: { en: "WebGL 3D hardware acceleration is unavailable", zh: "当前浏览器或设备未开启 WebGL 3D 硬件加速" },
   galaxy_webgl_init_failed: { en: "Failed to initialize WebGL 3D engine", zh: "WebGL 3D 图形引擎初始化失败" },
@@ -42,8 +39,6 @@ export const exploreMessages = {
   galaxy_studio_btn_title: { en: "Audition in Studio", zh: "在 Studio 编曲机中试听与编辑" },
   galaxy_details_btn_title: { en: "View Encyclopedia Dossier", zh: "查看曲风详细百科" },
   galaxy_dossier_title: { en: "View Encyclopedia Dossier", zh: "查看该曲风的深度百科档案" },
-
-  // Galaxy View (U-11: migrated from inline bilingual ternaries)
   galaxy_announce_selected: { en: "Selected genre: {name}", zh: "已选择曲风：{name}" },
   galaxy_announce_overview: { en: "Returned to galaxy overview", zh: "已返回全星系概览" },
   galaxy_announce_entered_category: { en: "Entered category: {name}", zh: "已进入分类：{name}" },
@@ -72,11 +67,8 @@ export const exploreMessages = {
   galaxy_sound_design: { en: "Sound Design:", zh: "声音设计:" },
   galaxy_common_chords: { en: "Common Chords:", zh: "经典和弦:" },
   galaxy_key_artists: { en: "KEY ARTISTS & TRACKS", zh: "代表引力 · ARTISTS & TRACKS" },
-
   browse_timeline: { en: "Timeline", zh: "浏览时间线" },
   return_to_studio: { en: "Studio", zh: "返回工作台" },
-
-  // Timeline
   timeline_span: { en: "Years Span", zh: "年演进跨度" },
   timeline_genealogies: { en: "Genealogies", zh: "大家族支系" },
   timeline_milestone_genres: { en: "Milestone Genres", zh: "经典曲风" },
@@ -106,16 +98,10 @@ export const exploreMessages = {
   timeline_linear_tooltip: { en: "Linear equal-width decades", zh: "传统等距年代分布" },
   timeline_play_preview: { en: "Audition", zh: "试听" },
   timeline_stop_preview: { en: "Stop", zh: "停止" },
-
-  // Genre Detail & Dossier
   detail_groove_audition: { en: "Genre Groove Audition", zh: "曲风律动即时试听" },
-  detail_groove_audition_subtitle: {
-    en: "Listen to the complete synthetic arrangement or isolate the drum groove",
-    zh: "支持直接试听完整编曲或单独试听纯鼓组节奏"
-  },
+  detail_groove_audition_subtitle: { en: "Listen to the complete synthetic arrangement or isolate the drum groove", zh: "支持直接试听完整编曲或单独试听纯鼓组节奏" },
   detail_stop_full: { en: "Stop Full Tracks", zh: "停止全部音轨" },
   detail_audition_full: { en: "Audition Full Tracks", zh: "试听全部音轨 (完整编曲)" },
-  /** ⭐ The full button says "clip" only when the manifest really has one: a person must be able to tell which sound they will hear. */
   detail_audition_full_clip: { en: "Audition Pre-cut Clip", zh: "试听预制片段" },
   detail_stop_drums: { en: "Stop Drums", zh: "停止鼓组试听" },
   detail_audition_drums: { en: "Audition Drums Only", zh: "只试听鼓组 (纯节奏骨架)" },
@@ -162,12 +148,7 @@ export const exploreMessages = {
   refs: { en: "KEY TRACKS", zh: "代表作品" },
   compare: { en: "Compare", zh: "加入对比" },
   export: { en: "MIDI", zh: "导出 MIDI" },
-
-  // Compare
-  compare_subtitle: {
-    en: "Side-by-side columnar comparison of drum syncopation, harmonic structure & radar DNA",
-    zh: "左右并排对比不同曲风的鼓组切分、和声架构与声学特性"
-  },
+  compare_subtitle: { en: "Side-by-side columnar comparison of drum syncopation, harmonic structure & radar DNA", zh: "左右并排对比不同曲风的鼓组切分、和声架构与声学特性" },
   compare_audition_hint: {
     en: "Click [Drums Only] or [Full Tracks] in any column below to instantly audition isolated drums or the complete arrangement.",
     zh: "点击下方各曲风列中的【只播放鼓组】或【全部音轨】，即可即时孤立听辨底层律动或完整编曲。"
@@ -199,7 +180,6 @@ export const exploreMessages = {
   compare_audition_full_title: { en: "Audition full arrangement", zh: "播放包含底鼓、贝斯、和声与合成器的完整配器" },
   compare_audition_full_clip: { en: "Full Band · Clip", zh: "全编制 · 片段" },
   compare_stop_full: { en: "Stop Full", zh: "停止全轨" },
-  /** ⭐ A full audition with no clip still plays — on the live engine — and says so, because a silent nothing is the one outcome this project never ships. */
   clip_audition_fallback: { en: "No pre-cut clip for this genre — playing the live engine instead.", zh: "这个曲风没有预制片段，改为播放实时引擎。" },
   clip_audition_unavailable: { en: "The clip list could not be read ({reason}) — playing the live engine instead.", zh: "无法读取片段清单（{reason}），改为播放实时引擎。" },
   compare_similarity_matrix: { en: "Pairwise Similarity Matrix", zh: "两两相似度矩阵" },
@@ -217,17 +197,9 @@ export const exploreMessages = {
   compare_loading: { en: "Loading genre comparison data...", zh: "正在载入曲风对比数据..." },
   compare_starting: { en: "Starting...", zh: "启动中..." },
   compare_load_error_title: { en: "Failed to load comparison data", zh: "曲风对比数据加载失败" },
-  compare_load_error_desc: {
-    en: "The genre catalog could not be read. Please retry.",
-    zh: "无法读取曲风数据，请重试。"
-  },
+  compare_load_error_desc: { en: "The genre catalog could not be read. Please retry.", zh: "无法读取曲风数据，请重试。" },
   compare_empty_title: { en: "No genres to compare yet", zh: "暂无可对比的曲风" },
-  compare_empty_desc: {
-    en: "Add at least two genres to start a side-by-side comparison.",
-    zh: "请至少添加两种曲风以开始并排对比。"
-  },
-
-  // Challenge
+  compare_empty_desc: { en: "Add at least two genres to start a side-by-side comparison.", zh: "请至少添加两种曲风以开始并排对比。" },
   challenge_start_prompt: { en: "Ready to test your ear? Click below to start listening!", zh: "准备好测试你的乐感了吗？点击下方按钮开启盲听挑战！" },
   challenge_listening_prompt: { en: "Listening to the blind groove... Identify the genre!", zh: "正在播放神秘律动，仔细聆听鼓点节奏与贝斯..." },
   challenge_paused_prompt: { en: "Paused. Click play to resume listening", zh: "已暂停，点击播放继续试听" },
@@ -236,8 +208,6 @@ export const exploreMessages = {
   challenge_select_genre: { en: "Select this genre", zh: "点击选择此流派" },
   challenge_correct: { en: "🎉 Brilliant! Correct Answer!", zh: "🎉 恭喜回答正确！" },
   challenge_incorrect: { en: "💡 Not quite! The correct answer was: {genre}", zh: "💡 差一点！正确答案是: {genre}" },
-
-  // Challenge extra
   challenge_title: { en: "Ear Challenge", zh: "曲风听力大师挑战赛" },
   challenge_subtitle: { en: "Listen to the synthetic groove and identify the genre!", zh: "仔细聆听纯合成节奏，辨别出是哪种音乐曲风！" },
   difficulty_easy: { en: "Easy", zh: "初级 (主流大类)" },
@@ -255,10 +225,7 @@ export const exploreMessages = {
   challenge_progress_to_next: { en: "to next rank", zh: "距下个段位" },
   challenge_max_tier: { en: "Apex Rank", zh: "已达最高巅峰段位" },
   challenge_sm2_review: { en: "Spaced Repetition Review", zh: "艾宾浩斯遗忘曲线强化" },
-  challenge_confusion_recorded: { 
-    en: "Recorded confusion with {distractor} ({count}x). Prioritized for SuperMemo-2 spaced repetition.", 
-    zh: "已记录与「{distractor}」的第 {count} 次混淆，已根据艾宾浩斯遗忘曲线排入后续间隔复习池。" 
-  },
+  challenge_confusion_recorded: { en: "Recorded confusion with {distractor} ({count}x). Prioritized for SuperMemo-2 spaced repetition.", zh: "已记录与「{distractor}」的第 {count} 次混淆，已根据艾宾浩斯遗忘曲线排入后续间隔复习池。" },
   challenge_certificate_btn: { en: "Rank Certificate", zh: "生成听力大师段位证书" },
   challenge_certificate_title: { en: "GROOVE ACOUSTIC ASSESSMENT CERTIFICATE", zh: "GROOVE 听力大师声学段位证书" },
   challenge_certificate_subtitle: { en: "Official Certification of Ear Training & Genre Acumen", zh: "音乐风格盲听辨析与声学敏锐度官方认证" },
@@ -266,8 +233,6 @@ export const exploreMessages = {
   challenge_certificate_copied: { en: "Copied to clipboard!", zh: "已复制到剪贴板！" },
   challenge_certificate_close: { en: "Close Certificate", zh: "关闭" },
   challenge_streak_bonus: { en: "Streak Bonus", zh: "连胜加成" },
-
-  // Compare extra
   compare_title: { en: "Genre Comparison", zh: "曲风多维并排对比" },
   compare_add: { en: "Add Genre", zh: "添加对比曲风" },
   similarity_score: { en: "Similarity", zh: "曲风相似度" },
@@ -296,8 +261,6 @@ export const exploreMessages = {
   drums_only: { en: "Drums Only", zh: "仅鼓组" },
   full_band: { en: "Full Band", zh: "全编制" },
   listen_link: { en: "Listen", zh: "试听" },
-
-  // Galaxy extra
   legend_direct_origin: { en: "Ancestor", zh: "直接起源" },
   legend_influence: { en: "Heritage", zh: "影响渗透" },
   legend_derivation: { en: "Subgenre", zh: "衍生分支" },
@@ -329,8 +292,6 @@ export const exploreMessages = {
   switch_to_3d: { en: "3D Star Map", zh: "3D 律动星系" },
   switch_to_list: { en: "Accessible List", zh: "无障碍列表" },
   genre_count_matches: { en: "{count} Genres Found", zh: "共筛选出 {count} 种音乐流派" },
-
-  // Explore List View (filter deck & results)
   explore_list_group_all: { en: "All Genres", zh: "全部流派" },
   explore_list_fallback_badge: { en: "WebGL Fallback View", zh: "WebGL 降级兜底模式" },
   explore_list_catalog_badge: { en: "Accessible Catalog", zh: "无障碍聚合矩阵" },
@@ -355,4 +316,3 @@ export const exploreMessages = {
   explore_list_empty_reset: { en: "Reset Filters", zh: "重置所有筛选器" },
   explore_list_branches: { en: "branches", zh: "分支" },
 } as const;
-

@@ -1,26 +1,11 @@
-/**
- * Do the **engines** play the same lead? (The live half of the Safari report.)
- *
- * The offline half is measured: on WebKit every GS-1-routed lane renders silence (`probe_engine_parity.mjs`), which is
- * why a stem export of `chords` or `lead` is an empty file on Safari. The *live* half is a different failure — the
- * user's words are "the lead has sound, and it is a very strange sound" — so this probe listens to the running app
- * instead of rendering it: it starts the transport, reads the master analyser's spectrum, and prints the average level
- * per band. Two engines, two spectra, one answer about what "strange" means.
- *
- * `--browser=webkit` is the point of it; `chromium` is the control.
- *
- * Usage: node scripts/probe_live_voice.mjs [--browser=webkit] [--genre=uk-garage] [--sample-ms=8000] [--json]
- */
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-
 const require = createRequire(import.meta.url);
 const playwright = require("playwright");
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
 const ROOT = path.resolve(__dirname, "..");
 const asJson = process.argv.includes("--json");
 const value = (flag, fallback) => {
@@ -32,20 +17,12 @@ const value = (flag, fallback) => {
 const BROWSER = value("--browser", "chromium");
 const GENRE = value("--genre", "uk-garage");
 const SAMPLE_MS = Number(value("--sample-ms", "8000")) || 8000;
-/** `--gs1=off` switches the synth engine off before the transport starts, which is how the A/B is taken. */
 const GS1 = value("--gs1", "on");
-/**
- * `--timeline` samples every ~120 ms and prints one line per second: peak, rms and how many samples are at or above
- * the ceiling. A defect that *starts* — "fine for a moment, then crackling" — is a timeline question, not an average
- * one, and a pinned peak with a rising rms is what clipping looks like from here.
- */
 const TIMELINE = process.argv.includes("--timeline");
-
 if (!fs.existsSync(path.join(ROOT, "dist", "index.html"))) {
   console.error("❌ dist/index.html is missing — build first (`npm run build`)");
   process.exit(1);
 }
-
 const MIME = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -58,7 +35,6 @@ const MIME = {
   ".png": "image/png",
   ".ico": "image/x-icon",
 };
-
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://127.0.0.1`);
   const rel = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\//, "");
@@ -71,15 +47,12 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-
 const engineModule = playwright[BROWSER];
 if (!engineModule) {
   console.error(`❌ unknown browser ${BROWSER} (chromium | webkit | firefox)`);
   process.exit(2);
 }
-const browser = await engineModule.launch({
-  args: BROWSER === "chromium" ? ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"] : [],
-});
+const browser = await engineModule.launch({ args: BROWSER === "chromium" ? ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"] : [] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.addInitScript(() => {
   try {
@@ -92,7 +65,6 @@ localStorage.setItem("groove_audio_started", "1");
 });
 const url = `http://127.0.0.1:${server.address().port}/?tab=studio&probe=1&genre=${encodeURIComponent(GENRE)}`;
 await page.goto(url, { waitUntil: "domcontentloaded" });
-
 let exitCode = 0;
 try {
   await page.waitForFunction(() => Boolean(window.__grooveProbe), null, { timeout: 30000 });
@@ -128,28 +100,15 @@ try {
       frames += 1;
       const elapsed = Date.now() - started;
       if (elapsed - bucket.at >= 1000) {
-        buckets.push({
-          at: Math.round(elapsed / 1000),
-          peak: Number(bucket.peak.toFixed(4)),
-          rms: Number(Math.sqrt(bucket.sum / Math.max(1, bucket.count)).toFixed(5)),
-          clipped: bucket.clipped,
-        });
+        buckets.push({ at: Math.round(elapsed / 1000), peak: Number(bucket.peak.toFixed(4)), rms: Number(Math.sqrt(bucket.sum / Math.max(1, bucket.count)).toFixed(5)), clipped: bucket.clipped });
         bucket = { peak: 0, sum: 0, count: 0, clipped: 0, at: elapsed };
       }
       await new Promise((r) => setTimeout(r, 60));
     }
     probe.engine.stop();
     const average = Array.from(sums, (v) => v / Math.max(1, frames));
-    return {
-      sampleRate: analyser.context.sampleRate,
-      fftSize: analyser.fftSize,
-      frames,
-      average,
-      buckets,
-      gs1: probe.engine.isGs1Enabled(),
-    };
+    return { sampleRate: analyser.context.sampleRate, fftSize: analyser.fftSize, frames, average, buckets, gs1: probe.engine.isGs1Enabled() };
   }, { sampleMs: SAMPLE_MS, gs1: GS1, timeline: TIMELINE });
-
   const nyquist = measured.sampleRate / 2;
   const bandCount = 12;
   const bandDb = [];

@@ -5,9 +5,7 @@ import { MAX_NOTE_GATE_STEPS, SequencerTrack } from "../../types/genre";
 import { StepCell } from "./StepCell";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { useDeviceCapabilities } from "../../hooks/useDeviceCapabilities";
-
 export type TrackCategory = "drum" | "perc" | "bass" | "chord" | "lead" | "fx";
-
 export function getTrackCategory(trackId: string, name: string): TrackCategory {
   const tid = (trackId || "").toLowerCase();
   const nm = (name || "").toLowerCase();
@@ -18,7 +16,6 @@ export function getTrackCategory(trackId: string, name: string): TrackCategory {
   if (tid === "lead" || nm.includes("lead") || nm.includes("synth") || nm.includes("melody")) return "lead";
   return "fx";
 }
-
 export function getTrackTypeDetails(category: TrackCategory, isZh: boolean) {
   switch (category) {
     case "drum":
@@ -36,15 +33,7 @@ export function getTrackTypeDetails(category: TrackCategory, isZh: boolean) {
       return { label: isZh ? "音效" : "FX", colourRole: "fx" as TrackColourRole };
   }
 }
-
-export interface TrackMetaConfig {
-  id: string;
-  name: string;
-  sub: { zh: string; en: string };
-  /** The lane's colour role; the surface maps it to its own fill/ink tokens. */
-  colourRole: TrackColourRole;
-}
-
+export interface TrackMetaConfig { id: string; name: string; sub: { zh: string; en: string }; colourRole: TrackColourRole; }
 export interface TrackRowProps {
   track: SequencerTrack;
   trackIdx: number;
@@ -65,23 +54,9 @@ export interface TrackRowProps {
   onToggleSolo: (trackIdx: number) => void;
   onChangeVolume: (trackIdx: number, vol: number) => void;
   onOpenVelocity: (trackIdx: number) => void;
-  /**
-   * Opens the track's detailed configuration panel (mix, insert chain, timbre).
-   *
-   * Logic-style: clicking the track header itself opens the inspector, and the ▶ button
-   * below auditions the sound. The two used to share the header click; auditioning now has
-   * its own affordance so the header can do what a DAW header is expected to do.
-   */
   onOpenInspector: (trackIdx: number) => void;
   onOpenPianoRoll?: (trackIdx: number) => void;
-  /** True while this row is the one the inspector is showing, for selected-row styling. */
   isInspectorOpen?: boolean;
-  /**
-   * Chord tracks only: how this genre plays its chords (articulation + length multiplier).
-   *
-   * The engine's chord length is `stepDur × gate × CHORD_BASE_GATE × gateScale`, so without this
-   * the grid cannot show why one genre's chords ring three times longer than another's.
-   */
   chordArticulation?: { articulation: string; gateScale: number; label: string };
   onShiftTrack: (trackIdx: number, dir: -1 | 1) => void;
   onSmartFill: (trackIdx: number) => void;
@@ -96,7 +71,6 @@ export interface TrackRowProps {
   onToggleCompact?: (trackIdx: number) => void;
   onSetChordDuration?: (trackIdx: number, gate: number) => void;
 }
-
 export const TrackRow = memo<TrackRowProps>(function TrackRow({
   track,
   trackIdx,
@@ -135,34 +109,16 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
   onSetChordDuration,
 }) {
   const { t } = useLanguage();
-  /**
-   * Phone shell: the row keeps one big inspector target plus Mute, and drops the rest (see the
-   * header markup below for why each one goes).
-   *
-   * Read from the capability hook rather than a prop, so this file stays independent of the panel's
-   * own phone branches — and *not* from `isCompact`, which is the per-track density toggle: the
-   * first version of this change gated on that and silently did nothing on a phone.
-   */
   const { isMobile } = useDeviceCapabilities();
   const trackVol = track.volume !== undefined ? track.volume : 0.8;
   const trackPan = track.pan !== undefined ? track.pan : 0;
   const trackLen = track.trackLength || stepCount;
   const typeCategory = getTrackCategory(track.track_id, track.name || meta.name);
   const typeDetails = getTrackTypeDetails(typeCategory, isZh);
-
   const { sustainMap, sustainHeadSet } = useMemo(() => {
-    const map = new Map<
-      number,
-      {
-        isSustainTail: boolean;
-        isSustainEnd: boolean;
-        sourceStepIdx: number;
-        totalSteps: number;
-      }
-    >();
+    const map = new Map< number, { isSustainTail: boolean; isSustainEnd: boolean; sourceStepIdx: number; totalSteps: number; } >();
     const heads = new Set<number>();
     if (!track.steps || track.steps.length === 0) return { sustainMap: map, sustainHeadSet: heads };
-
     const total = track.steps.length;
     let s = 0;
     while (s < total) {
@@ -184,12 +140,7 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
           if (span > 1) {
             heads.add(s);
             for (let t = 1; t < span; t++) {
-              map.set(s + t, {
-                isSustainTail: true,
-                isSustainEnd: t === span - 1,
-                sourceStepIdx: s,
-                totalSteps: span,
-              });
+              map.set(s + t, { isSustainTail: true, isSustainEnd: t === span - 1, sourceStepIdx: s, totalSteps: span });
             }
           }
         }
@@ -198,48 +149,16 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
     }
     return { sustainMap: map, sustainHeadSet: heads };
   }, [track.steps, track.gate, trackLen]);
-
   return (
     <div
       role="row"
       aria-label={meta.name}
-      /**
-       * `bg-panel` is not decoration: the row is taller than any of its children, so its own
-       * vertical padding is a strip no child can paint. Without a background those strips are
-       * transparent, which is what let the grid show through them while it scrolled. `--panel` is
-       * the colour already behind them (the sequencer section), so this is invisible at rest and
-       * opaque under motion.
-       */
-      /**
-       * `relative z-20` is load-bearing, not decoration.
-       *
-       * The playhead laser beam is a positioned sibling with `z-index: 15`, and it starts at the
-       * first visible step's left edge — a few pixels *inside* the frozen column. Without a stacking
-       * context on the row the beam is hit-tested through the column there, which is what the gutter
-       * probe reported (99 of 14592 samples, and only when the playhead happened to be at step 0 of
-       * the visible window). The row's own `z-index` puts the row, its solid layer and its header
-       * above the beam as one unit.
-       */
       className={`relative z-20 flex items-center gap-[var(--trk-head-gap)] bg-panel ${isCompact ? "py-0.5 min-h-[var(--step-cell-h-compact)]" : "py-row-y"} landscape-compact-row transition-opacity min-w-max track-row-${trackIdx}`}
-      /**
-       * Two variables, because a lane is both a shape and a label.
-       *
-       * `--tc` is the fill (darkened per skin so white-ish note names read on it at 55 % opacity), `--tc-ink` is
-       * the readable version for text drawn *on the lane* — a white note name on a light skin's translucent
-       * lane tint was the audit's single largest finding (104 per studio view).
-       */
-      style={{
-        ["--tc" as any]: trackColour(meta.colourRole),
-        ["--tc-ink" as any]: trackColour(meta.colourRole, "ink"),
-      }}
+      style={{ ["--tc" as any]: trackColour(meta.colourRole), ["--tc-ink" as any]: trackColour(meta.colourRole, "ink") }}
     >
       {/* Solid frozen column: full row height, header width plus the gutter, underneath the header.
           See `.trk-head-solid` in index.css for why the header box alone is not enough. */}
-      <div
-        aria-hidden="true"
-        className="trk-head-solid bg-gradient-to-r from-[#161822] to-[#121319]"
-      />
-
+      <div aria-hidden="true" className="trk-head-solid bg-gradient-to-r from-[#161822] to-[#121319]" />
       {/* Track Header (.trk-head) - `--trk-head-w` (142px mobile / 176px sm+) - Sticky Left.
           The width is shared with the ruler label and the velocity lane so the three cannot
           disagree and paint over each other; see the note on `--trk-head-w` in index.css. */}
@@ -271,7 +190,6 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
               {isCompact ? <ChevronRight className="w-2.5 h-2.5" /> : <ChevronDown className="w-2.5 h-2.5" />}
             </button>
           )}
-
           {/* Type Badge. Desktop only: at 142 px the phone column cannot hold it plus the
               name plus the five mobile-sized action buttons, and the name already says
               what the track is ("HI-HAT", "KICK"). The badge stays in the DOM for the
@@ -280,7 +198,6 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
             data-testid={`track-type-${trackIdx}`}
             className="font-['JetBrains_Mono'] text-[7.5px] font-black uppercase px-1 py-0.2 rounded tracking-tighter shrink-0 border trk-head-desktop-only"
             style={{
-              // The chip tint is the *ink* at low alpha, so it reads on the panel in every skin.
               backgroundColor: `color-mix(in srgb, ${trackColour(typeDetails.colourRole)} 14%, transparent)`,
               borderColor: `color-mix(in srgb, ${trackColour(typeDetails.colourRole)} 34%, transparent)`,
               color: trackColour(typeDetails.colourRole),
@@ -289,7 +206,6 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
           >
             {typeDetails.label}
           </span>
-
           {/* Logic-style header: clicking the name/swatch area opens this track's
               inspector (mix, insert chain, timbre). Auditioning moved to its own ▶ button. */}
           {/**
@@ -315,15 +231,9 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
             className={`flex items-center gap-1.5 flex-1 min-w-0 cursor-pointer group/trk hover:opacity-90 transition-opacity touch-manipulation rounded-sm px-0.5 -mx-0.5 ${
               isMobile ? "min-h-11 min-w-11" : ""
             }`}
-            // Inline rather than `bg-[var(--tc)]/12`: the alpha blend on a CSS variable is
-            // not something Tailwind's opacity modifier can resolve, and the track colour is
-            // per-row. color-mix degrades to "no highlight" on very old browsers.
             style={
               isInspectorOpen
-                ? {
-                    backgroundColor: "color-mix(in srgb, var(--tc) 14%, transparent)",
-                    boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--tc) 60%, transparent)",
-                  }
+                ? { backgroundColor: "color-mix(in srgb, var(--tc) 14%, transparent)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--tc) 60%, transparent)" }
                 : undefined
             }
             title={t("track_inspector_open_title")}
@@ -335,17 +245,9 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
               style={{ backgroundColor: trackColour(meta.colourRole) }}
             />
             {/* Mini 4-Segment Activity Meter (Decoupled from React State - P2-03) */}
-            <div
-              data-meter-track={trackIdx}
-              className="flex gap-[1.5px] items-center h-3 px-1 py-0.5 bg-bg rounded border border-line-subtle shrink-0 track-meter"
-              title="Audio Activity Peak"
-            >
+            <div data-meter-track={trackIdx} className="flex gap-[1.5px] items-center h-3 px-1 py-0.5 bg-bg rounded border border-line-subtle shrink-0 track-meter" title="Audio Activity Peak">
               {[1, 2, 3, 4].map((seg) => (
-                <span
-                  key={seg}
-                  data-meter-seg={seg}
-                  className="w-0.5 h-2 rounded-[0.5px] bg-[#1f222b] transition-all duration-75 meter-seg"
-                />
+                <span key={seg} data-meter-seg={seg} className="w-0.5 h-2 rounded-[0.5px] bg-[#1f222b] transition-all duration-75 meter-seg" />
               ))}
             </div>
             <div className="flex flex-col min-w-0 flex-1">
@@ -354,12 +256,9 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
               }`}>
                 {meta.name}
               </span>
-              <span className="font-['JetBrains_Mono'] text-[8.5px] text-text-dim truncate leading-none hidden sm:block">
-                {isZh ? meta.sub.zh : meta.sub.en}
-              </span>
+              <span className="font-['JetBrains_Mono'] text-[8.5px] text-text-dim truncate leading-none hidden sm:block">{isZh ? meta.sub.zh : meta.sub.en}</span>
             </div>
           </div>
-
           <div className="flex gap-0.5 sm:gap-1 shrink-0 items-center">
             {/* Audition: previews this track's current timbre. Was the header click before
                 the header became the inspector opener. */}
@@ -411,7 +310,6 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
                 onClick={(e) => {
                   e.stopPropagation();
                   const cur = track.gate?.find((_, i) => (track.steps?.[i] ?? 0) > 0) ?? 16;
-                  // Cycle: 16 (4 beats / 1 bar) -> 8 (2 beats / half bar) -> 4 (1 beat) -> 2 (0.5 beat) -> 16
                   const next = cur >= 12 ? 8 : cur >= 6 ? 4 : cur >= 3 ? 2 : 16;
                   onSetChordDuration?.(trackIdx, next);
                 }}
@@ -488,7 +386,6 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
             </button>
           </div>
         </div>
-
         {/* Lower row: Volume slider + Track actions (Velocity Focus, Shift, Smart Fill, Clear) */}
         {!isCompact && (
           <div className="flex items-center justify-between gap-1 text-text-dim">
@@ -520,7 +417,6 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
                 />
               )}
             </div>
-
             {/* Track Quick Actions & Reorder. Desktop only: velocity, piano roll, shift and
                 clear are all reachable from the inspector / the mobile studio sheets, and a
                 36 px button cannot fit seven-deep inside a 142 px column. */}
@@ -606,7 +502,6 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
           </div>
         )}
       </div>
-
       {/* Step Grid (.grid) */}
       <div className={`flex-1 flex gap-1 relative transition-all duration-150 ${
         isSilenced ? "opacity-25 grayscale saturate-50" : "opacity-100"
@@ -614,8 +509,8 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
         {track.steps.map((rawStepVal, stepIdx) => {
           const activeStepIdx = trackLen > 0 ? stepIdx % trackLen : stepIdx;
           const stepVal = rawStepVal !== undefined ? rawStepVal : (track.steps[activeStepIdx] || 0);
-          const vel = track.velocity && track.velocity[stepIdx] !== undefined 
-            ? track.velocity[stepIdx] 
+          const vel = track.velocity && track.velocity[stepIdx] !== undefined
+            ? track.velocity[stepIdx]
             : (track.velocity && track.velocity[activeStepIdx] !== undefined ? track.velocity[activeStepIdx] : 100);
           const isAcc = vel >= 115;
           const isHatRound = isHatTrack && stepVal === 2;
@@ -638,7 +533,6 @@ export const TrackRow = memo<TrackRowProps>(function TrackRow({
           const hasSustainFollower = sustainHeadSet.has(stepIdx);
           const sustainSourceIdx = sustainInfo?.sourceStepIdx;
           const sustainTotalSteps = sustainInfo?.totalSteps;
-
           return (
             <StepCell
               key={stepIdx}

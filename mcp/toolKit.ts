@@ -1,31 +1,7 @@
-
-/**
- * ⭐ **The string situations, taken from the rule table rather than restated.**
- *
- * `list_arrangement_instruments` offers `situation` as an enum, and a hand-written enum beside a hand-written table
- * is two lists to keep in step — the failure this file's own header warns about. So the enum *is* the table's list.
- */
 import { STRING_INSTRUMENT_IDS, STRING_SITUATION_IDS, type StringInstrument, type StringSituation } from "../src/data/stringTechniques";
-/**
- * The MCP surface, declared once.
- *
- * Every tool, resource and prompt lives here so that three things cannot drift apart: what the server answers,
- * what `npm run check:mcp` asserts, and what `docs/MCP.md` promises. The handlers are thin — the work is in
- * `library.ts`, `pattern.ts`, `exporting.ts` and `render/worker.ts`, all of which are unit-tested without MCP in
- * the picture.
- */
 import { z } from "zod";
 import { clonePattern, findGenre, listGenres } from "./library";
-
-/**
- * What to say when a `genreId` does not exist (fifth report, P1.2).
- *
- * The composer behind that report typed `"techno"` and `"cinematic-orchestral"`, got "provide either genreId or pattern", and concluded the ids had to be read out
- * of the source. In fact **`list_genres` is a tool** — the message never said so, and a message that can only say "no" wastes the one moment a caller is
- * guaranteed to be paying attention. It now names the tool, the count, and the nearest ids when the miss looks like an abbreviation (`techno` → real ids
- * containing it, such as `detroit-techno`).
- */
-export function unknownGenre(wanted: string): string {
+function unknownGenre(wanted: string): string {
   const ids = listGenres({ limit: 500 }).genres.map((genre) => genre.id);
   const tokens = wanted.trim().toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length >= 3);
   const near = ids.filter((id) => tokens.some((token) => id.includes(token))).slice(0, 3);
@@ -40,35 +16,14 @@ import { DEFAULT_PARAMS, MAX_ROUTES } from "../vendor/gs1/src/audio/params";
 import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-/**
- * The render budget and the measured costs, from the one file that holds them (`mcp/render/budget.json`).
- *
- * The descriptions below **interpolate** these sentences rather than repeating their numbers, which is the whole point:
- * the budget the worker enforces and the budget a caller reads are then one value, and `budgetHonesty.test.ts` asserts
- * the descriptions carry the derivation rather than a literal.
- */
 import type { ProgressReporter } from "./render/progress";
 import type { SequencerPattern } from "../src/types/genre";
-
-/** MCP tool results are text for maximum client compatibility; JSON is the text. */
 export function json(value: unknown): { content: Array<{ type: "text"; text: string }> } {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
 }
-
 export function failure(message: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
   return { content: [{ type: "text", text: message }], isError: true };
 }
-
-/**
- * One GS-1 sound, described in terms a creator can act on rather than as a vector of 224 numbers.
- *
- * The counts are exact for **both** kinds of base, which was checked rather than assumed: the
- * worklet's own `PARAMS` table (`vendor/gs1/src/audio/worklet-processor.js`) serves exactly the 224
- * ids of `DEFAULT_PARAMS` and its `defaultValue` agrees with `DEFAULT_PARAMS[id]` for **all 224**
- * (0 mismatches, measured with `vendor/gs1/src/audio/params.ts` imported at runtime), so a sparse
- * instrument-table patch leaves the ids it does not name at the synth's default value and
- * "parametersAtDefault" is not a guess.
- */
 export function describeGs1Sound(input: {
   source: "code" | "lane" | "table";
   shareCode: string | null;
@@ -97,19 +52,10 @@ export function describeGs1Sound(input: {
     ...(input.track ? { track: input.track } : {}),
     instrument: input.instrument,
     voiced: true,
-    patch: {
-      kind: base,
-      shareCode: input.shareCode,
-      tablePatch: input.tablePatch,
-      parametersChanged: changed,
-      parametersAtDefault: total - changed,
-    },
+    patch: { kind: base, shareCode: input.shareCode, tablePatch: input.tablePatch, parametersChanged: changed, parametersAtDefault: total - changed },
     overrides:
       overrideCount > 0
-        ? {
-            parameters: gs1ParameterReadings({}, input.overrides, baseKind, true),
-            routes: gs1RouteOverrideReadings(input.overrides?.routes),
-          }
+        ? { parameters: gs1ParameterReadings({}, input.overrides, baseKind, true), routes: gs1RouteOverrideReadings(input.overrides?.routes) }
         : null,
     parameters,
     routes,
@@ -120,18 +66,7 @@ export function describeGs1Sound(input: {
       (routes.length > 0 ? `, and ${routes.length} modulation row${routes.length === 1 ? "" : "s"}` : ""),
   };
 }
-
-/**
- * The pattern schema: the fields that are checked, and everything else passed through.
- *
- * A pattern is a document the app reads back rather than a request, so both objects are permissive. Zod drops
- * every key an object does not name, and a track carries fields this list does not: `syllables`, `laneId`,
- * `sample`, `mute`, `solo`, `trackLength`, `phaseInvert` and `insert` are all written by the app today. The
- * top-level object was already permissive and the track object was not, so a lyric or a polymeter length sent
- * through `apply_pattern_ops` came back removed with no error at all. The named fields keep their types and
- * ranges — this is about not losing data, not about not validating it.
- */
-export const patternSchema = z
+const patternSchema = z
   .object({
     genre_id: z.string().describe("which genre this pattern came from (used for naming and the mix)"),
     bpm: z.number().min(20).max(300),
@@ -147,29 +82,10 @@ export const patternSchema = z
             track_id: z.string(),
             name: z.string().default(""),
             instrument: z.string().default(""),
-            /**
-             * This lane's own GS-1 sound, as the synth project's own **share code**
-             * (`gs1.patch.get` prints one). Typed rather than left to `.passthrough()` so a
-             * non-string is rejected at the protocol edge; the code's *content* is validated where
-             * it is used (`resolveGs1Lane`), which `validate_pattern` reports as a problem naming
-             * the lane. See `apply_gs1_patch`.
-             */
-            gs1Patch: z
-              .string()
-              .optional()
-              .describe('a GS-1 patch share code ("gs1.1.…", from the synth\'s gs1.patch.get) for this lane — overrides the instrument table'),
-            /**
-             * The per-parameter layer. Typed here so a non-number reaches the protocol edge as an
-             * error rather than a lane that silently plays something else; the *content* (does the
-             * parameter exist, is the route a real source) is validated at the one seam it is used —
-             * `resolveGs1Lane` — and reported by `validate_pattern` naming the lane.
-             */
+            gs1Patch: z .string() .optional() .describe('a GS-1 patch share code ("gs1.1.…", from the synth\'s gs1.patch.get) for this lane — overrides the instrument table'),
             gs1PatchOverrides: z
               .object({
-                parameters: z
-                  .record(z.string(), z.number())
-                  .optional()
-                  .describe('Param name ("FILTER_CUTOFF") or numeric id ("14") → the engine\'s own value; ranges are the engine\'s, not PARAM_SPECS\'s'),
+                parameters: z .record(z.string(), z.number()) .optional() .describe('Param name ("FILTER_CUTOFF") or numeric id ("14") → the engine\'s own value; ranges are the engine\'s, not PARAM_SPECS\'s'),
                 routes: z
                   .array(
                     z.object({
@@ -187,23 +103,11 @@ export const patternSchema = z
               .describe("per-parameter overrides applied at the one GS-1 resolution seam, beside `gs1Patch`"),
             steps: z.array(z.number()),
             velocity: z.array(z.number()).optional(),
-            /**
-             * ⭐ **The two pitch fields, named for the caller, because meeting them unexplained is the whole
-             * complaint.** A test report described the pair as baggage that forces a caller to work out which one
-             * wins, and the audit agreed the pair is the cost even though neither field is dead
-             * (`docs/DATA_MODEL_AUDIT.md` §3). Retiring `pitch` was measured at 734 sites, most of them in the
-             * hand-authored genre library, so the relief is bought here instead: say what each is for, on the
-             * schema a pattern writer actually reads.
-             */
-            pitch: z
-              .array(z.number().nullable())
-              .optional()
+            pitch: z .array(z.number().nullable()) .optional()
               .describe(
                 "The **root note of each step** — one MIDI number per step, or null where there is none. This is the single line. **A step that also has a `pitches` entry sounds that entry, not this one**; see `pitches` for chords."
               ),
-            pitches: z
-              .array(z.array(z.number()).nullable())
-              .optional()
+            pitches: z .array(z.array(z.number()).nullable()) .optional()
               .describe(
                 "A **chord per step**: an array of MIDI numbers, or null. **When a step has one it is what sounds** — the renderers play it verbatim, so a `pitch` at that step is not what you hear. Use `pitches` for chords and `pitch` for a single line; you do not have to set both."
               ),
@@ -221,16 +125,6 @@ export const patternSchema = z
       .min(1),
   })
   .passthrough();
-
-/**
- * A custom genre document, as `get_custom_genre` returns it.
- *
- * Only the four fields that decide what is saved and where are named; everything else passes through untouched. A
- * genre carries more than a hundred recorded fields, and a schema that enumerated them would be a second model to
- * keep in step with `src/types/genre.ts` — while a schema that enumerated only some of them would **drop the rest**,
- * because a parsed object keeps what it declares. The pattern is the one part checked for shape, since it is the half
- * an agent composes with.
- */
 export const customGenreSchema = z
   .object({
     id: z.string().describe("the id it is saved under — saving the same id again replaces the first"),
@@ -240,7 +134,6 @@ export const customGenreSchema = z
     sequencer_pattern: z.object({}).passthrough().describe("the genre's tracks, tempo and scale, kept as given"),
   })
   .passthrough();
-
 export const opSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("set_step"), track: z.string(), step: z.number().int(), velocity: z.number().optional(), pitch: z.number().optional(), gate: z.number().optional() }),
   z.object({ op: z.literal("clear_step"), track: z.string(), step: z.number().int() }),
@@ -250,13 +143,7 @@ export const opSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("transpose"), semitones: z.number().int(), tracks: z.array(z.string()).optional() }),
   z.object({ op: z.literal("humanize"), amount: z.number().min(0).max(1).optional(), velocityAmount: z.number().min(0).max(1).optional(), seed: z.number().int().optional(), tracks: z.array(z.string()).optional() }),
   z.object({ op: z.literal("swing"), amount: z.number().min(0).max(100) }),
-  z.object({
-    op: z.literal("add_lane"),
-    track: z.string().max(40),
-    laneId: z.string().max(60).optional(),
-    from: z.string().max(60).optional(),
-    name: z.string().max(60).optional(),
-  }),
+  z.object({ op: z.literal("add_lane"), track: z.string().max(40), laneId: z.string().max(60).optional(), from: z.string().max(60).optional(), name: z.string().max(60).optional() }),
   z.object({
     op: z.literal("set_chord_progression"),
     track: z.string().optional(),
@@ -277,9 +164,7 @@ export const opSchema = z.discriminatedUnion("op", [
     speedMs: z.number().min(10).max(80).optional().describe("strum only; the delay between notes, quantized to the pattern's own step grid"),
   }),
 ]);
-
-/** Turn a genre id into a pattern when the caller would rather not paste one in. */
-export function patternFromArgs(args: { genreId?: string; pattern?: unknown }): SequencerPattern | null {
+function patternFromArgs(args: { genreId?: string; pattern?: unknown }): SequencerPattern | null {
   if (args.pattern) return args.pattern as SequencerPattern;
   if (args.genreId) {
     const genre = findGenre(args.genreId);
@@ -287,17 +172,6 @@ export function patternFromArgs(args: { genreId?: string; pattern?: unknown }): 
   }
   return null;
 }
-
-/**
- * ⭐ **The wire shape of `instruments`, turned into the keyed record the importer takes** — or `undefined` when the
- * caller named nothing.
- *
- * The two shapes exist because they answer different questions. On the wire an **array of pairs** is what a schema can
- * describe and what a caller writes without having to serialise a map with numeric string keys; internally a
- * **record keyed by part index** is what cannot slide when a part is skipped. A later entry for the same index wins,
- * which is the same rule the tool layer uses everywhere else for a repeated named value, and `undefined` rather than
- * `{}` keeps "nobody named an instrument" distinguishable from "named nothing useful" all the way down.
- */
 export function instrumentsByPart(value: unknown): Record<number, string> | undefined {
   if (!Array.isArray(value) || value.length === 0) return undefined;
   const byPart: Record<number, string> = {};
@@ -309,11 +183,6 @@ export function instrumentsByPart(value: unknown): Record<number, string> | unde
   }
   return Object.keys(byPart).length === 0 ? undefined : byPart;
 }
-
-/**
- * ⭐ **The `situations` argument, declared once** — the same wire shape on every import tool, so a caller that learns
- * it on `import_arrangement_midi` can use it on the MusicXML and Logic tools unchanged.
- */
 export const situationsArgument = z
   .array(
     z.object({
@@ -326,16 +195,6 @@ export const situationsArgument = z
   .describe(
     'the musical situation each part is, by part index: `[{partIndex:2, instrument:"contrabass", situation:"plucked-walking"}]`. The playing technique is then **chosen** by the written rule table and the chosen recording is put on the created track — so a caller does not have to know that a pluck is `Pizz` in one library and `pizz` in another, or that `spiccato` has no mirrored bytes and falls back to `pizzicato`. The reply carries the reading per part under `situations`: the technique, the asset, whether it was the first choice, what a fallback fell from, the register, the note-length verdict and the velocity layers. A part given both this and `instruments` has the situation applied, and the conflict is reported'
   );
-
-/**
- * ⭐ **The wire shape of `situations`, turned into the keyed record the importer takes** — the same two shapes and the
- * same reason as {@link instrumentsByPart}, because it is the same question asked the other way round: `instruments`
- * says *what the part is*, `situations` says *what it is doing* and lets the rule table pick the technique.
- *
- * An entry whose instrument or situation is not one the table names is dropped here rather than carried down; the
- * schema's own `enum` refuses it first, and a value that still arrives from a client that ignores schemas is better
- * reported by the importer's own index check than turned into a technique nobody chose.
- */
 export function situationsByPart(
   value: unknown
 ): Record<number, { instrument: StringInstrument; situation: StringSituation }> | undefined {
@@ -352,13 +211,6 @@ export function situationsByPart(
   }
   return Object.keys(byPart).length === 0 ? undefined : byPart;
 }
-
-/**
- * ⭐ **The arguments a tool does not declare** (MCP deep test, 2026-10-09: `export_arrangement_midi` was called with `path`
- * instead of `outputDir` + `filename`; zod dropped the unknown key without a word and the file landed in the server's
- * temporary directory). A caller cannot see a key that was silently removed, so the reply has to say it — a warning costs
- * one field and turns a mystery into a sentence.
- */
 export function unknownArguments(
   inputSchema: Record<string, unknown>,
   args: Record<string, unknown>
@@ -366,32 +218,15 @@ export function unknownArguments(
   const declared = new Set(Object.keys(inputSchema));
   return Object.keys(args).filter((key) => !declared.has(key));
 }
-
 export interface ToolDefinition {
   name: string;
   title: string;
   description: string;
-  /** Read-only tools are safe for a client to call freely; the rest are annotated as such. */
   readOnly: boolean;
   inputSchema: Record<string, z.ZodTypeAny>;
-  /**
-   * The tool, plus the one thing about a request that is not an argument: whether the caller asked to be kept informed.
-   *
-   * `ctx.progress` is present **only** when the request carried an MCP `progressToken` (`mcp/server.ts` builds it), so a
-   * handler that forwards it to a render cannot emit progress nobody asked for. It is a second parameter rather than a
-   * field on `args` because `args` is the model's input schema: a context object inside it would be a field the caller
-   * is invited to send. Optional, because a unit test calling a handler directly has no request to have a token.
-   */
   handler: (args: Record<string, unknown>, ctx?: ToolContext) => Promise<unknown> | unknown;
 }
-
-/** What a handler knows about its request beyond the arguments. */
-export interface ToolContext {
-  /** Progress for **this** request; `undefined` when the caller sent no `progressToken`. */
-  progress?: ProgressReporter;
-}
-
-
+export interface ToolContext { progress?: ProgressReporter; }
 export function estimateKey(pattern: { tracks?: Array<{ pitch?: Array<number | null>; pitches?: Array<number[] | null> }> }): Record<string, unknown> {
   const histogram = new Array(12).fill(0);
   let notes = 0;
@@ -412,7 +247,6 @@ export function estimateKey(pattern: { tracks?: Array<{ pitch?: Array<number | n
     }
   }
   if (!notes) return { error: "this pattern carries no pitches to estimate a key from", notes: 0 };
-
   const major = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
   const minor = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
   const correlate = (profile: number[], tonic: number) => {
@@ -430,7 +264,6 @@ export function estimateKey(pattern: { tracks?: Array<{ pitch?: Array<number | n
     }
     return hd && pd ? num / Math.sqrt(hd * pd) : 0;
   };
-
   const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   let best = { tonic: 0, mode: "major", fit: -2 };
   for (let tonic = 0; tonic < 12; tonic += 1) {
@@ -448,7 +281,6 @@ export function estimateKey(pattern: { tracks?: Array<{ pitch?: Array<number | n
     note: "estimated from the pattern's pitches; `fit` is a correlation, so a sparse pattern reports a low fit rather than certainty",
   };
 }
-
 export function changelog(): unknown {
   const file = path.resolve("public/changelog.json");
   try {

@@ -1,25 +1,8 @@
-/**
- * Interactive Tutorial Audio Audition Engine
- *
- * Provides synthesized acoustic demonstrations for each of the
- * 8 interactive tutorial courses in HelpCenterModal:
- * - drum: 4-beat Euclidean rhythm demo with physical kick and rim
- * - piano: Rich Cmaj9 jazz voicing with acoustic piano modeling
- * - mixer: True-peak limited transient burst with reverb tail
- * - acoustics: Somatic physical kick with 45Hz sub-bass drop
- * - maker: Modular synth melodic arpeggio hook
- * - chords: Classic ii-V-I jazz cadence with pop ballad voicing
- * - masterclass: 3-against-4 polyrhythmic click pulse
- * - galaxy: Ethereal neo-soul ambient progression
- */
-
 import { globalAnatomyKickEngine } from "../audio/AnatomyKickEngine";
 import { ChordAudioEngine } from "../audio/ChordAudioEngine";
 import { createEngineAudioContext } from "../audio/voiceRegistry";
-
 let sharedChordEngine: ChordAudioEngine | null = null;
 let activeStopFn: (() => void) | null = null;
-
 export function stopTutorialAudition(): void {
   if (activeStopFn) {
     try {
@@ -38,71 +21,37 @@ export function stopTutorialAudition(): void {
     }
   }
 }
-
 export async function auditionTutorialSound(tutorialId: string): Promise<() => void> {
   stopTutorialAudition();
-
   if (!sharedChordEngine) {
     sharedChordEngine = new ChordAudioEngine();
   }
   await sharedChordEngine.resume();
-
   let isCancelled = false;
   const cancel = () => {
     isCancelled = true;
     stopTutorialAudition();
   };
   activeStopFn = cancel;
-
   switch (tutorialId) {
     case "acoustics": {
-      // Direct somatic kick hit with sub-harmonic body
       globalAnatomyKickEngine.trigger(undefined, 0.95);
       break;
     }
-
     case "piano": {
-      // Cmaj9 lush chord voicing on acoustic piano
-      sharedChordEngine.triggerChord(
-        { root: "C", quality: "maj9", duration: 4 },
-        "piano",
-        "block",
-        2.5,
-        0.9
-      );
+      sharedChordEngine.triggerChord({ root: "C", quality: "maj9", duration: 4 }, "piano", "block", 2.5, 0.9);
       break;
     }
-
     case "chords": {
-      // ii - V - I jazz progression: Dm7 -> G7 -> Cmaj7
-      sharedChordEngine.triggerChord(
-        { root: "D", quality: "min7", duration: 2 },
-        "piano",
-        "ballad",
-        1.2,
-        0.85
-      );
+      sharedChordEngine.triggerChord({ root: "D", quality: "min7", duration: 2 }, "piano", "ballad", 1.2, 0.85);
       const timer1 = setTimeout(() => {
         if (isCancelled) return;
-        sharedChordEngine?.triggerChord(
-          { root: "G", quality: "7", duration: 2 },
-          "piano",
-          "ballad",
-          1.2,
-          0.85
-        );
+        sharedChordEngine?.triggerChord({ root: "G", quality: "7", duration: 2 }, "piano", "ballad", 1.2, 0.85);
       }, 900);
       const timer2 = setTimeout(() => {
         if (isCancelled) return;
-        sharedChordEngine?.triggerChord(
-          { root: "C", quality: "maj7", duration: 4 },
-          "piano",
-          "ballad",
-          2.0,
-          0.9
-        );
+        sharedChordEngine?.triggerChord({ root: "C", quality: "maj7", duration: 4 }, "piano", "ballad", 2.0, 0.9);
       }, 1800);
-
       activeStopFn = () => {
         clearTimeout(timer1);
         clearTimeout(timer2);
@@ -110,9 +59,7 @@ export async function auditionTutorialSound(tutorialId: string): Promise<() => v
       };
       break;
     }
-
     case "drum": {
-      // 4-step Euclidean groove: Kick on 0, 2; high clicks on 1, 3
       globalAnatomyKickEngine.trigger(undefined, 0.9);
       const ctx = createEngineAudioContext();
       if (ctx) {
@@ -144,14 +91,11 @@ export async function auditionTutorialSound(tutorialId: string): Promise<() => v
       }
       break;
     }
-
     case "masterclass": {
-      // 3:4 Polyrhythm Demonstration: High ping (4 beats) vs Warm knock (3 beats)
       const ctx = createEngineAudioContext();
       if (ctx) {
         const totalDur = 1.6;
         try {
-          // 4 beats at high freq (880Hz)
           for (let i = 0; i < 4; i++) {
             const t = (totalDur / 4) * i;
             const osc = ctx.createOscillator();
@@ -164,7 +108,6 @@ export async function auditionTutorialSound(tutorialId: string): Promise<() => v
             osc.start(ctx.currentTime + t);
             osc.stop(ctx.currentTime + t + 0.08);
           }
-          // 3 beats at low freq (330Hz)
           for (let j = 0; j < 3; j++) {
             const t = (totalDur / 3) * j;
             const osc = ctx.createOscillator();
@@ -187,45 +130,20 @@ export async function auditionTutorialSound(tutorialId: string): Promise<() => v
       }
       break;
     }
-
     case "mixer": {
-      // True-Peak acoustic burst: kick + bright chord strum
       globalAnatomyKickEngine.trigger(undefined, 0.9);
-      sharedChordEngine.triggerChord(
-        { root: "F", quality: "maj7", duration: 2 },
-        "guitar",
-        "strum",
-        1.5,
-        0.8
-      );
+      sharedChordEngine.triggerChord({ root: "F", quality: "maj7", duration: 2 }, "guitar", "strum", 1.5, 0.8);
       break;
     }
-
     case "maker": {
-      // Melodic synthesizer hook: arpeggio run
-      sharedChordEngine.triggerChord(
-        { root: "A", quality: "min7", duration: 3 },
-        "piano",
-        "arpeggio",
-        2.0,
-        0.85
-      );
+      sharedChordEngine.triggerChord({ root: "A", quality: "min7", duration: 3 }, "piano", "arpeggio", 2.0, 0.85);
       break;
     }
-
     case "galaxy":
     default: {
-      // Ethereal neo-soul ambient progression
-      sharedChordEngine.triggerChord(
-        { root: "F", quality: "maj9", duration: 3 },
-        "piano",
-        "ballad",
-        2.5,
-        0.8
-      );
+      sharedChordEngine.triggerChord({ root: "F", quality: "maj9", duration: 3 }, "piano", "ballad", 2.5, 0.8);
       break;
     }
   }
-
   return cancel;
 }

@@ -3,14 +3,12 @@ import { MasterclassAudioEngine, TapAccuracyResult } from "../../audio/Mastercla
 import {Zap, Sliders, Sparkles, MoveHorizontal, Disc} from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { MasterclassTransport } from "./MasterclassTransport";
-
 interface DillaMicrotimingProps {
   engine: MasterclassAudioEngine;
   bpm: number;
   onBpmChange: (bpm: number) => void;
   onTapResult?: (result: TapAccuracyResult) => void;
 }
-
 export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
   engine,
   bpm,
@@ -18,22 +16,18 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
   onTapResult,
 }) => {
   const { t } = useLanguage();
-  const [kickShiftMs, setKickShiftMs] = useState(-20); // -20ms rush
-  const [snareShiftMs, setSnareShiftMs] = useState(35); // +35ms drag
-  const [swingAmount, setSwingAmount] = useState(58); // 58% Dilla swing
+  const [kickShiftMs, setKickShiftMs] = useState(-20);
+  const [snareShiftMs, setSnareShiftMs] = useState(35);
+  const [swingAmount, setSwingAmount] = useState(58);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentStep, setCurrentStep] = useState<number | null>(null);
   const [lastTapResult, setLastTapResult] = useState<TapAccuracyResult | null>(null);
   const [streak, setStreak] = useState(0);
-
   const timerRef = useRef<number | null>(null);
   const stepIndexRef = useRef(0);
-
-  // Standard Dilla pattern template (16 steps)
   const kickSteps =  [1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0];
   const snareSteps = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0];
   const hatSteps =   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0];
-
   const handleTogglePlay = useCallback(() => {
     if (isPlaying) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -44,41 +38,29 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
       setIsPlaying(true);
       stepIndexRef.current = 0;
       const stepDurationMs = ((60 / bpm) / 4) * 1000;
-
       timerRef.current = window.setInterval(() => {
         const step = stepIndexRef.current;
         setCurrentStep(step);
-
-        // Apply swing offset to odd steps
         const isSwingStep = step % 2 === 1;
         const swingOffsetMs = isSwingStep ? ((swingAmount - 50) / 100) * (stepDurationMs * 0.5) : 0;
-
-        // Kick trigger with micro-shift
         if (kickSteps[step]) {
           const delay = Math.max(0, (kickShiftMs + swingOffsetMs) / 1000);
           engine.triggerSound("kick", engine.getCurrentTime() + delay, 0.95);
           engine.registerPulseTimestamp(engine.getCurrentTime() + delay);
         }
-
-        // Snare trigger with laid-back shift
         if (snareSteps[step]) {
           const delay = Math.max(0, (snareShiftMs + swingOffsetMs) / 1000);
           engine.triggerSound("snare", engine.getCurrentTime() + delay, 0.9);
           engine.registerPulseTimestamp(engine.getCurrentTime() + delay);
         }
-
-        // Hi-hat trigger
         if (hatSteps[step]) {
           const delay = Math.max(0, swingOffsetMs / 1000);
           engine.triggerSound("hihat", engine.getCurrentTime() + delay, 0.65);
         }
-
         stepIndexRef.current = (stepIndexRef.current + 1) % 16;
       }, stepDurationMs);
     }
   }, [isPlaying, bpm, kickShiftMs, snareShiftMs, swingAmount, engine]);
-
-  // Live adjustments while playing
   useEffect(() => {
     if (isPlaying) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -86,10 +68,8 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
       timerRef.current = window.setInterval(() => {
         const step = stepIndexRef.current;
         setCurrentStep(step);
-
         const isSwingStep = step % 2 === 1;
         const swingOffsetMs = isSwingStep ? ((swingAmount - 50) / 100) * (stepDurationMs * 0.5) : 0;
-
         if (kickSteps[step]) {
           const delay = Math.max(0, (kickShiftMs + swingOffsetMs) / 1000);
           engine.triggerSound("kick", engine.getCurrentTime() + delay, 0.95);
@@ -104,7 +84,6 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
           const delay = Math.max(0, swingOffsetMs / 1000);
           engine.triggerSound("hihat", engine.getCurrentTime() + delay, 0.65);
         }
-
         stepIndexRef.current = (stepIndexRef.current + 1) % 16;
       }, stepDurationMs);
     }
@@ -112,7 +91,6 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [isPlaying, bpm, kickShiftMs, snareShiftMs, swingAmount, engine]);
-
   const handleTap = useCallback(() => {
     const result = engine.evaluateTap();
     setLastTapResult(result);
@@ -123,16 +101,13 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
     }
     if (onTapResult) onTapResult(result);
   }, [engine, onTapResult]);
-
   return (
     <div className="space-y-6">
       {/* Top Bar: Presets & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-panel2 p-3.5 rounded-2xl border border-line">
         <div className="flex items-center gap-2">
           <Disc className="w-4 h-4 text-accent" />
-          <span className="text-xs font-mono font-semibold text-text-sub uppercase">
-            {t("dilla_presets_label")}:
-          </span>
+          <span className="text-xs font-mono font-semibold text-text-sub uppercase">{t("dilla_presets_label")}: </span>
           {[
             { name: "Dilla Drunk", kick: -20, snare: 35, swing: 58 },
             { name: "MPC 62%", kick: 0, snare: 0, swing: 62 },
@@ -156,36 +131,20 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
             </button>
           ))}
         </div>
-
         <div className="flex items-center gap-3">
-          <MasterclassTransport
-            bpm={bpm}
-            min={70}
-            max={110}
-            onBpmChange={onBpmChange}
-            isPlaying={isPlaying}
-            onTogglePlay={handleTogglePlay}
-            stopLabel={t("dilla_stop")}
-            playLabel={t("dilla_play")}
-          />
+          <MasterclassTransport bpm={bpm} min={70} max={110} onBpmChange={onBpmChange} isPlaying={isPlaying} onTogglePlay={handleTogglePlay} stopLabel={t("dilla_stop")} playLabel={t("dilla_play")} />
         </div>
       </div>
-
       {/* Main Interactive Microtiming Sliders & Grid Displacement */}
       <div className="p-6 rounded-3xl bg-[#0b0c10] border border-line space-y-6 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-4">
           <div>
             <h4 className="text-base font-bold text-text flex items-center gap-2">
               <span>{t("dilla_engine_title")}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-mono">
-                Detroit 1996
-              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-mono"> Detroit 1996 </span>
             </h4>
-            <p className="text-xs text-text-sub mt-1">
-              {t("dilla_engine_desc")}
-            </p>
+            <p className="text-xs text-text-sub mt-1">{t("dilla_engine_desc")}</p>
           </div>
-
           <button
             onClick={handleTap}
             disabled={!isPlaying}
@@ -200,7 +159,6 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
             {streak > 0 && <span className="text-emerald-400 font-bold">({streak}x)</span>}
           </button>
         </div>
-
         {/* 3 Parameter Sliders */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Kick Shift */}
@@ -209,59 +167,33 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
               <span className="font-bold text-rose-400">{t("masterclass_dilla_kick_shift")}</span>
               <span className="text-text font-bold">{kickShiftMs > 0 ? `+${kickShiftMs}` : kickShiftMs} ms</span>
             </div>
-            <input
-              type="range"
-              min={-50}
-              max={50}
-              step={1}
-              value={kickShiftMs}
-              onChange={(e) => setKickShiftMs(Number(e.target.value))}
-              className="w-full accent-rose-400"
-            />
+            <input type="range" min={-50} max={50} step={1} value={kickShiftMs} onChange={(e) => setKickShiftMs(Number(e.target.value))} className="w-full accent-rose-400" />
             <div className="flex justify-between text-[10px] font-mono text-text-dim">
               <span>{t("dilla_kick_minus50")}</span>
               <span>0ms</span>
               <span>{t("dilla_kick_plus50")}</span>
             </div>
           </div>
-
           {/* Snare Shift */}
           <div className="p-4 rounded-2xl bg-surface/70 border border-line space-y-2">
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="font-bold text-amber-400">{t("dilla_snare_title")}</span>
               <span className="text-text font-bold">{snareShiftMs > 0 ? `+${snareShiftMs}` : snareShiftMs} ms</span>
             </div>
-            <input
-              type="range"
-              min={-50}
-              max={50}
-              step={1}
-              value={snareShiftMs}
-              onChange={(e) => setSnareShiftMs(Number(e.target.value))}
-              className="w-full accent-amber-400"
-            />
+            <input type="range" min={-50} max={50} step={1} value={snareShiftMs} onChange={(e) => setSnareShiftMs(Number(e.target.value))} className="w-full accent-amber-400" />
             <div className="flex justify-between text-[10px] font-mono text-text-dim">
               <span>-50ms</span>
               <span>0ms</span>
               <span>{t("dilla_snare_plus50")}</span>
             </div>
           </div>
-
           {/* Swing Amount */}
           <div className="p-4 rounded-2xl bg-surface/70 border border-line space-y-2">
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="font-bold text-accent">{t("dilla_swing_label")}</span>
               <span className="text-text font-bold">{swingAmount}%</span>
             </div>
-            <input
-              type="range"
-              min={50}
-              max={75}
-              step={1}
-              value={swingAmount}
-              onChange={(e) => setSwingAmount(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
+            <input type="range" min={50} max={75} step={1} value={swingAmount} onChange={(e) => setSwingAmount(Number(e.target.value))} className="w-full accent-accent" />
             <div className="flex justify-between text-[10px] font-mono text-text-dim">
               <span>50% 直拍</span>
               <span>62% BoomBap</span>
@@ -269,7 +201,6 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
             </div>
           </div>
         </div>
-
         {/* Visual Micro-Displacement Comparison Lane */}
         <div className="p-4 rounded-2xl bg-[#090a0e] border border-line space-y-3">
           <div className="flex items-center justify-between text-xs font-mono text-text-dim">
@@ -277,30 +208,22 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
               <MoveHorizontal className="w-3.5 h-3.5 text-accent" />
               <span>{t("dilla_visualizer_title")}</span>
             </span>
-            <span className="text-[10px] text-text-dim">
-              {t("dilla_visualizer_legend")}
-            </span>
+            <span className="text-[10px] text-text-dim">{t("dilla_visualizer_legend")}</span>
           </div>
-
           {/* 16-step visual displacement lane */}
           <div className="grid grid-cols-16 gap-1 h-20 bg-[#12141c] rounded-xl p-2 items-center relative overflow-hidden border border-line/60">
             {Array.from({ length: 16 }).map((_, stepIdx) => {
               const isKick = kickSteps[stepIdx] === 1;
               const isSnare = snareSteps[stepIdx] === 1;
               const isActive = currentStep === stepIdx;
-
-              // Calculate visual pixel offset based on ms shift
               const shift = isKick ? kickShiftMs : isSnare ? snareShiftMs : 0;
               const translateX = Math.max(-12, Math.min(12, shift * 0.25));
-
               return (
                 <div key={stepIdx} className="h-full flex flex-col items-center justify-center relative">
                   {/* Dashed rigid grid tick */}
                   <div className="absolute inset-y-0 w-[1px] bg-[#2a2f3f] border-dashed" />
-
                   {/* Active scan line */}
                   {isActive && <div className="absolute inset-y-0 w-1 bg-accent shadow-[0_0_8px_#f5b73d] z-20" />}
-
                   {/* Hit element shifted */}
                   {(isKick || isSnare) && (
                     <div

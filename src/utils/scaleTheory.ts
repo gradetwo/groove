@@ -5,20 +5,10 @@ export interface ScaleDefinition {
   degreeLabels: string[];
   desc: { zh: string; en: string };
 }
-
 export const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 export type NoteName = typeof NOTE_NAMES[number];
-
-export const FLAT_TO_SHARP: Record<string, NoteName> = {
-  Db: "C#", Eb: "D#", Gb: "F#", Ab: "G#", Bb: "A#",
-  C: "C", D: "D", E: "E", F: "F", G: "G", A: "A", B: "B",
-  "C#": "C#", "D#": "D#", "F#": "F#", "G#": "G#", "A#": "A#",
-};
-
-const ROOT_PC: Record<string, number> = {
-  C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11,
-};
-
+export const FLAT_TO_SHARP: Record<string, NoteName> = { Db: "C#", Eb: "D#", Gb: "F#", Ab: "G#", Bb: "A#", C: "C", D: "D", E: "E", F: "F", G: "G", A: "A", B: "B", "C#": "C#", "D#": "D#", "F#": "F#", "G#": "G#", "A#": "A#" };
+const ROOT_PC: Record<string, number> = { C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11 };
 export const SCALES: Record<string, ScaleDefinition> = {
   chromatic: {
     id: "chromatic", name: { zh: "半音阶 (全部音符)", en: "Chromatic (All Notes)" },
@@ -77,13 +67,7 @@ export const SCALES: Record<string, ScaleDefinition> = {
     desc: { zh: "属7音大调，经典摇滚、放克与电子即兴的标配", en: "Major mode with dominant 7th, beloved in Classic Rock & Funk" },
   },
 };
-
-interface ScaleLut {
-  mask: number;
-  degrees: (string | null)[];
-  quantizeDelta: Int8Array;
-}
-
+interface ScaleLut { mask: number; degrees: (string | null)[]; quantizeDelta: Int8Array; }
 const SCALE_LUTS: Record<string, ScaleLut> = {};
 for (const [id, def] of Object.entries(SCALES)) {
   let mask = 0;
@@ -113,13 +97,10 @@ for (const [id, def] of Object.entries(SCALES)) {
   SCALE_LUTS[id] = { mask, degrees, quantizeDelta };
 }
 const DEFAULT_LUT = SCALE_LUTS.minor!;
-
 export function normalizeRootNote(note: string): NoteName {
   return FLAT_TO_SHARP[note.trim()] || "C";
 }
-
 const parsedScaleCache = new Map<string, { root: NoteName; scaleId: string }>();
-
 export function parseScaleString(scaleStr?: string): { root: NoteName; scaleId: string } {
   if (!scaleStr) return { root: "C", scaleId: "minor" };
   const hit = parsedScaleCache.get(scaleStr);
@@ -144,7 +125,6 @@ export function parseScaleString(scaleStr?: string): { root: NoteName; scaleId: 
   if (parsedScaleCache.size < 256) parsedScaleCache.set(scaleStr, res);
   return { root, scaleId };
 }
-
 export function isNoteInScale(midiNote: number, rootNote: NoteName, scaleId: string): boolean {
   if (midiNote <= 0) return false;
   if (scaleId === "chromatic") return true;
@@ -152,14 +132,12 @@ export function isNoteInScale(midiNote: number, rootNote: NoteName, scaleId: str
   const rel = ((midiNote % 12) - (ROOT_PC[rootNote] ?? 0) + 12) % 12;
   return (lut.mask & (1 << rel)) !== 0;
 }
-
 export function getScaleDegree(midiNote: number, rootNote: NoteName, scaleId: string): string | null {
   if (midiNote <= 0) return null;
   const lut = SCALE_LUTS[scaleId] ?? DEFAULT_LUT;
   const rel = ((midiNote % 12) - (ROOT_PC[rootNote] ?? 0) + 12) % 12;
   return lut.degrees[rel]!;
 }
-
 export function quantizePitchToScale(midiNote: number, rootNote: NoteName, scaleId: string): number {
   if (midiNote <= 0 || scaleId === "chromatic") return midiNote;
   const lut = SCALE_LUTS[scaleId] ?? DEFAULT_LUT;
@@ -168,7 +146,6 @@ export function quantizePitchToScale(midiNote: number, rootNote: NoteName, scale
   if (delta === 0) return midiNote;
   const cand = midiNote + delta;
   if (cand > 0) return cand;
-  // Rare edge case: midiNote near 0 where downward quantize hits <= 0
   for (let offset = 1; offset <= 6; offset++) {
     const down = midiNote - offset;
     if (down > 0 && isNoteInScale(down, rootNote, scaleId)) return down;
@@ -177,7 +154,6 @@ export function quantizePitchToScale(midiNote: number, rootNote: NoteName, scale
   }
   return midiNote;
 }
-
 export function quantizeTrackPitches(
   pitches: (number | null | undefined)[],
   rootNote: NoteName,

@@ -29,10 +29,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
     }
   };
 
-  const inlineStyles: React.CSSProperties = {
-    ...(width !== undefined ? { width } : {}),
-    ...(height !== undefined ? { height } : {}),
-  };
+  const inlineStyles: React.CSSProperties = { ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) };
 
   if (variant === "card") {
     return (

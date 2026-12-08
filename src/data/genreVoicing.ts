@@ -1,70 +1,8 @@
-/**
- * Genre-appropriate chord voicing — which *kind* of chord each genre plays (E-01 follow-up).
- *
- * ## Why this table exists rather than reading the genre data
- *
- * The obvious source would be the genre records' own `common_chords`. It is unusable:
- * **all 159 genres carry one of only two identical strings** (`i–VI–III–VII` and
- * `i–v–VI–VII`), across every category including Jazz/Blues. So the data cannot tell
- * bebop from death metal, and a generic diatonic 1-3-5 was the inevitable result of
- * trusting it. (This is the same class of defect the instrumentation field had before
- * N-12 replaced "159 copies of one placeholder" with 159 real lists; `common_chords`
- * is still in the old state and is registered as a follow-up.)
- *
- * The genre-appropriate choice therefore lives here, keyed by `genre_id`, resolved
- * exactly like `src/data/genreMix.ts` does for volume/pan/sends:
- *
- *   1. `CATEGORY_VOICING` — one musically authored default per category.
- *   2. `GENRE_VOICING`    — hand-authored deviations, each carrying its reason inline.
- *   3. `resolveVoicingStyle(genreId, instrument)` — the function callers use. For
- *      user-created genres (no entry) it falls back to the chords track's instrument, so
- *      a custom genre built on `guitar_lead` still gets power chords.
- *
- * ## The musical reasoning, in one line each
- *
- * - **power** (root + 5th, no 3rd): the third is what makes a chord major or minor; rock
- *   and metal remove it deliberately. Under distortion the third's intermodulation
- *   products are what turn a chord to mush, so thirdless is not a simplification — it is
- *   the sound.
- * - **shell / extended** (3rd + 7th, often no 5th, plus 9th): jazz comping keeps the
- *   guide tones and leaves the midrange to the soloist.
- * - **quartal** (stacked fourths): modal and free jazz, and the modern cinematic pad.
- * - **seventh**: blues, soul, disco, funk, boom-bap — the dominant 7th is the idiom.
- * - **sus / open**: ambient, dub and shoegaze want an unresolved, thirdless wash.
- * - **add9**: pop, city pop and trance lift without a 7th's functional pull.
- * - **triad**: the functional default for dance and pop writing.
- */
 import { GenreCategory } from "../types/genre";
-import {
-  CHORD_ARTICULATIONS,
-  DEFAULT_CHORD_ARTICULATION,
-  type ChordArticulation,
-  type ChordTreatment,
-  type VoicingStyle,
-} from "../audio/chordVoicing";
-
-/** Category defaults. Anchored on what each category's repertoire actually comps with. */
-export const CATEGORY_VOICING: Record<GenreCategory, VoicingStyle> = {
-  Electronic: "triad",
-  "Hip Hop": "seventh",
-  "Jazz/Blues": "extended",
-  "Latin/World": "triad",
-  "Pop/R&B": "add9",
-  "Rock/Metal": "power",
-};
-
-export interface GenreVoicingOverride {
-  style: VoicingStyle;
-  /** Why this genre steps away from its category default. Required, not optional. */
-  reason: string;
-}
-
-/**
- * Per-genre deviations. Every entry carries its reason, so a future reader can tell a
- * deliberate musical decision from a typo.
- */
+import { CHORD_ARTICULATIONS, DEFAULT_CHORD_ARTICULATION, type ChordArticulation, type ChordTreatment, type VoicingStyle } from "../audio/chordVoicing";
+export const CATEGORY_VOICING: Record<GenreCategory, VoicingStyle> = { Electronic: "triad", "Hip Hop": "seventh", "Jazz/Blues": "extended", "Latin/World": "triad", "Pop/R&B": "add9", "Rock/Metal": "power" };
+export interface GenreVoicingOverride { style: VoicingStyle; reason: string; }
 export const GENRE_VOICING: Record<string, GenreVoicingOverride> = {
-  // ---- Rock / Metal: the power-chord family -------------------------------------
   "rock-and-roll": { style: "triad", reason: "50s rock'n'roll is major triads and I-IV-V, not power chords." },
   "blues-rock": { style: "seventh", reason: "Dominant 7th is the blues idiom the genre is named for." },
   "hard-rock": { style: "power", reason: "Category default; thirdless root-fifth is the riffing sound." },
@@ -82,8 +20,6 @@ export const GENRE_VOICING: Record<string, GenreVoicingOverride> = {
   "progressive-rock": { style: "extended", reason: "Prog comps with 7ths/9ths and extended harmony." },
   "math-rock": { style: "extended", reason: "Clean tapped guitar lines are built on extended, often quartal shapes." },
   "shoe-gaze": { style: "open", reason: "The wall-of-sound tremolo wall is wide and deliberately thirdless." },
-
-  // ---- Jazz / Blues -------------------------------------------------------------
   "delta-blues": { style: "seventh", reason: "The dominant 7th is the blues idiom this genre is built on." },
   "chicago-blues": { style: "seventh", reason: "Dominant 7th; the electric blues band comps on it." },
   "texas-blues": { style: "seventh", reason: "Dominant 7th shuffle." },
@@ -98,8 +34,6 @@ export const GENRE_VOICING: Record<string, GenreVoicingOverride> = {
   "smooth-jazz": { style: "seventh", reason: "Smooth jazz stays on 7ths rather than bebop extensions." },
   "acid-jazz": { style: "seventh", reason: "Acid jazz is funk-first: dominant 7ths and 9ths, not bebop alterations." },
   "gypsy-jazz": { style: "seventh", reason: "Manouche comping is 6/9 and dominant 7th shapes." },
-
-  // ---- Hip Hop ------------------------------------------------------------------
   "old-school-hip-hop": { style: "seventh", reason: "Category default; soul/funk sample vocabulary." },
   "boom-bap": { style: "seventh", reason: "Category default; jazzy 7th-chord loops." },
   "g-funk": { style: "seventh", reason: "Category default; whiny lead over 7th chords." },
@@ -111,8 +45,6 @@ export const GENRE_VOICING: Record<string, GenreVoicingOverride> = {
   "west-coast-hip-hop": { style: "seventh", reason: "Category default." },
   "conscious-hip-hop": { style: "seventh", reason: "Category default; soul/jazz sample vocabulary." },
   "lofi-hip-hop": { style: "seventh", reason: "Category default; Rhodes 7th chords are the genre's signature." },
-
-  // ---- Electronic ---------------------------------------------------------------
   ambient: { style: "sus", reason: "Ambient avoids a defined third: suspended, unresolved, non-functional." },
   "ambient-dub": { style: "sus", reason: "Same as ambient, with the dub delay carrying the movement." },
   "ambient-techno": { style: "sus", reason: "Suspended pads sit under the pulse without asserting a mode." },
@@ -160,8 +92,6 @@ export const GENRE_VOICING: Record<string, GenreVoicingOverride> = {
   "happy-hardcore": { style: "power", reason: "Despite the major-key leads, the stabs themselves are thirdless." },
   phonk: { style: "triad", reason: "Dark minor triads over the cowbell." },
   "drift-phonk": { style: "triad", reason: "Dark minor triads over the cowbell, as in phonk." },
-
-  // ---- Pop / R&B ----------------------------------------------------------------
   "traditional-pop": { style: "triad", reason: "Standard functional pop writing." },
   "synth-pop": { style: "add9", reason: "Bright 80s synth pads lean on add9." },
   disco: { style: "seventh", reason: "Disco strings/keys comp on 7ths and 6/9s." },
@@ -175,8 +105,6 @@ export const GENRE_VOICING: Record<string, GenreVoicingOverride> = {
   "city-pop": { style: "add9", reason: "City pop's signature is maj7/add9 electric piano." },
   "k-pop": { style: "add9", reason: "Bright, chorus-friendly add9 voicings." },
   "j-pop": { style: "add9", reason: "As city pop; J-pop inherited the maj7/add9 vocabulary." },
-
-  // ---- Latin / World ------------------------------------------------------------
   salsa: { style: "triad", reason: "Montuno patterns are triad-based." },
   bachata: { style: "triad", reason: "Requinto/bongo-led; rhythm guitar plays plain triads." },
   reggae: { style: "triad", reason: "Reggae skank chords are minor triads." },
@@ -189,32 +117,8 @@ export const GENRE_VOICING: Record<string, GenreVoicingOverride> = {
   cumbia: { style: "triad", reason: "Cumbia organ/guitar comps on plain triads." },
   kuduro: { style: "triad", reason: "Simple triads over a fast percussion bed." },
 };
-
-/**
- * Instrument-derived fallback, for custom genres (which have no `genre_id` entry) and
- * for any genre id that is not in the table.
- *
- * Deliberately coarse: it only distinguishes the families that clearly imply a voicing —
- * a guitar implies thirdless power shapes when the material is rock, a Rhodes/piano/vibes
- * implies 7ths, a pad implies a plain or suspended triad.
- */
-const INSTRUMENT_FAMILIES: ReadonlyArray<{ match: RegExp; style: VoicingStyle }> = [
-  { match: /rhodes|piano|vibraphone|wurli|ep\b/i, style: "seventh" },
-  { match: /guitar|axe/i, style: "power" },
-  { match: /pad|supersaw|strings|choir/i, style: "triad" },
-  { match: /organ|brass|accordion|marimba/i, style: "triad" },
-];
-
-/** Fallback style when neither the genre table nor the instrument says anything. */
+const INSTRUMENT_FAMILIES: ReadonlyArray<{ match: RegExp; style: VoicingStyle }> = [{ match: /rhodes|piano|vibraphone|wurli|ep\b/i, style: "seventh" }, { match: /guitar|axe/i, style: "power" }, { match: /pad|supersaw|strings|choir/i, style: "triad" }, { match: /organ|brass|accordion|marimba/i, style: "triad" }];
 export const DEFAULT_VOICING_STYLE: VoicingStyle = "triad";
-
-/**
- * Resolves the voicing style for a genre.
- *
- * `chordInstrument` is the `chords` track's instrument name (e.g. `"warm_pad"`,
- * `"guitar_lead"`); it is only consulted when the genre id is unknown, so a curated
- * genre is never overridden by a heuristic.
- */
 export function resolveVoicingStyle(
   genreId: string | null | undefined,
   chordInstrument?: string | null
@@ -223,59 +127,19 @@ export function resolveVoicingStyle(
     const override = GENRE_VOICING[genreId];
     if (override) return override.style;
   }
-
   if (chordInstrument) {
     for (const family of INSTRUMENT_FAMILIES) {
       if (family.match.test(chordInstrument)) return family.style;
     }
   }
-
   return DEFAULT_VOICING_STYLE;
 }
-
-/** Every genre id the table covers, for the red-line/consistency gates. */
 export function voicedGenreIds(): string[] {
   return Object.keys(GENRE_VOICING);
 }
-
-/* -------------------------------------------------------------------------- */
-/* Articulation — how the chord is played, not which notes it contains         */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Category defaults for articulation.
- *
- * Read alongside `CATEGORY_VOICING`: together they are the "how this category plays
- * chords" answer. Rock/Metal defaults to `stab` because the category's chord sound is a
- * short, palm-muted power chord; Jazz to `comp` because comping is short and spaced;
- * Latin/World to `stab` because the montuno/skank vocabulary is off-beat and clipped.
- */
-export const CATEGORY_ARTICULATION: Record<GenreCategory, ChordArticulation> = {
-  Electronic: "block",
-  "Hip Hop": "block",
-  "Jazz/Blues": "comp",
-  "Latin/World": "stab",
-  "Pop/R&B": "block",
-  "Rock/Metal": "stab",
-};
-
-export interface GenreArticulationOverride {
-  articulation: ChordArticulation;
-  /** Why this genre steps away from its category default. Required. */
-  reason: string;
-}
-
-/**
- * Per-genre articulation overrides.
- *
- * The general rule the table follows, stated once so the entries do not each have to
- * repeat it: **does the chord carry the rhythm or the harmony?** If it carries the
- * rhythm (funk, reggae, house/techno stabs, metal riffs, montuno) it is short and tight;
- * if it carries the harmony (pads, strings, ambient) it rings past the step; if it is a
- * guitar idiom it strums; if it is a jazz idiom it comps.
- */
+export const CATEGORY_ARTICULATION: Record<GenreCategory, ChordArticulation> = { Electronic: "block", "Hip Hop": "block", "Jazz/Blues": "comp", "Latin/World": "stab", "Pop/R&B": "block", "Rock/Metal": "stab" };
+export interface GenreArticulationOverride { articulation: ChordArticulation; reason: string; }
 export const GENRE_ARTICULATION: Record<string, GenreArticulationOverride> = {
-  // ---- Electronic: stabs vs pads ------------------------------------------------
   "detroit-techno": { articulation: "stab", reason: "Detroit stabs are clipped off-beat chords, not pads." },
   "minimal-techno": { articulation: "stab", reason: "Sparse clipped stabs are the genre's whole chord vocabulary." },
   "acid-techno": { articulation: "stab", reason: "Short stabs against the 303 line." },
@@ -368,8 +232,6 @@ export const GENRE_ARTICULATION: Record<string, GenreArticulationOverride> = {
   "big-beat": { articulation: "block", reason: "Big-beat chords are held over the breakbeat." },
   electro: { articulation: "stab", reason: "Electro stabs are clipped and robotic." },
   breakbeat: { articulation: "block", reason: "Held chords over the break." },
-
-  // ---- Rock / Metal: riffs are short, walls are long ----------------------------
   "rock-and-roll": { articulation: "strum", reason: "Guitar strums, not block chords." },
   "blues-rock": { articulation: "strum", reason: "Strummed dominant-7th comping." },
   "hard-rock": { articulation: "block", reason: "Power chords are held for their full value, unlike metal's mutes." },
@@ -387,8 +249,6 @@ export const GENRE_ARTICULATION: Record<string, GenreArticulationOverride> = {
   "progressive-rock": { articulation: "block", reason: "Sustained organ/guitar pads under long-form sections." },
   "math-rock": { articulation: "roll", reason: "Clean tapped arpeggios ripple across the chord." },
   "shoe-gaze": { articulation: "sustain", reason: "The wall of sound is one continuous chord." },
-
-  // ---- Jazz / Blues: comp, don't hold -------------------------------------------
   "delta-blues": { articulation: "strum", reason: "Acoustic blues is strummed and fingerpicked." },
   "chicago-blues": { articulation: "comp", reason: "Electric blues comps short behind the soloist." },
   "texas-blues": { articulation: "strum", reason: "Strummed shuffle." },
@@ -403,8 +263,6 @@ export const GENRE_ARTICULATION: Record<string, GenreArticulationOverride> = {
   "smooth-jazz": { articulation: "block", reason: "Smooth jazz sustains its Rhodes pads." },
   "acid-jazz": { articulation: "comp", reason: "Funk comping is short and syncopated." },
   "gypsy-jazz": { articulation: "comp", reason: "La pompe is a short percussive strummed comp." },
-
-  // ---- Hip Hop: loops vs trap keys ----------------------------------------------
   "old-school-hip-hop": { articulation: "block", reason: "Sampled soul/funk chords are held as a loop bed." },
   "boom-bap": { articulation: "block", reason: "Jazzy Rhodes loops ring under the drums." },
   "east-coast-hip-hop": { articulation: "block", reason: "Jazzy Rhodes loops ring under the drums." },
@@ -416,8 +274,6 @@ export const GENRE_ARTICULATION: Record<string, GenreArticulationOverride> = {
   "southern-hip-hop": { articulation: "sustain", reason: "Sparse sustained keys under the 808." },
   "cloud-rap": { articulation: "sustain", reason: "Reverb-drenched sustained chords." },
   "emo-rap": { articulation: "sustain", reason: "Guitar/synth loops sustain." },
-
-  // ---- Pop / R&B: stabs vs beds -------------------------------------------------
   "traditional-pop": { articulation: "block", reason: "Functional held chords." },
   "synth-pop": { articulation: "sustain", reason: "Sustained analogue pads." },
   disco: { articulation: "comp", reason: "Disco's chicken-scratch guitar and string stabs are short and syncopated." },
@@ -431,8 +287,6 @@ export const GENRE_ARTICULATION: Record<string, GenreArticulationOverride> = {
   "city-pop": { articulation: "block", reason: "City-pop's maj7/add9 EP chords are held." },
   "k-pop": { articulation: "block", reason: "Held bright chords under the topline." },
   "j-pop": { articulation: "block", reason: "Held maj7/add9 keyboard chords under the topline." },
-
-  // ---- Latin / World: rhythm first ----------------------------------------------
   salsa: { articulation: "stab", reason: "The piano montuno is a short off-beat rhythm pattern, not a chord bed." },
   bachata: { articulation: "strum", reason: "Bachata guitar strums its characteristic rhythm." },
   reggae: { articulation: "stab", reason: "The skank is a clipped off-beat chop; a held chord is not reggae." },
@@ -445,21 +299,7 @@ export const GENRE_ARTICULATION: Record<string, GenreArticulationOverride> = {
   cumbia: { articulation: "stab", reason: "The cumbia organ/guitar chop is short and off-beat." },
   kuduro: { articulation: "stab", reason: "Fast clipped stabs." },
 };
-
-/** Instrument-derived articulation fallback, used for custom genres. */
-const ARTICULATION_FAMILIES: ReadonlyArray<{ match: RegExp; articulation: ChordArticulation }> = [
-  { match: /guitar|axe/i, articulation: "strum" },
-  { match: /pad|strings|choir/i, articulation: "sustain" },
-  { match: /organ|brass|marimba|accordion/i, articulation: "stab" },
-  { match: /rhodes|piano|vibraphone|wurli|ep\b/i, articulation: "block" },
-];
-
-/**
- * Resolves how a genre plays its chords.
- *
- * Same precedence as `resolveVoicingStyle`: a curated genre wins, the instrument is only
- * consulted when the genre id is unknown, so a heuristic can never override curation.
- */
+const ARTICULATION_FAMILIES: ReadonlyArray<{ match: RegExp; articulation: ChordArticulation }> = [{ match: /guitar|axe/i, articulation: "strum" }, { match: /pad|strings|choir/i, articulation: "sustain" }, { match: /organ|brass|marimba|accordion/i, articulation: "stab" }, { match: /rhodes|piano|vibraphone|wurli|ep\b/i, articulation: "block" }];
 export function resolveChordArticulation(
   genreId: string | null | undefined,
   chordInstrument?: string | null
@@ -475,24 +315,11 @@ export function resolveChordArticulation(
   }
   return DEFAULT_CHORD_ARTICULATION;
 }
-
-/**
- * The single call the two engines make: which notes, and how to play them.
- *
- * Both `AudioEngine.playChord` and `WavExporter` resolve through this one function —
- * exporter parity is a hard rule, and two independent resolutions is exactly how the
- * audition and the bounce drift apart.
- */
 export function resolveChordTreatment(
   genreId: string | null | undefined,
   chordInstrument?: string | null
 ): ChordTreatment {
   const articulation = resolveChordArticulation(genreId, chordInstrument);
   const definition = CHORD_ARTICULATIONS[articulation];
-  return {
-    style: resolveVoicingStyle(genreId, chordInstrument),
-    articulation,
-    gateScale: definition.gateScale,
-    strumSeconds: definition.strumSeconds,
-  };
+  return { style: resolveVoicingStyle(genreId, chordInstrument), articulation, gateScale: definition.gateScale, strumSeconds: definition.strumSeconds };
 }

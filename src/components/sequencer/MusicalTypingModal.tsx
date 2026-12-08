@@ -5,7 +5,6 @@ import { type SequencerPattern } from "../../types/genre";
 import { midiToNoteName } from "./PitchPickerModal";
 import { BLACK_KEYS, WHITE_KEYS } from "./musicalTypingKeys";
 import { chordVoicingForStep } from "../../audio/chordVoicing";
-
 export interface MusicalTypingModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -15,32 +14,7 @@ export interface MusicalTypingModalProps {
   onAudition: (trackIdx: number, midi: number, velocity: number, gate: number) => void;
   isZh: boolean;
 }
-
-
-// Logic Pro QWERTY Musical Typing layout (2 full octaves: C to C, 15 white keys)
-
-
-const QWERTY_MAP: Record<string, number> = {
-  a: 0,
-  w: 1,
-  s: 2,
-  e: 3,
-  d: 4,
-  f: 5,
-  t: 6,
-  g: 7,
-  y: 8,
-  h: 9,
-  u: 10,
-  j: 11,
-  k: 12,
-  o: 13,
-  l: 14,
-  p: 15,
-  ";": 16,
-  "'": 17,
-};
-
+const QWERTY_MAP: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ";": 16, "'": 17 };
 export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
   isOpen,
   onClose,
@@ -51,15 +25,13 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
   isZh,
 }) => {
   const { t } = useLanguage();
-  const [baseOctave, setBaseOctave] = useState(4); // C4 = 60
+  const [baseOctave, setBaseOctave] = useState(4);
   const [velocity, setVelocity] = useState(100);
   const [chordMode, setChordMode] = useState(false);
   const [sustain, setSustain] = useState(false);
   const [activeMidis, setActiveMidis] = useState<Set<number>>(new Set());
-
   const baseMidi = useMemo(() => (baseOctave + 1) * 12, [baseOctave]);
   const currentTrack = pattern.tracks[activeTrackIdx] || pattern.tracks[0];
-
   const playNote = useCallback(
     (midi: number) => {
       if (chordMode) {
@@ -75,7 +47,6 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
     },
     [activeTrackIdx, chordMode, onAudition, pattern.scale, sustain, velocity]
   );
-
   const releaseNote = useCallback(
     (midi: number) => {
       if (sustain) return;
@@ -92,15 +63,12 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
     },
     [chordMode, pattern.scale, sustain]
   );
-
   useEffect(() => {
     if (!isOpen) {
       setActiveMidis(new Set());
       return;
     }
-
     const heldKeys = new Set<string>();
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
@@ -117,12 +85,9 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
         onClose();
         return;
       }
-
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-
       const key = e.key.toLowerCase();
-      if (heldKeys.has(key)) return; // Prevent key repeat
-
+      if (heldKeys.has(key)) return;
       if (key in QWERTY_MAP) {
         e.preventDefault();
         heldKeys.add(key);
@@ -130,8 +95,6 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
         playNote(baseMidi + offset);
         return;
       }
-
-      // Octave shifts
       if (key === "z") {
         e.preventDefault();
         setBaseOctave((v) => Math.max(1, v - 1));
@@ -142,8 +105,6 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
         setBaseOctave((v) => Math.min(7, v + 1));
         return;
       }
-
-      // Velocity adjustments
       if (key === "c") {
         e.preventDefault();
         setVelocity((v) => Math.max(10, v - 16));
@@ -154,19 +115,15 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
         setVelocity((v) => Math.min(127, v + 16));
         return;
       }
-
-      // Sustain hold
       if (key === "tab") {
         e.preventDefault();
         setSustain((v) => !v);
         return;
       }
-
       if (e.key === "Escape") {
         onClose();
       }
     };
-
     const onKeyUp = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       heldKeys.delete(key);
@@ -175,18 +132,14 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
         releaseNote(baseMidi + offset);
       }
     };
-
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
-
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
   }, [baseMidi, isOpen, onClose, playNote, releaseNote]);
-
   if (!isOpen) return null;
-
   return (
     <div
       role="dialog"
@@ -213,7 +166,6 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
               </p>
             </div>
           </div>
-
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Track Selector */}
             <select
@@ -229,7 +181,6 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
                 </option>
               ))}
             </select>
-
             {/* Chord Mode Toggle */}
             <button
               type="button"
@@ -245,7 +196,6 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
               <Layers className="h-3 w-3" />
               {t("virtual_keyboard_chord_mode")}
             </button>
-
             {/* Sustain Toggle */}
             <button
               type="button"
@@ -261,7 +211,6 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
               <Sparkles className="h-3 w-3" />
               {t("virtual_keyboard_sustain")} (Tab)
             </button>
-
             <button
               type="button"
               onClick={onClose}
@@ -273,56 +222,31 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
             </button>
           </div>
         </div>
-
         {/* Quick parameters bar: Octave, Velocity */}
         <div className="my-1.5 flex flex-wrap items-center justify-between gap-2 font-['JetBrains_Mono'] text-[10px] text-text-sub">
           <div className="flex items-center gap-3">
             {/* Octave Controls */}
             <div className="flex items-center gap-1">
               <span className="text-text-dim">{t("virtual_keyboard_octave")}:</span>
-              <button
-                type="button"
-                onClick={() => setBaseOctave((v) => Math.max(1, v - 1))}
-                title="Octave down (Z)"
-                className="flex h-5 w-5 items-center justify-center rounded border border-line bg-panel2 hover:bg-line text-text"
-              >
+              <button type="button" onClick={() => setBaseOctave((v) => Math.max(1, v - 1))} title="Octave down (Z)" className="flex h-5 w-5 items-center justify-center rounded border border-line bg-panel2 hover:bg-line text-text">
                 <ChevronLeft className="h-3 w-3" />
               </button>
-              <span data-testid="musical-typing-octave-display" className="w-8 text-center font-bold text-accent">
-                C{baseOctave}
-              </span>
-              <button
-                type="button"
-                onClick={() => setBaseOctave((v) => Math.min(7, v + 1))}
-                title="Octave up (X)"
-                className="flex h-5 w-5 items-center justify-center rounded border border-line bg-panel2 hover:bg-line text-text"
-              >
+              <span data-testid="musical-typing-octave-display" className="w-8 text-center font-bold text-accent"> C{baseOctave}</span>
+              <button type="button" onClick={() => setBaseOctave((v) => Math.min(7, v + 1))} title="Octave up (X)" className="flex h-5 w-5 items-center justify-center rounded border border-line bg-panel2 hover:bg-line text-text">
                 <ChevronRight className="h-3 w-3" />
               </button>
               <span className="text-[9px] text-text-dim">(Z / X)</span>
             </div>
-
             {/* Velocity Controls */}
             <div className="flex items-center gap-1.5">
               <span className="text-text-dim">{t("virtual_keyboard_velocity")}:</span>
-              <input
-                type="range"
-                min={1}
-                max={127}
-                value={velocity}
-                onChange={(e) => setVelocity(Number(e.target.value))}
-                className="h-1.5 w-20 accent-accent bg-line-subtle rounded cursor-pointer"
-              />
+              <input type="range" min={1} max={127} value={velocity} onChange={(e) => setVelocity(Number(e.target.value))} className="h-1.5 w-20 accent-accent bg-line-subtle rounded cursor-pointer" />
               <span data-testid="musical-typing-velocity-display" className="w-7 text-right font-bold text-text">{velocity}</span>
               <span className="text-[9px] text-text-dim">(C / V)</span>
             </div>
           </div>
-
-          <div className="hidden sm:block text-[9px] text-text-dim">
-            {t("virtual_keyboard_hint")}
-          </div>
+          <div className="hidden sm:block text-[9px] text-text-dim">{t("virtual_keyboard_hint")}</div>
         </div>
-
         {/* Piano Keyboard bed (100% responsive width, Logic Pro style) */}
         <div
           data-testid="musical-typing-keybed"
@@ -351,9 +275,7 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
                       : "bg-gradient-to-b from-[#f2f3f7] via-[#ffffff] to-[#e0e2e8] text-[#1c1f26] shadow-[0_3px_5px_rgba(0,0,0,0.3)] hover:from-white hover:to-[#ebedf2]"
                   }`}
                 >
-                  <span className="font-['JetBrains_Mono'] text-[8.5px] sm:text-[9.5px] font-bold tracking-tight">
-                    {noteLabel}
-                  </span>
+                  <span className="font-['JetBrains_Mono'] text-[8.5px] sm:text-[9.5px] font-bold tracking-tight">{noteLabel}</span>
                   {key ? (
                     <span className="mt-0.5 flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center rounded-full bg-black/10 font-['JetBrains_Mono'] text-[8px] sm:text-[8.5px] font-bold uppercase text-black/70">
                       {key}
@@ -365,7 +287,6 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
               );
             })}
           </div>
-
           {/* Black keys overlaid on top */}
           <div className="pointer-events-none absolute inset-0 px-0.5 sm:px-1">
             {BLACK_KEYS.map(({ key, offset, boundaryIndex }) => {
@@ -402,9 +323,7 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
                       : "bg-gradient-to-b from-[#2a2d36] via-[#1a1c23] to-[#0d0e12] text-[#b9bdc9] shadow-[0_4px_8px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.2)] hover:from-[#353945] hover:to-[#171920]"
                   }`}
                 >
-                  <span className="font-['JetBrains_Mono'] text-[7.5px] sm:text-[8.5px] font-bold text-white/90">
-                    {noteLabel}
-                  </span>
+                  <span className="font-['JetBrains_Mono'] text-[7.5px] sm:text-[8.5px] font-bold text-white/90">{noteLabel}</span>
                   {key ? (
                     <span className="mt-0.5 flex h-3 w-3 sm:h-3.5 sm:w-3.5 items-center justify-center rounded-full bg-white/20 font-['JetBrains_Mono'] text-[7px] sm:text-[7.5px] font-bold uppercase text-white/90">
                       {key}

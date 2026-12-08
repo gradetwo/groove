@@ -1,27 +1,9 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import {
-  Activity,
-  Radio,
-  Play,
-  Square,
-  Sparkles,
-  Waves,
-  Volume2,
-  Sliders,
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-} from "lucide-react";
+import { Activity, Radio, Play, Square, Sparkles, Waves, Volume2, Sliders, ArrowRight, BookOpen, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 import { MasterAnalyzerSuite } from "../components/analyzer/MasterAnalyzerSuite";
-import {
-  AnalyzerSignalGenerator,
-  TestSignalType,
-} from "../audio/AnalyzerSignalGenerator";
+import { AnalyzerSignalGenerator, TestSignalType } from "../audio/AnalyzerSignalGenerator";
 import { FREQUENCY_BANDS } from "../utils/audioAnalysis";
 import { useLanguage } from "../i18n/LanguageContext";
-
 interface AnalyzerViewProps {
   onOpenStudio?: () => void;
   onOpenHelp?: () => void;
@@ -30,7 +12,6 @@ interface AnalyzerViewProps {
   externalAnalyserR?: AnalyserNode | null;
   isExternalPlaying?: boolean;
 }
-
 interface TestSignalConfig {
   type: TestSignalType;
   labelZh: string;
@@ -41,7 +22,6 @@ interface TestSignalConfig {
   expectedEn: string;
   badge: string;
 }
-
 const TEST_SIGNALS: TestSignalConfig[] = [
   {
     type: "sweep",
@@ -104,7 +84,6 @@ const TEST_SIGNALS: TestSignalConfig[] = [
     badge: "随机噪声",
   },
 ];
-
 export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
   onOpenStudio,
   onOpenHelp,
@@ -114,28 +93,21 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
   isExternalPlaying = false,
 }) => {
   const { t, isZh } = useLanguage();
-
   const generatorRef = useRef<AnalyzerSignalGenerator | null>(null);
   const [internalAnalyser, setInternalAnalyser] = useState<AnalyserNode | null>(null);
   const [internalAnalyserL, setInternalAnalyserL] = useState<AnalyserNode | null>(null);
   const [internalAnalyserR, setInternalAnalyserR] = useState<AnalyserNode | null>(null);
-
   const [activeSignal, setActiveSignal] = useState<TestSignalType | null>(null);
   const [isPlayingSignal, setIsPlayingSignal] = useState<boolean>(false);
-  // Instrument-level selection: which built-in generator the power toggle starts.
   const [selectedSignal, setSelectedSignal] = useState<TestSignalType>(TEST_SIGNALS[0].type);
-
-  // Initialize internal signal generator and local analysers
   useEffect(() => {
     const gen = new AnalyzerSignalGenerator();
     generatorRef.current = gen;
-
     const ctx = gen.getAudioContext();
     let mainAnalyser: AnalyserNode | null = null;
     let splitter: ChannelSplitterNode | null = null;
     let aL: AnalyserNode | null = null;
     let aR: AnalyserNode | null = null;
-
     if (typeof ctx.createAnalyser === "function") {
       mainAnalyser = ctx.createAnalyser();
       mainAnalyser.fftSize = 2048;
@@ -143,7 +115,6 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
       gen.getOutputNode().connect(mainAnalyser);
       mainAnalyser.connect(ctx.destination);
     }
-
     if (typeof ctx.createChannelSplitter === "function" && typeof ctx.createAnalyser === "function") {
       try {
         splitter = ctx.createChannelSplitter(2);
@@ -151,27 +122,22 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
         aL.fftSize = 1024;
         aR = ctx.createAnalyser();
         aR.fftSize = 1024;
-
         gen.getOutputNode().connect(splitter);
         splitter.connect(aL, 0);
         splitter.connect(aR, 1);
       } catch {}
     }
-
     setInternalAnalyser(mainAnalyser);
     setInternalAnalyserL(aL);
     setInternalAnalyserR(aR);
-
     return () => {
       gen.destroy();
       generatorRef.current = null;
     };
   }, []);
-
   const handleToggleSignal = (type: TestSignalType) => {
     const gen = generatorRef.current;
     if (!gen) return;
-
     if (activeSignal === type && isPlayingSignal) {
       gen.stop();
       setActiveSignal(null);
@@ -180,11 +146,9 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
       gen.playSignal(type);
       setActiveSignal(type);
       setIsPlayingSignal(true);
-      // Keep the instrument dropdown pointing at whatever is actually sounding.
       setSelectedSignal(type);
     }
   };
-
   const handleStopSignal = () => {
     if (generatorRef.current) {
       generatorRef.current.stop();
@@ -192,13 +156,9 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
       setIsPlayingSignal(false);
     }
   };
-
-  // Instrument-level power toggle: one shared generator instance drives both this
-  // cluster and the legacy reference card grid further down the page.
   const handleInstrumentToggle = () => {
     const gen = generatorRef.current;
     if (!gen) return;
-
     if (isPlayingSignal) {
       gen.stop();
       setActiveSignal(null);
@@ -209,9 +169,6 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
       setIsPlayingSignal(true);
     }
   };
-
-  // Switching the dropdown while enabled re-voices the running generator.
-  // playSignal() tears its own previous voice down, so there is no stop/start gap.
   const handleInstrumentSelect = (type: TestSignalType) => {
     setSelectedSignal(type);
     const gen = generatorRef.current;
@@ -219,32 +176,23 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
     gen.playSignal(type);
     setActiveSignal(type);
   };
-
   const signalOptions = useMemo(
     () => TEST_SIGNALS.map((sig) => ({ type: sig.type, label: isZh ? sig.labelZh : sig.labelEn })),
     [isZh]
   );
-
-  // Determine active analyser source:
-  // If user is auditioning external studio beat, prioritize studio; else use local generator
   const isUsingExternal = Boolean(externalAnalyser && isExternalPlaying);
   const currentAnalyser = isUsingExternal ? externalAnalyser : internalAnalyser;
   const currentAnalyserL = isUsingExternal ? externalAnalyserL : internalAnalyserL;
   const currentAnalyserR = isUsingExternal ? externalAnalyserR : internalAnalyserR;
   const currentPlaying = isUsingExternal ? isExternalPlaying : isPlayingSignal;
-
   return (
     <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
       {/* Hero Header */}
       <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-panel2 via-panel to-panel2 p-5 sm:p-6 rounded-2xl border border-line shadow-xl">
         <div className="flex flex-col gap-1.5 max-w-3xl">
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full bg-accent/15 border border-accent/30 text-accent font-['JetBrains_Mono'] text-xs font-bold">
-              {t("analyzer_badge_workstation")}
-            </span>
-            <span className="text-text-dim text-xs font-['JetBrains_Mono']">
-              Phase 6 · P6-05
-            </span>
+            <span className="px-2 py-0.5 rounded-full bg-accent/15 border border-accent/30 text-accent font-['JetBrains_Mono'] text-xs font-bold">{t("analyzer_badge_workstation")}</span>
+            <span className="text-text-dim text-xs font-['JetBrains_Mono']"> Phase 6 · P6-05 </span>
             {isUsingExternal && (
               <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-['JetBrains_Mono'] font-bold animate-pulse">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -252,14 +200,9 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-text tracking-tight font-['Space_Grotesk']">
-            {t("analyzer_title")}
-          </h1>
-          <p className="text-sm text-text-sub leading-relaxed">
-            {t("analyzer_page_desc")}
-          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-text tracking-tight font-['Space_Grotesk']">{t("analyzer_title")}</h1>
+          <p className="text-sm text-text-sub leading-relaxed">{t("analyzer_page_desc")}</p>
         </div>
-
         {/* Action Buttons: Guide & Studio */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {onOpenHelp && (
@@ -285,7 +228,6 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
           )}
         </div>
       </section>
-
       {/* Main Real-time Visualizer Suite */}
       <section className="w-full">
         <MasterAnalyzerSuite
@@ -293,29 +235,17 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
           analyserL={currentAnalyserL}
           analyserR={currentAnalyserR}
           isPlaying={currentPlaying}
-          signalGenerator={{
-            enabled: isPlayingSignal,
-            selected: selectedSignal,
-            options: signalOptions,
-            onToggle: handleInstrumentToggle,
-            onSelect: handleInstrumentSelect,
-          }}
+          signalGenerator={{ enabled: isPlayingSignal, selected: selectedSignal, options: signalOptions, onToggle: handleInstrumentToggle, onSelect: handleInstrumentSelect }}
         />
       </section>
-
       {/* Built-in Acoustic Signal Generator Section */}
       <section className="flex flex-col gap-3 bg-panel p-5 rounded-2xl border border-line">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Volume2 className="w-4 h-4 text-accent" />
-            <h2 className="font-bold text-base text-text">
-              {t("analyzer_signal_gen_heading")}
-            </h2>
-            <span className="text-xs text-text-dim font-['JetBrains_Mono']">
-              {t("analyzer_signal_gen_hint")}
-            </span>
+            <h2 className="font-bold text-base text-text">{t("analyzer_signal_gen_heading")}</h2>
+            <span className="text-xs text-text-dim font-['JetBrains_Mono']">{t("analyzer_signal_gen_hint")}</span>
           </div>
-
           {isPlayingSignal && (
             <button
               onClick={handleStopSignal}
@@ -326,7 +256,6 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
             </button>
           )}
         </div>
-
         {/* Signal Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {TEST_SIGNALS.map((sig) => {
@@ -343,18 +272,9 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
               >
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-['JetBrains_Mono'] font-bold bg-white/5 text-text-sub border border-white/5">
-                      {sig.badge}
-                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-['JetBrains_Mono'] font-bold bg-white/5 text-text-sub border border-white/5">{sig.badge}</span>
                     <button
                       type="button"
-                      /**
-                       * ⭐ **The control the card is about, not a picture of one.** This was an icon-only button with no
-                       * accessible name and no `onClick` of its own — it worked only because the click bubbled to the
-                       * card, so a screen reader heard "button" and a keyboard user got no state. It now carries the
-                       * action itself (`stopPropagation` so the card's own handler does not fire twice), the state as
-                       * `aria-pressed`, and a name built from the signal's own label.
-                       */
                       aria-label={
                         isThisPlaying
                           ? t("analyzer_signal_stop", { name: isZh ? sig.labelZh : sig.labelEn })
@@ -378,30 +298,18 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
                       )}
                     </button>
                   </div>
-
-                  <h3 className="font-bold text-sm text-text group-hover:text-accent transition-colors">
-                    {isZh ? sig.labelZh : sig.labelEn}
-                  </h3>
-
-                  <p className="text-xs text-text-sub leading-relaxed">
-                    {isZh ? sig.descZh : sig.descEn}
-                  </p>
+                  <h3 className="font-bold text-sm text-text group-hover:text-accent transition-colors">{isZh ? sig.labelZh : sig.labelEn}</h3>
+                  <p className="text-xs text-text-sub leading-relaxed">{isZh ? sig.descZh : sig.descEn}</p>
                 </div>
-
                 <div className="mt-3 pt-2.5 border-t border-white/5 flex items-start gap-1.5 text-[11px] text-text-dim">
-                  <span className="text-accent font-bold shrink-0">
-                    {t("analyzer_observation_label")}
-                  </span>
-                  <span className="leading-normal">
-                    {isZh ? sig.expectedZh : sig.expectedEn}
-                  </span>
+                  <span className="text-accent font-bold shrink-0">{t("analyzer_observation_label")}</span>
+                  <span className="leading-normal">{isZh ? sig.expectedZh : sig.expectedEn}</span>
                 </div>
               </div>
             );
           })}
         </div>
       </section>
-
       {/* Acoustic Theory & Engineering Dossier Cards */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Card 1: Fourier FFT Mechanics */}
@@ -410,44 +318,35 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
             <Radio className="w-4 h-4" />
             <h3>{t("analyzer_card_fft_title")}</h3>
           </div>
-          <p className="text-xs text-text-sub leading-relaxed">
-            {t("analyzer_card_fft_desc")}
-          </p>
+          <p className="text-xs text-text-sub leading-relaxed">{t("analyzer_card_fft_desc")}</p>
           <div className="bg-[#0f1118] p-3 rounded-lg border border-white/5 text-[11px] font-['JetBrains_Mono'] text-text-dim">
             <code>f(x) = f_min · (f_max / f_min)^(x / width) · 20Hz ~ 20kHz</code>
           </div>
         </div>
-
         {/* Card 2: Lissajous & Stereo Phase Scope */}
         <div className="flex flex-col gap-2.5 bg-panel p-5 rounded-2xl border border-line">
           <div className="flex items-center gap-2 text-cyan-400 font-bold text-sm">
             <Waves className="w-4 h-4" />
             <h3>{t("analyzer_card_lissajous_title")}</h3>
           </div>
-          <p className="text-xs text-text-sub leading-relaxed">
-            {t("analyzer_card_lissajous_desc")}
-          </p>
+          <p className="text-xs text-text-sub leading-relaxed">{t("analyzer_card_lissajous_desc")}</p>
           <div className="bg-[#0f1118] p-3 rounded-lg border border-white/5 text-[11px] font-['JetBrains_Mono'] text-text-dim">
             <code>Mid = (L + R) / √2 (垂直轴) | Side = (L - R) / √2 (水平轴)</code>
           </div>
         </div>
-
         {/* Card 3: Phase Correlation & Mono Compatibility */}
         <div className="flex flex-col gap-2.5 bg-panel p-5 rounded-2xl border border-line">
           <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
             <AlertTriangle className="w-4 h-4" />
             <h3>{t("analyzer_card_phase_title")}</h3>
           </div>
-          <p className="text-xs text-text-sub leading-relaxed">
-            {t("analyzer_card_phase_desc")}
-          </p>
+          <p className="text-xs text-text-sub leading-relaxed">{t("analyzer_card_phase_desc")}</p>
           <div className="flex items-center gap-2 text-[11px] font-['JetBrains_Mono']">
             <span className="text-red-400 font-bold">r &lt; 0: 严重抵消</span>
             <span className="text-cyan-400 font-bold">0 ≤ r &lt; 0.5: 宽成立体声</span>
             <span className="text-emerald-400 font-bold">r ≥ 0.5: 安全单声道</span>
           </div>
         </div>
-
         {/* Card 4: 7 Frequency Bands */}
         <div className="flex flex-col gap-2.5 bg-panel p-5 rounded-2xl border border-line">
           <div className="flex items-center gap-2 text-fuchsia-400 font-bold text-sm">
@@ -463,9 +362,7 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
               </div>
             ))}
           </div>
-          <p className="text-xs text-text-sub leading-relaxed mt-1">
-            {t("analyzer_card_bands_desc")}
-          </p>
+          <p className="text-xs text-text-sub leading-relaxed mt-1">{t("analyzer_card_bands_desc")}</p>
         </div>
       </section>
     </main>

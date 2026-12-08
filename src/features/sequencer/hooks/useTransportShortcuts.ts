@@ -1,20 +1,6 @@
 import { useEffect } from "react";
-
-export interface StepContextMenuState {
-  isOpen: boolean;
-  x: number;
-  y: number;
-  trackIdx: number;
-  stepIdx: number;
-}
-
-export interface PitchPickerState {
-  isOpen: boolean;
-  trackIdx: number;
-  stepIdx: number;
-  initialNote: number | null;
-}
-
+export interface StepContextMenuState { isOpen: boolean; x: number; y: number; trackIdx: number; stepIdx: number; }
+export interface PitchPickerState { isOpen: boolean; trackIdx: number; stepIdx: number; initialNote: number | null; }
 export interface UseTransportShortcutsOptions {
   isProjectHubOpen: boolean;
   stepContextMenu: StepContextMenuState | null;
@@ -30,7 +16,6 @@ export interface UseTransportShortcutsOptions {
   isEditorMaximized: boolean;
   setIsEditorMaximized: React.Dispatch<React.SetStateAction<boolean>>;
   setIsProjectHubOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  /** Floating mixing console (调音台): Esc closes it before any other overlay. */
   isConsoleOpen?: boolean;
   setIsConsoleOpen?: React.Dispatch<React.SetStateAction<boolean>>;
   onTogglePlay: () => void;
@@ -39,13 +24,7 @@ export interface UseTransportShortcutsOptions {
   onRedo: () => void;
   onToggleKeyboardMode?: () => void;
 }
-
-/**
- * A-02: the global transport/grid keyboard shortcuts (Space, Esc, P, D, V, E, O,
- * Ctrl/Cmd+Z/Y) plus the click-away that dismisses the step context menu. Moved
- * verbatim from the window-listener effect in `StudioView`.
- */
-export function useTransportShortcuts({
+function useTransportShortcuts({
   isProjectHubOpen,
   stepContextMenu,
   setStepContextMenu,
@@ -68,11 +47,7 @@ export function useTransportShortcuts({
   onRedo,
   onToggleKeyboardMode,
 }: UseTransportShortcutsOptions): void {
-  // Keyboard shortcuts (Space, Esc, V, E, Undo/Redo)
   useEffect(() => {
-    // A focused control swallows transport keys only when it is a text-entry
-    // control: text/number/search inputs, textarea, select or contentEditable.
-    // A focused range slider must NOT permanently kill transport shortcuts (U-09).
     const isTextEntryTarget = (el: HTMLElement | null): boolean => {
       if (!el) return false;
       if (el.isContentEditable) return true;
@@ -84,26 +59,20 @@ export function useTransportShortcuts({
       const type = (control as HTMLInputElement).type?.toLowerCase() || "text";
       return type !== "range";
     };
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Respect handlers that already consumed the event (U-09)
       if (e.defaultPrevented) {
         return;
       }
-
-      // Transport/grid shortcuts must not fire behind an open modal dialog (U-09)
       if (
         typeof document !== "undefined" &&
         document.querySelector('[role="dialog"][aria-modal="true"]') !== null
       ) {
         return;
       }
-
       const target = e.target as HTMLElement | null;
       if (isTextEntryTarget(target)) {
         return;
       }
-
       if (e.code === "Space") {
         if (target && (target.tagName === "BUTTON" || Boolean(target.closest("button")))) {
           return;
@@ -112,7 +81,6 @@ export function useTransportShortcuts({
         onTogglePlay();
       } else if (e.key === "Escape") {
         if (isConsoleOpen && setIsConsoleOpen) {
-          // The floating console is the topmost surface; Esc dismisses it first.
           e.preventDefault();
           setIsConsoleOpen(false);
         } else if (isProjectHubOpen) {
@@ -153,7 +121,6 @@ export function useTransportShortcuts({
         !e.altKey &&
         setIsConsoleOpen
       ) {
-        // Feature #2: C floats / dismisses the mixing console over the studio.
         e.preventDefault();
         setIsConsoleOpen((prev) => !prev);
       } else if (
@@ -161,14 +128,12 @@ export function useTransportShortcuts({
         (e.code === "KeyK" || (e as any).keyCode === 75) &&
         onToggleKeyboardMode
       ) {
-        // Musical Typing HUD toggle (Option+K / Alt+K)
         e.preventDefault();
         onToggleKeyboardMode();
       } else {
         const isMac =
           typeof navigator !== "undefined" && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform);
         const isCmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
-
         if (isCmdOrCtrl && (e.key === "z" || e.key === "Z")) {
           e.preventDefault();
           if (e.shiftKey) {
@@ -182,13 +147,11 @@ export function useTransportShortcuts({
         }
       }
     };
-
     const handleGlobalClick = () => {
       if (stepContextMenu) {
         setStepContextMenu(null);
       }
     };
-
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("click", handleGlobalClick);
     return () => {

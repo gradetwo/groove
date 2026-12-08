@@ -1,32 +1,10 @@
-/**
- * Pattern composition for the MCP server: read, transform, validate, describe.
- *
- * `apply_pattern_ops` is the primitive an agent composes with, and its contract is the whole point of this file:
- *
- *   · the input pattern is **never mutated** — the library's genres and the caller's object both stay as they
- *     were, and the return value is a new pattern;
- *   · every operation is one small, named transform, so a model can be told exactly what it may do instead of
- *     being handed "edit this object";
- *   · anything involving chance takes a **seed** and is deterministic for it, because a groove an agent cannot
- *     reproduce is a groove it cannot refine.
- */
 import type { SequencerPattern, SequencerTrack } from "../src/types/genre";
 import { resolveGs1Lane } from "../src/audio/gs1/gs1Tracks";
 import type { OfflineAudioLaneReport } from "../src/audio/offlineAudioLanes";
 import { clonePattern } from "./library";
-import {
-  buildArpeggioPattern,
-  calculateStrumTiming,
-  expandArpeggioVoicing,
-  type ArpPatternType,
-  type ArpRate,
-  type StrumDirection,
-} from "../src/utils/arpeggiatorTheory";
-
-/** The names a caller may use for a track; the app's ids plus the aliases it accepts in its own UI. */
+import { buildArpeggioPattern, calculateStrumTiming, expandArpeggioVoicing, type ArpPatternType, type ArpRate, type StrumDirection } from "../src/utils/arpeggiatorTheory";
 export const TRACK_IDS = ["kick", "snare", "hihat", "percussion", "bass", "chords", "lead", "fx", "audio"] as const;
 export type TrackId = (typeof TRACK_IDS)[number];
-
 const TRACK_ALIASES: Record<string, TrackId> = {
   kick: "kick",
   drum: "kick",
@@ -58,25 +36,10 @@ const TRACK_ALIASES: Record<string, TrackId> = {
   sampler: "audio",
   loop: "audio",
 };
-
-/**
- * Track names as a model writes them: "Hi-Hat", "hi hat", "hihat", "808", "shaker".
- *
- * Punctuation and spacing are stripped before lookup, because a hyphen or a space is exactly the kind of
- * variation a model produces and rejecting it teaches the caller nothing about the groove.
- */
 export function resolveTrackId(name: string): TrackId | null {
   const normalised = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   return TRACK_ALIASES[normalised] ?? null;
 }
-
-/**
- * Find a lane **by `laneId` first, then by kind** (owner decision 1A).
- *
- * The order is the whole point: a lane named `lead-2` is reachable by that name, while everything that says `"lead"` keeps meaning "the lead lane" and finds
- * the first one — so a song can carry two leads without changing what any existing caller, export or `validatePattern` run means. The exact-name pass is
- * case-sensitive because a `laneId` is a machine name, not prose; the kind pass keeps the alias handling it has always had.
- */
 export function findTrack(pattern: SequencerPattern, name: string): SequencerTrack | null {
   const wanted = name.trim();
   if (wanted.length > 0) {
@@ -87,37 +50,11 @@ export function findTrack(pattern: SequencerPattern, name: string): SequencerTra
   if (!id) return null;
   return pattern.tracks.find((track) => track.track_id === id) ?? null;
 }
-
-/**
- * What a render's audio-lane report looks like in a tool reply.
- *
- * The old reply carried one list, `skippedLanes`, built by asking only "is this an audio lane?" — so a lane whose sample resolved and was about to be mixed was
- * still reported as **not in the render**, which was both false and the reason the gap went unnoticed: the report agreed with the bug. The renderer's own report is
- * the only thing that knows the difference, so the reply is shaped from it and says three things distinctly:
- *
- *   · `renderedAudioLanes` — lanes whose bytes reached the mix;
- *   · `skippedLanes` — lanes that could not be, **each with the reason** (muted, soloed out, a catalogue miss, an instrument with no note to resolve, a fetch or decode failure);
- *   · `audioLaneCatalogueProblem` — why the catalogue itself could not be read, naming the path, when that is why every lane is unresolvable;
- *   · no key when the pattern has no audio lane at all, which is the additive promise for every existing render.
- *
- * A lane that started some of its notes and failed others is in **both** `renderedAudioLanes` and `skippedLanes`, because that is what a partly-covered instrument
- * is; a lane that never started anything is only in `skippedLanes`.
- *
- * ⭐ **And `audioLaneLegato`, when the notes overlap at all** — the reading the owner asked for, which until now existed on
- * the report and reached no caller. A model composing a sustained part can now see what the overlap rule decided: how many
- * notes landed on a chord that had not released, how many of them the rule handed to the voice already sounding, how many
- * the sampler could actually carry, and therefore how many still begin their own attack. The counters are named facts
- * rather than one score, so "the rule refused it" and "the recording could not reach it" cannot be read as each other.
- */
 export function audioLaneReplyFields(report: OfflineAudioLaneReport | undefined): Record<string, unknown> {
   if (!report) return {};
   const fields: Record<string, unknown> = {};
   if (report.lanes.length) {
-    fields.renderedAudioLanes = report.lanes.map((lane) => ({
-      track_id: lane.track_id,
-      ...(lane.laneId ? { laneId: lane.laneId } : {}),
-      name: lane.name,
-    }));
+    fields.renderedAudioLanes = report.lanes.map((lane) => ({ track_id: lane.track_id, ...(lane.laneId ? { laneId: lane.laneId } : {}), name: lane.name }));
   }
   if (report.problems.length) {
     fields.skippedLanes = report.problems.map((problem) => ({
@@ -129,25 +66,9 @@ export function audioLaneReplyFields(report: OfflineAudioLaneReport | undefined)
     }));
     fields.skippedNote = "these lanes are not in the render; each entry names the lane and why";
   }
-  /**
-   * **An unreadable catalogue is reported even when it produced no per-lane entry.** An empty reply and a missing manifest must not look the same, and the path in
-   * the message is what tells a caller to fix the manifest rather than the lane.
-   */
   if (report.catalogueProblem) {
     fields.audioLaneCatalogueProblem = report.catalogueProblem;
   }
-  /**
-   * ⭐ **The overlap rule's two readings, kept apart the way the report keeps them.**
-   *
-   * `planned` is what the rule decided from the notes alone, with no audio: how many onsets landed on a chord that had not
-   * released, how many notes those were, how many the rule handed over and how many it refused. `voices` is what the
-   * sampler could do with the handovers, present only when the sink performs them — the one refusal the rule cannot see is
-   * whether the voice's **recording** reaches the end of the note it is being handed.
-   *
-   * `attacksOnSoundingChords` is the headline and is deliberately derived rather than a third counter: the rule's own
-   * refusals plus the handovers the voice layer could not make. **With no voice reading every handed-over note is an
-   * attack**, because nothing performed the handover — so the number cannot quietly look like the good case.
-   */
   if (report.legato) {
     const { planned, voices } = report.legato;
     const refusedReasons: Record<string, number> = {};
@@ -179,19 +100,15 @@ export function audioLaneReplyFields(report: OfflineAudioLaneReport | undefined)
   }
   return fields;
 }
-
-/** Deterministic 0..1 from a string seed — no clock, no `Math.random`, so a run is reproducible. */
 function seededRandom(seed: number): () => number {
   let state = (seed | 0) || 0x2f6e2b1;
   return () => {
-    // xorshift32: small, deterministic, and good enough to scatter velocities and timing.
     state ^= state << 13;
     state ^= state >>> 17;
     state ^= state << 5;
     return ((state >>> 0) % 100000) / 100000;
   };
 }
-
 export type PatternOp =
   | { op: "set_step"; track: string; step: number; velocity?: number; pitch?: number; gate?: number }
   | { op: "clear_step"; track: string; step: number }
@@ -225,17 +142,11 @@ export type PatternOp =
       op: "transform_pattern";
       variant: "arp" | "strum";
       track: string;
-      /** arp only: which order the chord's notes are played in. "random" is refused — see the handler. */
       pattern?: ArpPatternType;
-      /** arp only: the step interval, `1/8` being two steps. */
       rate?: ArpRate;
-      /** arp only: 1..3, the same range the panel offers. */
       octaves?: number;
-      /** arp only: note length as a fraction of a step, 0.2..1. */
       gate?: number;
-      /** strum only: `down`, `up`, or `alternate` per chord. */
       direction?: StrumDirection;
-      /** strum only: the delay between notes, 10..80 ms, quantized to the pattern's own step grid. */
       speedMs?: number;
     }
   /**
@@ -248,31 +159,12 @@ export type PatternOp =
   | { op: "add_lane"; track: string; laneId?: string; from?: string; name?: string }
   | { op: "clear_track"; track: string }
   | { op: "copy_track"; from: string; to: string };
-
-export interface OpReport {
-  op: string;
-  ok: boolean;
-  detail: string;
-}
-
-export interface ApplyResult {
-  pattern: SequencerPattern;
-  applied: OpReport[];
-}
-
-/**
- * Apply a list of operations, reporting each one.
- *
- * An operation that cannot be applied (unknown track, step out of range) is reported as `ok: false` with a
- * reason and **skipped** rather than throwing: an agent composing sixteen steps should be told which two failed,
- * not lose the other fourteen.
- */
+export interface OpReport { op: string; ok: boolean; detail: string; }
+export interface ApplyResult { pattern: SequencerPattern; applied: OpReport[]; }
 export function applyPatternOps(pattern: SequencerPattern, ops: PatternOp[]): ApplyResult {
   const next = clonePattern(pattern);
   const applied: OpReport[] = [];
-
   const inRange = (track: SequencerTrack, step: number) => step >= 0 && step < track.steps.length;
-
   for (const op of ops) {
     switch (op.op) {
       case "set_step": {
@@ -421,11 +313,6 @@ export function applyPatternOps(pattern: SequencerPattern, ops: PatternOp[]): Ap
       case "add_lane": {
         const kind = resolveTrackId(op.track);
         if (!kind) {
-          /**
-           * ⭐ **The list of kinds is derived from the alias table, not typed out beside it.**
-           *
-           * Muse reported that this message omitted `audio` — the ninth kind, added by the owner's decision — so a caller reading it would conclude the kind does not exist. A message that lists the valid values has to get them from where the values live, or it becomes a second, older list.
-           */
           const kinds = Object.keys(TRACK_ALIASES).sort().join(", ");
           applied.push({ op: op.op, ok: false, detail: `"${op.track}" is not a lane kind — the kinds are: ${kinds}` });
           break;
@@ -440,7 +327,6 @@ export function applyPatternOps(pattern: SequencerPattern, ops: PatternOp[]): Ap
           applied.push({ op: op.op, ok: false, detail: `a lane called "${laneId}" already exists` });
           break;
         }
-        // A copied source, addressed the way everything else addresses lanes: by its own name first, then by kind.
         const source = op.from ? findTrack(next, op.from) : null;
         if (op.from && !source) {
           applied.push({ op: op.op, ok: false, detail: `no lane "${op.from}" to copy from` });
@@ -511,30 +397,15 @@ export function applyPatternOps(pattern: SequencerPattern, ops: PatternOp[]): Ap
   }
   return { pattern: next, applied };
 }
-
-/** What `transform_pattern` may bake, and the closed sets each half accepts. */
 const TRANSFORM_VARIANTS = ["arp", "strum"] as const;
 const ARP_PATTERNS: ArpPatternType[] = ["up", "down", "up_down", "random", "converge"];
 const ARP_RATES: ArpRate[] = ["1/8", "1/16", "1/8T", "1/16T"];
 const STRUM_DIRECTIONS: StrumDirection[] = ["down", "up", "alternate"];
-
-/**
- * The steps one beat spans at a pattern's resolution — the grid a strum's millisecond delay is quantized
- * against. `bakeProgressionToSequencer` reasons in the same grid when it turns a rate into a step interval.
- */
 function stepsPerBeat(resolution: string | undefined): number {
   if (resolution === "1/8") return 2;
   if (resolution === "1/32") return 8;
-  return 4; // 1/16, the pattern default
+  return 4;
 }
-
-/**
- * Every place the lane holds a chord: a sounding step whose note stack (`pitches[i]`, or the root `pitch[i]`
- * of a monophonic lane) is non-empty.
- *
- * The `steps[i]` test is what makes this a **held** chord: `set_chord_progression` zeroes the step array but
- * leaves older stacks in `pitches`, and reading those would transform chords nobody is holding.
- */
 function heldChords(track: SequencerTrack): Array<{ at: number; notes: number[]; velocity: number }> {
   const holds: Array<{ at: number; notes: number[]; velocity: number }> = [];
   track.steps.forEach((on, at) => {
@@ -551,27 +422,17 @@ function heldChords(track: SequencerTrack): Array<{ at: number; notes: number[];
   });
   return holds;
 }
-
-/**
- * Bake the arpeggio or the strum engine into the lane's own steps.
- *
- * The lane is **rewritten**, not overlaid: the original stack is cleared first, because a transform that
- * left it behind would sound the chord twice. Everything the engine already decides — which order, which
- * register, which strum accent — is read from it, and only the grid positions are chosen here.
- */
 function transformLane(
   lane: SequencerTrack,
   op: Extract<PatternOp, { op: "transform_pattern" }>,
   pattern: SequencerPattern
 ): OpReport {
   const fail = (detail: string): OpReport => ({ op: "transform_pattern", ok: false, detail });
-
   if (!TRANSFORM_VARIANTS.includes(op.variant)) {
     return fail(
       `"${op.variant}" is not a transform — the variants are arp (arpeggiate each held chord) and strum (spread each held chord's notes across steps)`
     );
   }
-
   const holds = heldChords(lane);
   const laneName = lane.laneId ?? lane.track_id;
   if (holds.length === 0) {
@@ -579,12 +440,6 @@ function transformLane(
       `"${laneName}" holds no chord to transform — a held chord is a sounding step with stacked notes (pitches[i]); write one with set_chord_progression, or copy_track a lane that has one`
     );
   }
-
-  /**
-   * Every parameter is checked **before the lane is touched**. A refused op has to leave the pattern exactly as it
-   * found it, and the criteria caught the first version clearing the lane and then returning a refusal — a partial
-   * edit that nothing but a test would have noticed.
-   */
   const arpPattern = op.pattern ?? "up";
   const rate = op.rate ?? "1/16";
   const octaves = op.octaves ?? 2;
@@ -595,12 +450,6 @@ function transformLane(
     if (!ARP_PATTERNS.includes(arpPattern)) {
       return fail(`"${op.pattern}" is not an arpeggio pattern — the patterns are ${ARP_PATTERNS.join(", ")}`);
     }
-    /**
-     * `buildArpeggioPattern`'s "random" case returns the ascending pool; the shuffling lives in the callers
-     * (`bakeProgressionToSequencer`, `ChordAudioEngine`) as `Math.random`. Exposing that here would be the one
-     * operation an agent could not reproduce, which the module's contract forbids, so the honest answer is a
-     * refusal that names the deterministic patterns.
-     */
     if (arpPattern === "random") {
       return fail(
         'the engine\'s "random" arpeggio is chosen at playback time (Math.random) and the pure function returns the ascending pool, so MCP cannot reproduce it — use up, down, up_down or converge, and humanize with a seed for bounded variation'
@@ -623,7 +472,6 @@ function transformLane(
       return fail(`speedMs ${op.speedMs} is outside the engine's 10..80`);
     }
   }
-
   const length = lane.steps.length;
   const baseVelocity = holds.map((hold) => hold.velocity);
   const cleared = lane.steps.filter(Boolean).length;
@@ -632,11 +480,8 @@ function transformLane(
   lane.pitches = (lane.pitches && lane.pitches.length === length ? lane.pitches : lane.steps).map(() => null);
   lane.gate = (lane.gate && lane.gate.length === length ? lane.gate : lane.steps).map(() => 1);
   lane.velocity = (lane.velocity && lane.velocity.length === length ? lane.velocity : lane.steps).map((value) => (typeof value === "number" ? value : 100));
-  /** How far a hold lasts: up to the next held chord, or the end of the lane. */
   const spanOf = (index: number) => (holds[index + 1]?.at ?? length) - holds[index]!.at;
-
   if (op.variant === "arp") {
-    // The bake's own grid rule: 1/8 spans two 1/16 steps, everything else one.
     const stepInterval = rate === "1/8" ? 2 : 1;
     let written = 0;
     holds.forEach((hold, index) => {
@@ -658,12 +503,6 @@ function transformLane(
       detail: `arpeggiated ${holds.length} held chord(s) on "${laneName}" as ${arpPattern} (${octaves} octave(s), ${rate}): ${written} note(s), ${cleared} step(s) cleared`,
     };
   }
-
-  /**
-   * The engine's delay is a real time in milliseconds, and a step pattern has no sub-step timing, so the
-   * delay is quantized to the pattern's own grid — never below one step, or a strum would collapse back into
-   * the stack it started as. `speedMs` is therefore visible in the result exactly when it spans a step.
-   */
   const stepMs = 60000 / pattern.bpm / stepsPerBeat(pattern.resolution);
   const stride = Math.max(1, Math.round(speedMs / stepMs));
   let written = 0;
@@ -680,7 +519,6 @@ function transformLane(
       lane.pitch![at] = timing.midi;
       lane.pitches![at] = [timing.midi];
       lane.gate![at] = 1;
-      // The engine's own accent sweep (1.0 → 0.85 across the strings) rides the velocity.
       lane.velocity![at] = clampVelocity((baseVelocity[index] ?? 100) * timing.velocityScale);
       written += 1;
     });
@@ -691,18 +529,10 @@ function transformLane(
     detail: `strummed ${holds.length} held chord(s) on "${laneName}" ${direction} at ${speedMs}ms (${stride} step(s) per note at ${Math.round(stepMs)}ms/step): ${written} onset(s), ${cleared} step(s) cleared${dropped ? `, ${dropped} note(s) did not fit before the next chord` : ""}`,
   };
 }
-
 function clampVelocity(value: number): number {
   return Math.max(1, Math.min(127, Math.round(value)));
 }
-
-/** Diagnostics an agent can act on before it exports something broken. */
-export function validatePattern(pattern: SequencerPattern): {
-  ok: boolean;
-  problems: string[];
-  warnings: string[];
-  trackIds: string[];
-} {
+export function validatePattern(pattern: SequencerPattern): { ok: boolean; problems: string[]; warnings: string[]; trackIds: string[]; } {
   const problems: string[] = [];
   const warnings: string[] = [];
   if (!pattern || !Array.isArray(pattern.tracks) || pattern.tracks.length === 0) {
@@ -711,11 +541,6 @@ export function validatePattern(pattern: SequencerPattern): {
   const steps = pattern.totalSteps ?? pattern.tracks[0].steps.length;
   const seen = new Set<string>();
   for (const track of pattern.tracks) {
-    /**
-     * A lane's **identity** is `laneId ?? track_id` (owner decision 1A): two lanes of one kind are two lanes when they carry different names, and a duplicate
-     * is still a duplicate when they do not. Comparing `track_id` alone rejected every song with a second lead — which is exactly what this decision exists to
-     * allow, and the criterion test found it as `duplicate track id "lead"`.
-     */
     const laneKey = track.laneId ?? track.track_id;
     if (seen.has(laneKey)) problems.push(`duplicate track id "${laneKey}"`);
     seen.add(laneKey);
@@ -737,21 +562,8 @@ export function validatePattern(pattern: SequencerPattern): {
     const highest = track.velocity?.length ? Math.max(...track.velocity) : 0;
     if (highest > 127) problems.push(`track "${track.track_id}" has a velocity above 127 (${highest})`);
     if (track.steps.every((on) => !on)) warnings.push(`track "${track.track_id}" is empty`);
-    /**
-     * A lane's own GS-1 patch **and its per-parameter overrides** are validated through the **same
-     * seam the renderer uses** (`resolveGs1Lane`), not by a second set of rules here. An unreadable
-     * code, an unreadable override, or either of them on a lane GS-1 never schedules, is a **problem
-     * naming the lane** — the whole reason this surface exists is that `resolveGs1Patch` is total, so
-     * a typo used to change the instrument and say nothing.
-     */
     if (track.gs1Patch !== undefined || track.gs1PatchOverrides !== undefined) {
-      const lane = resolveGs1Lane(
-        track.track_id,
-        track.instrument,
-        undefined,
-        track.gs1Patch,
-        track.gs1PatchOverrides
-      );
+      const lane = resolveGs1Lane(track.track_id, track.instrument, undefined, track.gs1Patch, track.gs1PatchOverrides);
       if (lane.kind === "problem") {
         problems.push(`track "${laneKey}" carries a GS-1 patch that cannot be played: ${lane.problem}`);
       }
@@ -762,8 +574,6 @@ export function validatePattern(pattern: SequencerPattern): {
   }
   return { ok: problems.length === 0, problems, warnings, trackIds: [...seen] };
 }
-
-/** What a pattern *is*, in numbers an agent can reason about. */
 export function patternStatistics(pattern: SequencerPattern): Record<string, unknown> {
   const steps = pattern.totalSteps ?? pattern.tracks[0]?.steps.length ?? 0;
   const tracks = pattern.tracks.map((track) => {
@@ -771,7 +581,6 @@ export function patternStatistics(pattern: SequencerPattern): Record<string, unk
     const velocities = (track.velocity ?? []).filter((_, index) => track.steps[index]);
     const pitches = track.pitch ?? [];
     const sounding = pitches.filter((pitch): pitch is number => typeof pitch === "number" && pitch > 0);
-    // Off-beat ratio: onsets on the "and" of each 8th, the standard syncopation proxy.
     const offBeat = track.steps.filter((on, index) => on && index % 2 === 1).length;
     return {
       track: track.track_id,
@@ -796,8 +605,6 @@ export function patternStatistics(pattern: SequencerPattern): Record<string, unk
     tracks,
   };
 }
-
-/** Field-by-field comparison, for `compare_genres`. */
 export function comparePatterns(a: SequencerPattern, b: SequencerPattern): Record<string, unknown> {
   const differences: Array<{ field: string; a: unknown; b: unknown }> = [];
   const scalar: Array<keyof SequencerPattern> = ["bpm", "scale", "swing", "timeSignature", "resolution", "totalSteps"];
@@ -810,12 +617,7 @@ export function comparePatterns(a: SequencerPattern, b: SequencerPattern): Recor
     const left = a.tracks.find((track) => track.track_id === id);
     const right = b.tracks.find((track) => track.track_id === id);
     const onsets = (track?: SequencerTrack) => (track ? track.steps.filter(Boolean).length : null);
-    return {
-      track: id,
-      aOnsets: onsets(left),
-      bOnsets: onsets(right),
-      sameSteps: left && right ? left.steps.join("") === right.steps.join("") : false,
-    };
+    return { track: id, aOnsets: onsets(left), bOnsets: onsets(right), sameSteps: left && right ? left.steps.join("") === right.steps.join("") : false };
   });
   return { differences, tracks: rows };
 }

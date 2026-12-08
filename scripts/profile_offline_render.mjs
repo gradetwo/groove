@@ -1,35 +1,9 @@
 #!/usr/bin/env node
-/**
- * Profile: **where does an offline render's wall clock actually go?**
- *
- * This is the measurement `docs/RUST_DECISION.md` §五 step 2 asks for: the document's own words are that talking about Rust without this number is solving a problem
- * nobody has measured. It drives the **real** `renderPatternOffline` (not a copy, not a model) the way `mcp/render/worker.ts` drives it — a Vite dev server
- * (so no test hook ships in the production bundle) plus a headless Chromium page that imports `/src/audio/WavExporter.ts` — and reports two things per render:
- *
- *   1. **End to end**, timed in Node around the whole `page.evaluate`: page-side render + WAV encode + JSON/binary marshalling back. That is what the MCP tool's
- *      caller waits for.
- *   2. **The phase split**, from the inert instrumentation in `WavExporter.renderPatternOffline` (`globalThis.__grooveRenderTimings`), which is collected only
- *      because this script sets that flag. Phases cover graph construction, GS-1 host build, the whole voice-scheduling loop, audio-lane load/decode/schedule,
- *      `startRendering()`, and the post-render trim/fold — plus the `meta:` keys for the raw `startRendering()` wall and the total.
- *
- * What it deliberately **cannot** split: everything the graph computes *inside* `startRendering()` — voice DSP, the convolution reverb, the limiter, the master
- * chain — because that is a single opaque call. The `--ablate` arms are the honest response to that: they re-render the same pattern with one graph stage
- * switched off (`reverb` off via the bus's own `enabled` flag, the master bus compressor off via the existing `masterBusCompEnabled` option, or a voice lane
- * silenced) and report the **difference**, which is a differential attribution and is labelled as one.
- *
- * Usage:
- *   node scripts/profile_offline_render.mjs                       # the default 8-bar / 7-lane fixture, 3 renders
- *   node scripts/profile_offline_render.mjs --genre=chicago-house --bars=8 --runs=3
- *   node scripts/profile_offline_render.mjs --mode=ablate         # add the differential arms
- *   node scripts/profile_offline_render.mjs --mode=mcp            # the full MCP path, including the file write
- *   node scripts/profile_offline_render.mjs --mode=analysis       # 8 kHz mono, the analysis lever
- */
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-
 const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -37,7 +11,6 @@ const argValue = (flag, fallback) => {
   const inline = argv.find((a) => a.startsWith(`${flag}=`));
   return inline ? inline.slice(flag.length + 1) : fallback;
 };
-
 const GENRE = argValue("--genre", "chicago-house");
 const BARS = Number(argValue("--bars", "8"));
 const RUNS = Math.max(1, Number(argValue("--runs", "3")));
@@ -45,26 +18,14 @@ const MODE = argValue("--mode", "render");
 const PORT = Number(argValue("--port", "3191"));
 const OUT = argValue("--out", "");
 const VERBOSE = argv.includes("--verbose");
-/**
- * Which Chromium, and it matters: Playwright 1.63's bare `chromium.launch()` defaults to **`chrome-headless-shell`**, which has no
- * `AudioWorklet` at all — so the master limiter silently takes its `DynamicsCompressor` fallback and the render is the degraded path,
- * not the shipped one. `--browser=chromium` selects the full headless Chromium, whose `AudioWorkletNode` exists in an
- * `OfflineAudioContext`. Both are reported, because which one `mcp/render/worker.ts` gets is itself a finding.
- */
 const BROWSER = argValue("--browser", "shell");
 const ARM_LIST = argValue("--arms", "baseline,reverb-convolution,comp-off,silent,drums-only,only-chords,no-graph").split(",");
 const LAUNCH_OPTIONS = BROWSER === "chromium" ? { channel: "chromium", args: ["--no-sandbox"] } : { args: ["--no-sandbox"] };
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-
 const { chromium } = require("playwright");
 const viteBin = path.join(ROOT, "node_modules", "vite", "bin", "vite.js");
-
-const server = spawn(process.execPath, [viteBin, "--port", String(PORT), "--strictPort"], {
-  cwd: ROOT,
-  stdio: ["ignore", "pipe", "pipe"],
-});
+const server = spawn(process.execPath, [viteBin, "--port", String(PORT), "--strictPort"], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
 server.stderr.on("data", (chunk) => process.stderr.write(`  [vite] ${chunk}`));
-
 async function waitForServer() {
   for (let i = 0; i < 120; i++) {
     try {
@@ -77,7 +38,6 @@ async function waitForServer() {
   }
   throw new Error("vite did not start");
 }
-
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -86,8 +46,6 @@ const median = (values) => {
 };
 const round = (value, digits = 1) => Number(value.toFixed(digits));
 const secs = (value) => `${round(value / 1000, 3)} s`;
-
-/** Load the fixture and describe it, in the page, so the report names what was actually rendered. */
 const IN_PAGE_FIXTURE = async ({ genreId, bars }) => {
   const { GENRES_MAP } = await import("/src/data/genres/index.ts");
   const { patternFromGenre } = await import("/src/data/genreMix.ts");
@@ -111,15 +69,7 @@ const IN_PAGE_FIXTURE = async ({ genreId, bars }) => {
     pattern: { genre_id: pattern.genre_id, bpm: pattern.bpm, totalSteps: pattern.totalSteps },
   };
 };
-
-/**
- * One timed render arm, in the page.
- *
- * `ablate` is applied to the **shared graph object** after `buildMasterGraph` has produced it — see the caller: the page wraps `renderPatternOffline` once and
- * patches `opts` before delegating, which is the only way to switch a stage off without changing the renderer's own API.
- */
 const IN_PAGE_RENDER = async ({ genreId, bars, runs, mode }) => {
-  /** In-band load probe — see the note in `IN_PAGE_ABLATE`. */
   const controlMs = async () => {
     const ctx = new OfflineAudioContext(2, 22050, 44100);
     const gain = ctx.createGain();
@@ -142,11 +92,7 @@ const IN_PAGE_RENDER = async ({ genreId, bars, runs, mode }) => {
   const wav = await import("/src/audio/WavExporter.ts");
   const genre = GENRES_MAP[genreId];
   const pattern = patternFromGenre(genre);
-  const device = {
-    userAgent: navigator.userAgent,
-    hardwareConcurrency: navigator.hardwareConcurrency,
-    deviceMemory: navigator.deviceMemory ?? null,
-  };
+  const device = { userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency, deviceMemory: navigator.deviceMemory ?? null };
   const results = [];
   for (let run = 0; run < runs; run += 1) {
     const sink = { phases: {}, onPhase: (name, ms, totalMs) => console.log(`    [phase] ${name} ${ms.toFixed(1)} ms @ ${totalMs.toFixed(1)} ms`) };
@@ -156,7 +102,6 @@ const IN_PAGE_RENDER = async ({ genreId, bars, runs, mode }) => {
     const buffer = await wav.renderPatternOffline(pattern, { bars });
     const renderFinishedAt = performance.now();
     const encodeStartedAt = performance.now();
-    // The byte length is taken rather than the bytes: shipping a multi-megabyte WAV back through `page.evaluate` to report its size stalled the 8-bar run.
     const byteLength = wav.encodeAudioBufferToWav(buffer).byteLength;
     const encodeFinishedAt = performance.now();
     const controlAfter = await controlMs();
@@ -179,13 +124,7 @@ const IN_PAGE_RENDER = async ({ genreId, bars, runs, mode }) => {
   }
   return { device, pattern: { genreId, bars, bpm: pattern.bpm }, results };
 };
-
-/** The same render, but with a graph stage switched off — the differential attribution for what `startRendering()` hides. */
 const IN_PAGE_ABLATE = async ({ genreId, bars, arm }) => {
-  /**
-   * In-band load probe: a 0.5 s trivial graph, measured at ~4.7 ms with the machine quiet. It rides the same contention as the render it brackets, so the ratio
-   * `arm / control` is far more stable than either raw number on this shared laptop (see the note in `main`).
-   */
   const controlMs = async () => {
     const ctx = new OfflineAudioContext(2, 22050, 44100);
     const gain = ctx.createGain();
@@ -208,10 +147,6 @@ const IN_PAGE_ABLATE = async ({ genreId, bars, arm }) => {
   const wav = await import("/src/audio/WavExporter.ts");
   const genre = GENRES_MAP[genreId];
   const base = patternFromGenre(genre);
-  /**
-   * `silent-…` arms zero every lane so the graph is present but no voice ever sounds; the suffix names the stage also switched off. That is the only way to see
-   * what the graph costs when there is nothing to hear, which is where the whole of a "silent" render's 12 s turns out to live.
-   */
   const silent = arm.startsWith("silent");
   const stage = silent ? arm.slice("silent".length).replace(/^-/, "") : "";
   const pattern = silent ? { ...base, tracks: base.tracks.map((t) => ({ ...t, steps: t.steps.map(() => 0) })) } : base;
@@ -230,11 +165,9 @@ const IN_PAGE_ABLATE = async ({ genreId, bars, arm }) => {
       ...(stage === "graph" ? { directOut: true } : {}),
     });
   } else if (arm === "reverb-convolution") {
-    // Swaps the impulse for one frame of silence, so the convolution itself stops — a level ramp cannot answer this (see the WavExporter note).
     globalThis.__grooveRenderAblation = "reverb-convolution";
     buffer = await wav.renderPatternOffline(base, { bars });
   } else if (arm === "silent") {
-    // A graph with every lane, every node and no voice at all: the floor that graph construction alone costs.
     buffer = await wav.renderPatternOffline(
       { ...base, tracks: base.tracks.map((t) => ({ ...t, steps: t.steps.map(() => 0) })) },
       { bars }
@@ -246,11 +179,8 @@ const IN_PAGE_ABLATE = async ({ genreId, bars, arm }) => {
       { bars }
     );
   } else if (arm === "no-graph") {
-    // `directOut` sends every lane straight to the destination: no master chain, no reverb, no delay, no limiter. The subtraction from `baseline` is the
-    // whole master bus, and the subtraction from `silent` is what the master bus costs above the voices.
     buffer = await wav.renderPatternOffline(base, { bars, directOut: true });
   } else if (arm === "drums-only") {
-    // Lane 0 alone keeps its onsets; every other lane is zeroed, so the difference is voice synthesis and the FX those voices feed, not graph construction.
     buffer = await wav.renderPatternOffline(
       { ...base, tracks: base.tracks.map((t, i) => (i === 0 ? t : { ...t, steps: t.steps.map(() => 0) })) },
       { bars }
@@ -273,8 +203,6 @@ const IN_PAGE_ABLATE = async ({ genreId, bars, arm }) => {
     meta: { ...(sink.meta ?? {}) },
   };
 };
-
-/** The full MCP path: the same page render plus the WAV encode, the JSON round trip and the file write. */
 const IN_PAGE_MCP = async ({ genreId, bars }) => {
   const { GENRES_MAP } = await import("/src/data/genres/index.ts");
   const { patternFromGenre } = await import("/src/data/genreMix.ts");
@@ -285,7 +213,6 @@ const IN_PAGE_MCP = async ({ genreId, bars }) => {
   const buffer = await wav.renderPatternOffline(pattern, { bars });
   const bytes = new Uint8Array(wav.encodeAudioBufferToWav(buffer));
   globalThis.__grooveRenderTimings = null;
-  // Base64 is what `mcp/render/worker.ts` actually sends back, so it is what the caller's latency includes.
   const base64StartedAt = performance.now();
   let binary = "";
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
@@ -299,16 +226,7 @@ const IN_PAGE_MCP = async ({ genreId, bars }) => {
     meta: { ...(sink.meta ?? {}) },
   };
 };
-
-/**
- * **Does the offline render's wall clock track the audio's duration or its sample count?**
- *
- * That is the difference between "the DSP costs this much per sample" and "something is rendering at realtime speed regardless of how little work there is to do" —
- * and it decides whether the fix is a faster DSP or a different renderer. This arm renders one pattern under four (rate, channels) configurations and, for each,
- * one with every lane silent, so the empty-graph floor is visible at each rate too.
- */
 const IN_PAGE_RATE_SWEEP = async ({ genreId, bars, sampleRate, channels, silent }) => {
-  /** In-band load probe — see the note in `IN_PAGE_ABLATE`. */
   const controlMs = async () => {
     const ctx = new OfflineAudioContext(2, 22050, 44100);
     const gain = ctx.createGain();
@@ -351,19 +269,6 @@ const IN_PAGE_RATE_SWEEP = async ({ genreId, bars, sampleRate, channels, silent 
     phases: { ...sink.phases },
   };
 };
-
-/**
- * **The load probe, run in-band around every timed render, and the control that makes the rest of this report interpretable.**
- *
- * This checkout shares a laptop with several other agents' Chromium renders (load average 4-11 on 8 cores across these runs), and a single-threaded render's wall
- * clock moves by tens of percent with that load — measured: the same 1-bar `silent` render came in at 11.0 s and 15.2 s an hour apart. A trivial-graph render of
- * the *same browser* rides the same contention, so `arm / control` is far more stable than either raw number, and every figure below is given both ways.
- *
- * A `silent` arm of the real renderer still builds the app's whole master graph, so it cannot tell "the app's graph is expensive" from "this Chromium renders any
- * graph at about realtime". This renders nothing but four oscillators into one gain into the destination — no app code — at three durations and two rates. If a
- * trivial graph is also ~1× realtime, then no measurement of this renderer on this browser can be compared with a number taken elsewhere, and the honest report
- * says so.
- */
 const IN_PAGE_CONTROL = async ({ seconds, sampleRate, channels, oscillators }) => {
   const frames = Math.round(seconds * sampleRate);
   const ctx = new OfflineAudioContext(channels, frames, sampleRate);
@@ -381,18 +286,8 @@ const IN_PAGE_CONTROL = async ({ seconds, sampleRate, channels, oscillators }) =
   const startedAt = performance.now();
   const rendered = await ctx.startRendering();
   const finishedAt = performance.now();
-  // Read one sample so nothing can be optimised away.
-  return {
-    seconds,
-    sampleRate,
-    channels,
-    oscillators,
-    frames: rendered.length,
-    ms: finishedAt - startedAt,
-  };
+  return { seconds, sampleRate, channels, oscillators, frames: rendered.length, ms: finishedAt - startedAt };
 };
-
-/** The analysis lever: 8 kHz mono, exactly what `mcp/render/worker.ts` offers for an analysis render. */
 const IN_PAGE_ANALYSIS = async ({ genreId, bars }) => {
   const { GENRES_MAP } = await import("/src/data/genres/index.ts");
   const { patternFromGenre } = await import("/src/data/genreMix.ts");
@@ -413,7 +308,6 @@ const IN_PAGE_ANALYSIS = async ({ genreId, bars }) => {
     meta: { ...(sink.meta ?? {}) },
   };
 };
-
 function printPhaseTable(label, channels) {
   const names = new Set();
   for (const channel of channels) for (const key of Object.keys(channel.phases)) names.add(key);
@@ -430,12 +324,10 @@ function printPhaseTable(label, channels) {
     console.log(`  ${row.name.padEnd(34)} ${row.ms.toFixed(1).padStart(9)}${share}`);
   }
 }
-
 async function main() {
   await waitForServer();
   console.log(`offline render profile — fixture: ${GENRE} (${BARS} bars), mode ${MODE}, ${RUNS} run(s)`);
   console.log(`load average at start: ${(await import("node:fs")).readFileSync("/proc/loadavg", "utf8").trim()}`);
-
   console.log(`browser: ${BROWSER === "chromium" ? "full headless Chromium (AudioWorklet present)" : "chrome-headless-shell (no AudioWorklet)"}`);
   const browser = await chromium.launch(LAUNCH_OPTIONS);
   const page = await browser.newPage();
@@ -444,13 +336,9 @@ async function main() {
     else if (VERBOSE) console.log(`  [page] ${msg.text()}`);
   });
   await page.route("**/__render_profile__.html", (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: '<!doctype html><html><head><meta charset="utf-8"><title>render profile</title></head><body></body></html>',
-    })
+    route.fulfill({ contentType: "text/html", body: '<!doctype html><html><head><meta charset="utf-8"><title>render profile</title></head><body></body></html>' })
   );
   await page.goto(`${BASE_URL}/__render_profile__.html`, { waitUntil: "domcontentloaded", timeout: 60000 });
-
   if (MODE === "control") {
     console.log("\ncontrol — four oscillators, one gain, into the destination (no app code):");
     console.log("  seconds   rate  ch  osc   frames    wall ms   ×realtime");
@@ -473,7 +361,6 @@ async function main() {
     server.kill("SIGTERM");
     return;
   }
-
   const fixture = await page.evaluate(IN_PAGE_FIXTURE, { genreId: GENRE, bars: BARS });
   if (fixture.error) throw new Error(fixture.error);
   console.log(
@@ -486,14 +373,9 @@ async function main() {
         (track.hasSample ? "  [audio lane]" : "")
     );
   }
-
   if (MODE === "ablate") {
     const arms = ARM_LIST;
     const byArm = {};
-    /**
-     * A repeated arm name is allowed and is the reproducibility control: `--arms=baseline,reverb,reverb,silent` runs the same arm twice in the same
-     * round-robin, so "is this effect real, or is it the load window?" is answered by the run itself rather than by repeating the whole invocation.
-     */
     const counts = new Map();
     for (const arm of arms) counts.set(arm, (counts.get(arm) ?? 0) + 1);
     const seen = new Map();
@@ -502,11 +384,6 @@ async function main() {
       seen.set(arm, n);
       byArm[counts.get(arm) > 1 ? `${arm}#${n}` : arm] = [];
     }
-    /**
-     * **Round-robin, not arm-by-arm.** Load drifts over minutes here, so running all repeats of one arm together bakes that drift into whichever arm happened to
-     * run during the noisy window — the mistake that produced a "reverb costs *negative* 1.9 s" reading on the first attempt. One pass over every arm per round,
-     * then medians, keeps the drift common to all arms.
-     */
     for (let round = 0; round < RUNS; round += 1) {
       const seenInRound = new Map();
       for (const arm of arms) {
@@ -594,23 +471,11 @@ async function main() {
       );
     }
   } else if (MODE === "cpu") {
-    /**
-     * **Is the render burning CPU, or waiting?**
-     *
-     * A `startRendering()` that takes 12 s for an empty graph is either doing 12 s of real work or sitting in a lock/timer — and those are different findings with
-     * different fixes. The page cannot see its own process CPU time, so this reads the renderer process's own `utime + stime` across each render. One long render
-     * per reading, so no other work in the process pollutes the delta.
-     */
     const cpuMs = async (pid) => {
       const stat = (await import("node:fs")).readFileSync(`/proc/${pid}/stat`, "utf8");
       const after = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-      // Fields after the comm: state=0, ppid=1, … utime=11, stime=12.
       return (Number(after[11]) + Number(after[12])) * (1000 / 100);
     };
-    /**
-     * Find the renderer by walking the process tree: our own pid → the Chromium browser child → its `--type=renderer` child. Matching on a command-line
-     * substring would have picked one of the seven other agents' renderers sharing this laptop.
-     */
     const fs = await import("node:fs");
     const ppidOf = (pid) => {
       const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
@@ -659,19 +524,12 @@ async function main() {
       );
     }
   } else if (MODE === "sweep") {
-    const configs = [
-      { sampleRate: 44100, channels: 2 },
-      { sampleRate: 44100, channels: 1 },
-      { sampleRate: 8000, channels: 2 },
-      { sampleRate: 8000, channels: 1 },
-    ];
+    const configs = [{ sampleRate: 44100, channels: 2 }, { sampleRate: 44100, channels: 1 }, { sampleRate: 8000, channels: 2 }, { sampleRate: 8000, channels: 1 }];
     const cells = [];
     for (const config of configs) for (const silent of [false, true]) cells.push({ ...config, silent, samples: [] });
     for (let round = 0; round < RUNS; round += 1) {
       for (const cell of cells) {
-        cell.samples.push(
-          await page.evaluate(IN_PAGE_RATE_SWEEP, { genreId: GENRE, bars: BARS, sampleRate: cell.sampleRate, channels: cell.channels, silent: cell.silent })
-        );
+        cell.samples.push(await page.evaluate(IN_PAGE_RATE_SWEEP, { genreId: GENRE, bars: BARS, sampleRate: cell.sampleRate, channels: cell.channels, silent: cell.silent }));
       }
     }
     const referenceControl = median(cells.flatMap((c) => c.samples.map((s) => s.controlMs)));
@@ -739,7 +597,6 @@ async function main() {
     );
     console.log(`load average at end: ${(await import("node:fs")).readFileSync("/proc/loadavg", "utf8").trim()}`);
   }
-
   if (OUT) {
     writeFileSync(OUT, JSON.stringify({ fixture, mode: MODE, runs: RUNS, genre: GENRE, bars: BARS }, null, 2));
     console.log(`\nwrote ${OUT}`);
@@ -747,7 +604,6 @@ async function main() {
   await browser.close().catch(() => {});
   server.kill("SIGTERM");
 }
-
 main().catch((error) => {
   console.error(error);
   server.kill("SIGTERM");

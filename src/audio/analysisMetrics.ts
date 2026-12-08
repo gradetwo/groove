@@ -1,30 +1,3 @@
-/**
- * ⭐ **The audio analysis the product actually runs** — moved here from `src/test/helpers` (third evaluation, F07).
- *
- * The evaluation's F07 found the production click detector living in a test helper: the MCP analysis path imported it from
- * `src/test/`, which is where a measurement nobody could optimise safely ends up (no layer rule looks at it, and a
- * behaviour change there is easy to mistake for a test detail). The algorithm is unchanged by the move — the four fixture
- * readings pinned in `scratch/f07-baseline.ts` and in `src/test/clickAnalysisBehaviour.test.ts` are the same before and
- * after — and the whole file moves, because the metrics below are what the audit measures a render with, not fixtures.
- *
- * Signal-level metrics for the export audit.
- *
- * `helpers/loudness.ts` already owns loudness and true peak, and `helpers/timbre.ts` owns the spectral shape
- * (a 13-band filterbank, deliberately not an FFT). These are the few measurements a listener's complaint maps
- * onto directly and neither of those covers:
- *
- *   · **clicks** — the largest sample-to-sample jump, and how many jumps stand out from the signal's own
- *     texture. A click is a discontinuity, so it shows up in the first difference and nowhere else;
- *   · **clipping** — samples pinned at the ceiling;
- *   · **space** — inter-channel correlation and side energy, which is how "it sounds mono and dry" becomes a
- *     number rather than an impression;
- *   · **tail** — the level of the final milliseconds, which is how "the ending is cut off" becomes measurable.
- *
- * Everything here is deterministic (no clock, no randomness) and pure, so the same buffer always gives the same
- * numbers; the unit test pins each one against a synthetic signal whose answer is known by construction.
- */
-
-/** Largest absolute first difference across the channels, in dBFS. `-Infinity` for silence. */
 export function maxStepDb(channels: Float32Array[]): number {
   let max = 0;
   for (const channel of channels) {
@@ -35,13 +8,6 @@ export function maxStepDb(channels: Float32Array[]): number {
   }
   return max === 0 ? -Infinity : 20 * Math.log10(max);
 }
-
-/**
- * The absolute first differences of every channel, concatenated, in a contiguous typed array.
- *
- * Shared by the two median-based metrics below. A plain `number[]` of 2M+ boxed doubles costs both
- * allocation time and GC pressure; `Float64Array` keeps the whole working set in one unboxed buffer.
- */
 function collectSteps(channels: Float32Array[]): Float64Array | null {
   let total = 0;
   for (const channel of channels) total += Math.max(0, channel.length - 1);
@@ -53,14 +19,6 @@ function collectSteps(channels: Float32Array[]): Float64Array | null {
   }
   return steps;
 }
-
-/**
- * In-place quickselect (Floyd-style tri-median pivot, insertion sort under 32 wide).
- *
- * Returns the value that would sit at index `rank` of the sorted array — O(n) expected instead of
- * the O(n log n) full sort these call sites used to pay. Ordering ties never matter here: the rank
- * holds the same value whichever valid permutation is chosen.
- */
 function selectInPlace(s: Float64Array, rank: number): number {
   let lo = 0;
   let hi = s.length - 1;
@@ -119,28 +77,16 @@ function selectInPlace(s: Float64Array, rank: number): number {
   }
   return s[rank]!;
 }
-
-/** Median absolute first difference, in dBFS — the signal's own "normal" slew rate. */
 export function medianStepDb(channels: Float32Array[]): number {
   const steps = collectSteps(channels);
   if (!steps) return -Infinity;
   const middle = selectInPlace(steps, steps.length >> 1);
   return middle === 0 ? -Infinity : 20 * Math.log10(middle);
 }
-
-/**
- * How many sample-to-sample jumps exceed `factor` × the median jump.
- *
- * A discontinuous envelope edge is a *single* huge step, whereas dense high-frequency content has many large
- * ones, so the count separates "a click" from "a bright signal" — a distinction the raw maximum cannot make.
- *
- * The median and the outlier sweep now share one pass over the samples: the old pair re-derived every
- * first difference inside `stepOutlierCount` after `medianStepDb` had already built (and sorted) them.
- */
 export function stepOutlierCount(channels: Float32Array[], factor = 12): number {
   const steps = collectSteps(channels);
   if (!steps) return 0;
-  const middle = selectInPlace(steps.slice(), steps.length >> 1); // copy: select mutates
+  const middle = selectInPlace(steps.slice(), steps.length >> 1);
   if (middle === 0) return 0;
   const threshold = middle * factor;
   let count = 0;
@@ -149,8 +95,6 @@ export function stepOutlierCount(channels: Float32Array[], factor = 12): number 
   }
   return count;
 }
-
-/** Samples at or above the ceiling. */
 export function clippedSampleCount(channels: Float32Array[], ceiling = 0.999): number {
   let count = 0;
   for (const channel of channels) {
@@ -160,12 +104,6 @@ export function clippedSampleCount(channels: Float32Array[], ceiling = 0.999): n
   }
   return count;
 }
-
-/**
- * Pearson correlation between the two channels.
- *
- * `1` is identical (mono), `0` uncorrelated (wide), negative means the channels fight (a phase problem).
- */
 export function channelCorrelation(left: Float32Array, right: Float32Array): number {
   const n = Math.min(left.length, right.length);
   if (!n) return 1;
@@ -189,8 +127,6 @@ export function channelCorrelation(left: Float32Array, right: Float32Array): num
   if (sdL === 0 || sdR === 0) return 1;
   return covariance / (sdL * sdR);
 }
-
-/** Energy of the side signal relative to the mid signal, in dB. `-Infinity` means exactly mono. */
 export function sideToMidDb(channels: Float32Array[]): number {
   if (channels.length < 2) return -Infinity;
   const [left, right] = channels;
@@ -207,8 +143,6 @@ export function sideToMidDb(channels: Float32Array[]): number {
   if (mid === 0) return Infinity;
   return 10 * Math.log10(side / mid);
 }
-
-/** RMS of the final `ms` milliseconds, in dBFS. A truncated render ends loud; a natural one decays. */
 export function tailRmsDb(channels: Float32Array[], sampleRate: number, ms = 50): number {
   const window = Math.max(1, Math.round((ms / 1000) * sampleRate));
   let sum = 0;
@@ -223,8 +157,6 @@ export function tailRmsDb(channels: Float32Array[], sampleRate: number, ms = 50)
   if (!count || sum === 0) return -Infinity;
   return 10 * Math.log10(sum / count);
 }
-
-/** Peak of the final few milliseconds, in dBFS — the "was it cut mid-waveform" number. */
 export function finalPeakDb(channels: Float32Array[], sampleRate: number, ms = 5): number {
   const window = Math.max(1, Math.round((ms / 1000) * sampleRate));
   let peak = 0;
@@ -234,8 +166,6 @@ export function finalPeakDb(channels: Float32Array[], sampleRate: number, ms = 5
   }
   return peak === 0 ? -Infinity : 20 * Math.log10(peak);
 }
-
-/** Peak across the whole buffer, in dBFS. */
 export function samplePeakDb(channels: Float32Array[]): number {
   let peak = 0;
   for (const channel of channels) {
@@ -243,18 +173,9 @@ export function samplePeakDb(channels: Float32Array[]): number {
   }
   return peak === 0 ? -Infinity : 20 * Math.log10(peak);
 }
-
-/**
- * Envelope decay shape of the loudest event in the buffer.
- *
- * Returns the ratio between the time to fall 20 dB and the time to fall 40 dB, normalised so that a **perfect
- * exponential** is `0.5` (each 20 dB takes the same time). A ratio above 0.5 means the decay slows down (a
- * linear or gated release, or a tail that never resolves); below 0.5 means it accelerates.
- */
 export function decayShapeRatio(channels: Float32Array[], sampleRate: number): number | null {
   const mono = channels[0];
   if (!mono || mono.length === 0) return null;
-  // Find the loudest sample, then walk forward in 5 ms blocks.
   let peakIndex = 0;
   let peak = 0;
   for (let i = 0; i < mono.length; i += 1) {
@@ -278,32 +199,6 @@ export function decayShapeRatio(channels: Float32Array[], sampleRate: number): n
   if (t20 < 1 || t40 <= t20) return null;
   return t20 / t40;
 }
-
-/**
- * Click detector: an *isolated* discontinuity, not a waveform's own edges.
- *
- * Two false positives had to be designed out, both found by running this on real stems:
- *
- *   · **square/pulse waveforms.** A bit-crushed or pulse lead is flat between its edges, so its local median
- *     slew is ~0 and every edge looks like a discontinuity — one stem reported thousands of "clicks" that were
- *     simply the waveform. The fix is to look at *when* the outliers happen: a waveform's edges repeat at a
- *     stable rate, a click does not. Clusters whose spacing is regular and dense are the signal itself.
- *   · **near-silent stems.** A chord stem peaking 35 dB down is mostly the noise floor, whose samples deviate
- *     wildly from their neighbours in relative terms while being inaudible. Anything below the audibility gate
- *     (`minPeakDb`, default -40 dBFS) is not measured at all.
- *
- * What remains is what a listener would call a click: a short cluster of samples standing far above the local
- * texture, happening at irregular times.
- */
-/**
- * ⭐ **A small multiset kept in order, for the click detector's rolling window** (third evaluation, F07).
- *
- * Insertion and removal are binary search plus `splice`; the median is the middle element of the same multiset the original
- * code sorted, so the number this returns is the number that code returned — the difference is that a step now costs one
- * removal and one insertion instead of collecting and sorting ~55 values.
- *
- * `remove` deletes **one** copy, which is what a multiset needs: the window legitimately holds the same difference twice.
- */
 class OrderedWindow {
   private values: Float32Array;
   private count = 0;
@@ -353,7 +248,6 @@ class OrderedWindow {
     return this.count;
   }
 }
-
 export function clickAnalysis(
   channels: Float32Array[],
   sampleRate: number,
@@ -366,7 +260,6 @@ export function clickAnalysis(
   if (!Number.isFinite(peakDb) || peakDb < minPeakDb) {
     return { count: 0, worstDb: null, worstIndex: null, skippedQuiet: true };
   }
-
   const halfWindow = Math.max(4, Math.round(sampleRate * 0.0025));
   const stride = 4;
   const maxWinCap = ((halfWindow * 2) >> 2) + 8;
@@ -380,12 +273,7 @@ export function clickAnalysis(
     const stepsLen = Math.max(0, chLen - 1);
     const steps = new Float32Array(stepsLen);
     for (let i = 1; i < chLen; i += 1) steps[i - 1] = Math.abs(channel[i]! - channel[i - 1]!);
-    const windows = [
-      new OrderedWindow(maxWinCap),
-      new OrderedWindow(maxWinCap),
-      new OrderedWindow(maxWinCap),
-      new OrderedWindow(maxWinCap),
-    ];
+    const windows = [new OrderedWindow(maxWinCap), new OrderedWindow(maxWinCap), new OrderedWindow(maxWinCap), new OrderedWindow(maxWinCap)];
     const prevFrom = new Int32Array([-1, -1, -1, -1]);
     const prevTo = new Int32Array([-1, -1, -1, -1]);
     for (let i = 1; i < chLen - 1; i += 1) {
@@ -425,7 +313,6 @@ export function clickAnalysis(
     }
     outlierIndices.push(indices);
   }
-
   let count = 0;
   for (const indices of outlierIndices) {
     if (!indices.length) continue;
@@ -450,14 +337,6 @@ export function clickAnalysis(
   const worstDb = worstRatio >= 0 ? 20 * Math.log10(worstRatio) : null;
   return { count, worstDb, worstIndex, skippedQuiet: false };
 }
-
-/**
- * Onset times of the loudest transient, in milliseconds — the measure of whether swing reached the audio.
- *
- * Onsets are found on the *envelope* (a 1 ms rectified moving average) crossing a threshold after a quiet gap,
- * which is what a drum hit looks like from the outside. The caller compares the intervals against the grid the
- * pattern claims to be playing, so "swing is declared" and "swing is audible" stop being the same statement.
- */
 export function onsetTimesMs(channels: Float32Array[], sampleRate: number, options: { thresholdDb?: number } = {}): number[] {
   const mono = channels[0];
   if (!mono || !mono.length) return [];

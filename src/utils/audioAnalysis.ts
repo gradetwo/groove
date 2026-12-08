@@ -1,15 +1,3 @@
-/**
- * Acoustic & DSP Analysis Utilities (P6-05)
- *
- * Provides high-performance, unit-testable mathematical functions for:
- * 1. Pearson Phase Correlation Coefficient (-1.0 to +1.0)
- * 2. Mid/Side Stereo Width & Balance calculation
- * 3. Logarithmic frequency-to-coordinate mapping (20Hz - 20kHz)
- * 4. Frequency-to-Musical-Note pitch detection
- * 5. Audio frequency bands taxonomy
- * 6. Oscilloscope zero-crossing synchronization
- */
-
 export interface FrequencyBandInfo {
   bandId: string;
   nameZh: string;
@@ -22,7 +10,6 @@ export interface FrequencyBandInfo {
   descriptionZh: string;
   descriptionEn: string;
 }
-
 export const FREQUENCY_BANDS: FrequencyBandInfo[] = [
   {
     bandId: "sub_bass",
@@ -109,117 +96,66 @@ export const FREQUENCY_BANDS: FrequencyBandInfo[] = [
     descriptionEn: "Hi-hat sizzle, reverb tail sheen and wide acoustic breath; brings modern sparkle and open air.",
   },
 ];
-
-/**
- * Calculates Pearson Phase Correlation Coefficient between Left and Right channels:
- * r = Sum(L * R) / sqrt(Sum(L^2) * Sum(R^2))
- * Returns value in range [-1.0, 1.0].
- * - +1.0: Pure Mono (completely in-phase)
- * - 0.0: Uncorrelated stereo
- * - -1.0: Out of phase (180 deg anti-phase, complete mono cancellation!)
- */
 export function calculatePhaseCorrelation(
   leftData: Float32Array | Uint8Array,
   rightData: Float32Array | Uint8Array
 ): number {
   const len = Math.min(leftData.length, rightData.length);
   if (len === 0) return 1.0;
-
   let sumLR = 0;
   let sumL2 = 0;
   let sumR2 = 0;
-
   const isByteL = leftData instanceof Uint8Array;
   const isByteR = rightData instanceof Uint8Array;
-
   for (let i = 0; i < len; i++) {
     const l = isByteL ? (leftData[i] - 128) / 128 : leftData[i];
     const r = isByteR ? (rightData[i] - 128) / 128 : rightData[i];
-
     sumLR += l * r;
     sumL2 += l * l;
     sumR2 += r * r;
   }
-
   const denominator = Math.sqrt(sumL2 * sumR2);
   if (denominator < 1e-6) {
     return 1.0;
   }
-
   const r = sumLR / denominator;
   return Math.max(-1.0, Math.min(1.0, r));
 }
-
-/**
- * Calculates Stereo Mid/Side Width and Balance:
- * Mid = (L + R) / sqrt(2)
- * Side = (L - R) / sqrt(2)
- * Stereo Width = Side_RMS / (Mid_RMS + Side_RMS) * 100%
- */
 export function calculateStereoWidth(
   leftData: Float32Array | Uint8Array,
   rightData: Float32Array | Uint8Array
-): {
-  width: number;       // 0 (pure mono) to 100% (pure side)
-  balance: number;     // -1 (full left) to +1 (full right)
-  rmsL: number;
-  rmsR: number;
-  midRms: number;
-  sideRms: number;
-} {
+): { width: number; balance: number; rmsL: number; rmsR: number; midRms: number; sideRms: number; } {
   const len = Math.min(leftData.length, rightData.length);
   if (len === 0) {
     return { width: 0, balance: 0, rmsL: 0, rmsR: 0, midRms: 0, sideRms: 0 };
   }
-
   const isByteL = leftData instanceof Uint8Array;
   const isByteR = rightData instanceof Uint8Array;
-
   let sumL2 = 0;
   let sumR2 = 0;
   let sumMid2 = 0;
   let sumSide2 = 0;
-
   const sqrt2 = Math.SQRT2;
-
   for (let i = 0; i < len; i++) {
     const l = isByteL ? (leftData[i] - 128) / 128 : leftData[i];
     const r = isByteR ? (rightData[i] - 128) / 128 : rightData[i];
-
     sumL2 += l * l;
     sumR2 += r * r;
-
     const mid = (l + r) / sqrt2;
     const side = (l - r) / sqrt2;
-
     sumMid2 += mid * mid;
     sumSide2 += side * side;
   }
-
   const rmsL = Math.sqrt(sumL2 / len);
   const rmsR = Math.sqrt(sumR2 / len);
   const midRms = Math.sqrt(sumMid2 / len);
   const sideRms = Math.sqrt(sumSide2 / len);
-
   const total = midRms + sideRms;
   const width = total > 1e-5 ? (sideRms / total) * 100 : 0;
-
   const totalLR = rmsL + rmsR;
   const balance = totalLR > 1e-5 ? (rmsR - rmsL) / totalLR : 0;
-
-  return {
-    width: Math.round(width * 10) / 10,
-    balance: Math.round(balance * 100) / 100,
-    rmsL,
-    rmsR,
-    midRms,
-    sideRms,
-  };
+  return { width: Math.round(width * 10) / 10, balance: Math.round(balance * 100) / 100, rmsL, rmsR, midRms, sideRms };
 }
-
-/**
- * Logarithmic mapping from frequency (Hz) to screen X coordinate (pixels)
- */
 export function frequencyToX(
   freq: number,
   minFreq = 20,
@@ -232,10 +168,6 @@ export function frequencyToX(
   const fraction = (Math.log10(clamped) - logMin) / (logMax - logMin);
   return fraction * width;
 }
-
-/**
- * Inverse mapping from screen X coordinate to frequency (Hz)
- */
 export function xToFrequency(
   x: number,
   minFreq = 20,
@@ -248,44 +180,21 @@ export function xToFrequency(
   const logFreq = logMin + fraction * (logMax - logMin);
   return Math.pow(10, logFreq);
 }
-
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-
-/**
- * Converts frequency in Hz to musical note name, octave, and cents deviation
- * Based on standard equal temperament A4 = 440Hz
- */
-export function frequencyToNoteName(freq: number): {
-  note: string;
-  octave: number;
-  cents: number;
-  fullNote: string;
-} {
+export function frequencyToNoteName(freq: number): { note: string; octave: number; cents: number; fullNote: string; } {
   if (freq <= 0 || isNaN(freq)) {
     return { note: "-", octave: 0, cents: 0, fullNote: "-" };
   }
-
   const midiExact = 69 + 12 * (Math.log(freq / 440) / Math.LN2);
   const midiRounded = Math.round(midiExact);
   const cents = Math.round((midiExact - midiRounded) * 100);
-
   const noteIdx = ((midiRounded % 12) + 12) % 12;
   const octave = Math.floor(midiRounded / 12) - 1;
   const note = NOTE_NAMES[noteIdx];
   const centsSign = cents > 0 ? `+${cents}¢` : cents < 0 ? `${cents}¢` : "0¢";
   const fullNote = `${note}${octave} (${centsSign})`;
-
-  return {
-    note,
-    octave,
-    cents,
-    fullNote,
-  };
+  return { note, octave, cents, fullNote };
 }
-
-/**
- * Identifies which frequency band a given frequency falls into
- */
 export function getFrequencyBandInfo(freq: number): FrequencyBandInfo {
   for (const band of FREQUENCY_BANDS) {
     if (freq >= band.minFreq && freq <= band.maxFreq) {
@@ -297,27 +206,18 @@ export function getFrequencyBandInfo(freq: number): FrequencyBandInfo {
   }
   return FREQUENCY_BANDS[FREQUENCY_BANDS.length - 1];
 }
-
-/**
- * Finds the index of the first upward zero-crossing in a time-domain buffer
- * Used for rock-steady oscilloscope waveform synchronization
- */
 export function findZeroCrossing(buffer: Float32Array | Uint8Array): number {
   const len = buffer.length;
   if (len < 2) return 0;
-
   const isByte = buffer instanceof Uint8Array;
   const threshold = isByte ? 128 : 0;
   const searchLimit = Math.min(len - 1, 256);
-
   for (let i = 1; i < searchLimit; i++) {
     const prev = buffer[i - 1];
     const curr = buffer[i];
-
     if (prev <= threshold && curr > threshold) {
       return i;
     }
   }
-
   return 0;
 }

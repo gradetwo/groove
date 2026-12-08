@@ -1,43 +1,19 @@
 import React, { useState } from "react";
-import {
-  Activity,
-  Layers,
-  Compass,
-  Radio,
-  Snowflake,
-  Play,
-  Palette,
-  Maximize2,
-  Minimize2,
-  Power,
-  X,
-} from "lucide-react";
+import { Activity, Layers, Compass, Radio, Snowflake, Play, Palette, Maximize2, Minimize2, Power, X } from "lucide-react";
 import { WaterfallSpectrogram, SpectrogramTheme } from "./WaterfallSpectrogram";
 import { LissajousPhaseScope } from "./LissajousPhaseScope";
 import { OscilloscopeWaveform } from "./OscilloscopeWaveform";
 import { TestSignalType } from "../../audio/AnalyzerSignalGenerator";
 import { useLanguage } from "../../i18n/LanguageContext";
-
 export type AnalyzerViewMode = "split" | "spectrogram" | "lissajous" | "oscilloscope";
-
-export interface AnalyzerSignalOption {
-  type: TestSignalType;
-  label: string;
-}
-
+export interface AnalyzerSignalOption { type: TestSignalType; label: string; }
 export interface AnalyzerSignalGeneratorControl {
-  /** Whether the built-in generator is currently sounding. */
   enabled: boolean;
-  /** Currently chosen built-in signal (drives the dropdown value). */
   selected: TestSignalType;
-  /** Localised labels for the built-in signal list. */
   options: ReadonlyArray<AnalyzerSignalOption>;
-  /** Power toggle: starts the selected signal, or stops the generator. */
   onToggle: () => void;
-  /** Switch signal while the generator keeps playing. */
   onSelect: (type: TestSignalType) => void;
 }
-
 export interface MasterAnalyzerSuiteProps {
   analyser: AnalyserNode | null;
   analyserL?: AnalyserNode | null;
@@ -46,13 +22,8 @@ export interface MasterAnalyzerSuiteProps {
   onClose?: () => void;
   className?: string;
   defaultMode?: AnalyzerViewMode;
-  /**
-   * Optional instrument-level built-in signal generator control. When omitted
-   * (e.g. the studio dock) the instrument renders exactly as before.
-   */
   signalGenerator?: AnalyzerSignalGeneratorControl;
 }
-
 export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
   analyser,
   analyserL = null,
@@ -69,7 +40,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
   const [isFrozen, setIsFrozen] = useState<boolean>(false);
   const [showPeaks, setShowPeaks] = useState<boolean>(true);
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
-
   return (
     <div
       className={`flex flex-col bg-[#0b0d13] border border-line rounded-2xl overflow-hidden shadow-2xl transition-all ${
@@ -85,11 +55,8 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
           <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-accent/15 border border-accent/30 text-accent font-['JetBrains_Mono'] font-bold text-xs">
             <Activity className="w-3.5 h-3.5" />
             <span>{t("analyzer_suite_badge")}</span>
-            <span className="text-[10px] text-text-sub font-normal hidden md:inline">
-              P6-05 · 60 FPS
-            </span>
+            <span className="text-[10px] text-text-sub font-normal hidden md:inline"> P6-05 · 60 FPS </span>
           </div>
-
           {/* View Mode Buttons */}
           <div className="flex items-center bg-panel2 p-0.5 rounded-lg border border-line">
             <button
@@ -105,7 +72,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
               <Layers className="w-3 h-3" />
               <span className="hidden sm:inline">{t("analyzer_suite_split")}</span>
             </button>
-
             <button
               type="button"
               onClick={() => setViewMode("spectrogram")}
@@ -119,7 +85,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
               <Radio className="w-3 h-3" />
               <span>{t("analyzer_suite_spectrogram")}</span>
             </button>
-
             <button
               type="button"
               onClick={() => setViewMode("lissajous")}
@@ -133,7 +98,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
               <Compass className="w-3 h-3" />
               <span>{t("analyzer_suite_lissajous")}</span>
             </button>
-
             <button
               type="button"
               onClick={() => setViewMode("oscilloscope")}
@@ -149,7 +113,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
             </button>
           </div>
         </div>
-
         {/* Right: Theme Selector, Freeze, Peak toggle, Maximize, Close */}
         <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Theme Switcher */}
@@ -177,7 +140,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
               </button>
             ))}
           </div>
-
           {/* Freeze Frame Button */}
           <button
             type="button"
@@ -192,7 +154,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
             <Snowflake className="w-3 h-3" />
             <span className="hidden md:inline">{isFrozen ? t("analyzer_frozen") : t("analyzer_freeze")}</span>
           </button>
-
           {/* Peak Hold Switch */}
           <button
             type="button"
@@ -206,7 +167,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
           >
             PEAK
           </button>
-
           {/* Maximize Toggle */}
           <button
             type="button"
@@ -216,7 +176,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
           >
             {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
-
           {/* Close Button */}
           {onClose && (
             <button
@@ -230,13 +189,9 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
           )}
         </div>
       </div>
-
       {/* Instrument-level built-in signal generator control (Analyzer page only) */}
       {signalGenerator && (
-        <div
-          data-testid="analyzer-signal-generator-control"
-          className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 bg-[#0d0f16] border-b border-line"
-        >
+        <div data-testid="analyzer-signal-generator-control" className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 bg-[#0d0f16] border-b border-line">
           <button
             type="button"
             onClick={signalGenerator.onToggle}
@@ -252,7 +207,6 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
             <Power className="w-3.5 h-3.5" />
             <span>{t("analyzer_suite_signal_label")}</span>
           </button>
-
           <select
             aria-label={t("analyzer_suite_signal_select")}
             value={signalGenerator.selected}
@@ -261,74 +215,35 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
             className="h-11 sm:h-9 min-w-0 max-w-full flex-1 sm:flex-none sm:w-56 rounded-lg bg-panel2 border border-line px-2 text-xs font-['JetBrains_Mono'] text-text focus:outline-none focus:border-accent disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {signalGenerator.options.map((option) => (
-              <option key={option.type} value={option.type}>
-                {option.label}
-              </option>
+              <option key={option.type} value={option.type}>{option.label}</option>
             ))}
           </select>
         </div>
       )}
-
       {/* Main Analysis Display Viewport */}
       <div className="p-3 sm:p-4">
         {viewMode === "split" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
             {/* Waterfall Spectrogram (Left 7-8 cols) */}
             <div className="lg:col-span-8 flex flex-col">
-              <WaterfallSpectrogram
-                analyser={analyser}
-                isPlaying={isPlaying}
-                theme={theme}
-                isFrozen={isFrozen}
-                showPeaks={showPeaks}
-                isZh={isZh}
-              />
+              <WaterfallSpectrogram analyser={analyser} isPlaying={isPlaying} theme={theme} isFrozen={isFrozen} showPeaks={showPeaks} isZh={isZh} />
             </div>
-
             {/* Lissajous Phase Scope (Right 4-5 cols) */}
             <div className="lg:col-span-4 flex flex-col">
-              <LissajousPhaseScope
-                analyserL={analyserL}
-                analyserR={analyserR}
-                isPlaying={isPlaying}
-                theme={theme}
-                isZh={isZh}
-              />
+              <LissajousPhaseScope analyserL={analyserL} analyserR={analyserR} isPlaying={isPlaying} theme={theme} isZh={isZh} />
             </div>
           </div>
         )}
-
         {viewMode === "spectrogram" && (
-          <WaterfallSpectrogram
-            analyser={analyser}
-            isPlaying={isPlaying}
-            theme={theme}
-            isFrozen={isFrozen}
-            showPeaks={showPeaks}
-            isZh={isZh}
-          />
+          <WaterfallSpectrogram analyser={analyser} isPlaying={isPlaying} theme={theme} isFrozen={isFrozen} showPeaks={showPeaks} isZh={isZh} />
         )}
-
         {viewMode === "lissajous" && (
           <div className="max-w-xl mx-auto w-full">
-            <LissajousPhaseScope
-              analyserL={analyserL}
-              analyserR={analyserR}
-              isPlaying={isPlaying}
-              theme={theme}
-              isZh={isZh}
-            />
+            <LissajousPhaseScope analyserL={analyserL} analyserR={analyserR} isPlaying={isPlaying} theme={theme} isZh={isZh} />
           </div>
         )}
-
         {viewMode === "oscilloscope" && (
-          <OscilloscopeWaveform
-            analyserL={analyserL}
-            analyserR={analyserR}
-            isPlaying={isPlaying}
-            theme={theme}
-            isZh={isZh}
-          />
+          <OscilloscopeWaveform analyserL={analyserL} analyserR={analyserR} isPlaying={isPlaying} theme={theme} isZh={isZh} />
         )}
       </div>
     </div>

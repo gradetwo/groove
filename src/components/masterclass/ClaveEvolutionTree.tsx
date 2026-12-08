@@ -3,27 +3,24 @@ import { MasterclassAudioEngine, TapAccuracyResult } from "../../audio/Mastercla
 import {Play, GitBranch, ArrowRight, Zap, Volume2, Sparkles, Award} from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { MasterclassTransport } from "./MasterclassTransport";
-
 interface ClaveEvolutionTreeProps {
   engine: MasterclassAudioEngine;
   bpm: number;
   onBpmChange: (bpm: number) => void;
   onTapResult?: (result: TapAccuracyResult) => void;
 }
-
 interface ClaveVariant {
   id: string;
   nameZh: string;
   nameEn: string;
   region: string;
   timeFeel: string;
-  steps: number[]; // 16 steps (or 12 for west african)
+  steps: number[];
   sound: "clave" | "bell";
   highlightStrokeIndex?: number;
   notesZh: string;
   notesEn: string;
 }
-
 const CLAVE_VARIANTS: ClaveVariant[] = [
   {
     id: "west_african_bell",
@@ -31,7 +28,6 @@ const CLAVE_VARIANTS: ClaveVariant[] = [
     nameEn: "West African 12/8 Bell",
     region: "加纳 / 尼日利亚",
     timeFeel: "12/8 复三连音",
-    // Normalized to 12 steps, padded or mapped to 16 for visual alignment
     steps: [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0],
     sound: "bell",
     notesZh: "古老口传母题，12 拍圆环划分 7 记钟声 (2+2+1+2+2+2+1)",
@@ -73,7 +69,6 @@ const CLAVE_VARIANTS: ClaveVariant[] = [
     notesEn: "Final stroke anticipates to the offbeat, creating floating breezy Brazilian lift",
   },
 ];
-
 export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
   engine,
   bpm,
@@ -86,12 +81,9 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
   const [currentStep, setCurrentStep] = useState<number | null>(null);
   const [lastTapResult, setLastTapResult] = useState<TapAccuracyResult | null>(null);
   const [streak, setStreak] = useState(0);
-
   const timerRef = useRef<number | null>(null);
   const stepIndexRef = useRef(0);
-
   const selectedVariant = CLAVE_VARIANTS.find((v) => v.id === selectedVariantId) || CLAVE_VARIANTS[1];
-
   const handleTogglePlay = useCallback(() => {
     if (isPlaying) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -102,22 +94,17 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
       setIsPlaying(true);
       stepIndexRef.current = 0;
       const stepDurationMs = ((60 / bpm) / 4) * 1000;
-
       timerRef.current = window.setInterval(() => {
         const step = stepIndexRef.current;
         setCurrentStep(step);
-
         if (selectedVariant.steps[step]) {
           engine.triggerSound(selectedVariant.sound, undefined, 0.95);
           engine.registerPulseTimestamp(engine.getCurrentTime());
         }
-
         stepIndexRef.current = (stepIndexRef.current + 1) % 16;
       }, stepDurationMs);
     }
   }, [isPlaying, bpm, selectedVariant, engine]);
-
-  // Handle tempo or variant changes during playback
   useEffect(() => {
     if (isPlaying) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -125,12 +112,10 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
       timerRef.current = window.setInterval(() => {
         const step = stepIndexRef.current;
         setCurrentStep(step);
-
         if (selectedVariant.steps[step]) {
           engine.triggerSound(selectedVariant.sound, undefined, 0.95);
           engine.registerPulseTimestamp(engine.getCurrentTime());
         }
-
         stepIndexRef.current = (stepIndexRef.current + 1) % 16;
       }, stepDurationMs);
     }
@@ -138,8 +123,6 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [isPlaying, bpm, selectedVariant, engine]);
-
-  // Tap check
   const handleTap = useCallback(() => {
     const result = engine.evaluateTap();
     setLastTapResult(result);
@@ -150,16 +133,13 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
     }
     if (onTapResult) onTapResult(result);
   }, [engine, onTapResult]);
-
   return (
     <div className="space-y-6">
       {/* Top Bar: Selector & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-panel2 p-3.5 rounded-2xl border border-line">
         <div className="flex items-center gap-2">
           <GitBranch className="w-4 h-4 text-accent" />
-          <span className="text-xs font-mono font-semibold text-text-sub uppercase">
-            {isZh ? "选择演化分支" : "Select Branch"}:
-          </span>
+          <span className="text-xs font-mono font-semibold text-text-sub uppercase">{isZh ? "选择演化分支" : "Select Branch"}: </span>
           {CLAVE_VARIANTS.map((v) => (
             <button
               key={v.id}
@@ -174,36 +154,20 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
             </button>
           ))}
         </div>
-
         <div className="flex items-center gap-3">
-          <MasterclassTransport
-            bpm={bpm}
-            min={70}
-            max={160}
-            onBpmChange={onBpmChange}
-            isPlaying={isPlaying}
-            onTogglePlay={handleTogglePlay}
-            stopLabel={isZh ? "停止" : "Stop"}
-            playLabel={isZh ? "试听 Clave" : "Play Clave"}
-          />
+          <MasterclassTransport bpm={bpm} min={70} max={160} onBpmChange={onBpmChange} isPlaying={isPlaying} onTogglePlay={handleTogglePlay} stopLabel={isZh ? "停止" : "Stop"} playLabel={isZh ? "试听 Clave" : "Play Clave"} />
         </div>
       </div>
-
       {/* Evolution Tree Comparative Matrix */}
       <div className="p-6 rounded-3xl bg-[#0b0c10] border border-line space-y-6 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-4">
           <div>
             <h4 className="text-base font-bold text-text flex items-center gap-2">
               <span>{isZh ? selectedVariant.nameZh : selectedVariant.nameEn}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-mono">
-                {selectedVariant.region}
-              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-mono">{selectedVariant.region}</span>
             </h4>
-            <p className="text-xs text-text-sub mt-1">
-              {isZh ? selectedVariant.notesZh : selectedVariant.notesEn}
-            </p>
+            <p className="text-xs text-text-sub mt-1">{isZh ? selectedVariant.notesZh : selectedVariant.notesEn}</p>
           </div>
-
           <button
             onClick={handleTap}
             disabled={!isPlaying}
@@ -218,7 +182,6 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
             {streak > 0 && <span className="text-emerald-400 font-bold">({streak}x)</span>}
           </button>
         </div>
-
         {/* 16-step Matrix Comparison Grid for All 4 Variants */}
         <div className="space-y-4">
           <div className="flex items-center justify-between text-[11px] font-mono text-text-dim px-2">
@@ -240,7 +203,6 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
               ))}
             </div>
           </div>
-
           {CLAVE_VARIANTS.map((variant) => {
             const isSelected = variant.id === selectedVariantId;
             return (
@@ -257,19 +219,15 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
                 <div className="w-48 shrink-0">
                   <div className="text-xs font-bold text-text flex items-center gap-1.5">
                     {isSelected && <span className="w-2 h-2 rounded-full bg-accent shadow-[0_0_8px_#f5b73d]" />}
-                    <span className={isSelected ? "text-accent" : "text-text"}>
-                      {isZh ? variant.nameZh.split(" ")[0] : variant.nameEn}
-                    </span>
+                    <span className={isSelected ? "text-accent" : "text-text"}>{isZh ? variant.nameZh.split(" ")[0] : variant.nameEn}</span>
                   </div>
                   <div className="text-[10px] font-mono text-text-dim">{variant.timeFeel}</div>
                 </div>
-
                 {/* 16-step visual blocks */}
                 <div className="flex-1 grid grid-cols-16 gap-1.5">
                   {variant.steps.map((hit, stepIdx) => {
                     const isStepActive = isSelected && currentStep === stepIdx;
                     const isStrokeHighlight = variant.highlightStrokeIndex === stepIdx;
-
                     return (
                       <div
                         key={stepIdx}
@@ -298,7 +256,6 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
             );
           })}
         </div>
-
         {/* Son vs Rumba Micro-Displacement Callout Card */}
         <div className="p-4 rounded-2xl bg-accent/5 border border-accent/20 flex flex-col sm:flex-row items-center gap-4 text-xs">
           <div className="p-2.5 rounded-xl bg-accent/15 text-accent shrink-0">
@@ -307,9 +264,7 @@ export const ClaveEvolutionTree: React.FC<ClaveEvolutionTreeProps> = ({
           <div className="space-y-1 text-text-sub">
             <div className="font-bold text-text flex items-center gap-2">
               <span>{isZh ? "声学解密：Son 与 Rumba 的「半拍之跃」" : "Acoustic Shift: Son vs Rumba Half-Beat Lift"}</span>
-              <span className="text-[10px] font-mono text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/30">
-                Step 6 → Step 7
-              </span>
+              <span className="text-[10px] font-mono text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/30"> Step 6 → Step 7 </span>
             </div>
             <p className="leading-relaxed">
               {isZh

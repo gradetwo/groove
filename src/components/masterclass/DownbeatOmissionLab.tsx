@@ -3,14 +3,12 @@ import { MasterclassAudioEngine, TapAccuracyResult } from "../../audio/Mastercla
 import {Zap, Volume2, Sparkles, Activity, ShieldAlert} from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { MasterclassTransport } from "./MasterclassTransport";
-
 interface DownbeatOmissionLabProps {
   engine: MasterclassAudioEngine;
   bpm: number;
   onBpmChange: (bpm: number) => void;
   onTapResult?: (result: TapAccuracyResult) => void;
 }
-
 interface DownbeatPreset {
   id: string;
   nameZh: string;
@@ -19,11 +17,10 @@ interface DownbeatPreset {
   kickSteps: number[];
   snareSteps: number[];
   hatSteps: number[];
-  gravityBeats: [number, number, number, number]; // Gravity curve per beat 1, 2, 3, 4
+  gravityBeats: [number, number, number, number];
   explanationZh: string;
   explanationEn: string;
 }
-
 const DOWNBEAT_PRESETS: DownbeatPreset[] = [
   {
     id: "tony_allen_afrobeat",
@@ -62,7 +59,6 @@ const DOWNBEAT_PRESETS: DownbeatPreset[] = [
     explanationEn: "Comparison baseline: all voices anchor heavily on 'The One' (beat 1), releasing relaxed syncopation after.",
   },
 ];
-
 export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
   engine,
   bpm,
@@ -75,12 +71,9 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
   const [currentStep, setCurrentStep] = useState<number | null>(null);
   const [lastTapResult, setLastTapResult] = useState<TapAccuracyResult | null>(null);
   const [streak, setStreak] = useState(0);
-
   const timerRef = useRef<number | null>(null);
   const stepIndexRef = useRef(0);
-
   const preset = DOWNBEAT_PRESETS.find((p) => p.id === selectedPresetId) || DOWNBEAT_PRESETS[0];
-
   const handleTogglePlay = useCallback(() => {
     if (isPlaying) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -91,11 +84,9 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
       setIsPlaying(true);
       stepIndexRef.current = 0;
       const stepDurationMs = ((60 / bpm) / 4) * 1000;
-
       timerRef.current = window.setInterval(() => {
         const step = stepIndexRef.current;
         setCurrentStep(step);
-
         if (preset.kickSteps[step]) {
           engine.triggerSound("kick", undefined, 0.95);
         }
@@ -105,18 +96,13 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
         if (preset.hatSteps[step]) {
           engine.triggerSound("hihat", undefined, 0.6);
         }
-
-        // Register pulse timestamp for tap check on primary accent steps
         if (preset.kickSteps[step] || preset.snareSteps[step]) {
           engine.registerPulseTimestamp(engine.getCurrentTime());
         }
-
         stepIndexRef.current = (stepIndexRef.current + 1) % 16;
       }, stepDurationMs);
     }
   }, [isPlaying, bpm, preset, engine]);
-
-  // Handle live tempo or preset changes
   useEffect(() => {
     if (isPlaying) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -124,15 +110,12 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
       timerRef.current = window.setInterval(() => {
         const step = stepIndexRef.current;
         setCurrentStep(step);
-
         if (preset.kickSteps[step]) engine.triggerSound("kick", undefined, 0.95);
         if (preset.snareSteps[step]) engine.triggerSound("snare", undefined, 0.85);
         if (preset.hatSteps[step]) engine.triggerSound("hihat", undefined, 0.6);
-
         if (preset.kickSteps[step] || preset.snareSteps[step]) {
           engine.registerPulseTimestamp(engine.getCurrentTime());
         }
-
         stepIndexRef.current = (stepIndexRef.current + 1) % 16;
       }, stepDurationMs);
     }
@@ -140,8 +123,6 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [isPlaying, bpm, preset, engine]);
-
-  // Tap evaluation
   const handleTap = useCallback(() => {
     const result = engine.evaluateTap();
     setLastTapResult(result);
@@ -152,18 +133,14 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
     }
     if (onTapResult) onTapResult(result);
   }, [engine, onTapResult]);
-
   const activeBeat = currentStep !== null ? Math.floor(currentStep / 4) : null;
-
   return (
     <div className="space-y-6">
       {/* Top Bar: Selector & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-panel2 p-3.5 rounded-2xl border border-line">
         <div className="flex items-center gap-2">
           <Activity className="w-4 h-4 text-accent" />
-          <span className="text-xs font-mono font-semibold text-text-sub uppercase">
-            {t("downbeat_mode_label")}:
-          </span>
+          <span className="text-xs font-mono font-semibold text-text-sub uppercase">{t("downbeat_mode_label")}: </span>
           {DOWNBEAT_PRESETS.map((p) => (
             <button
               key={p.id}
@@ -178,36 +155,20 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
             </button>
           ))}
         </div>
-
         <div className="flex items-center gap-3">
-          <MasterclassTransport
-            bpm={bpm}
-            min={70}
-            max={140}
-            onBpmChange={onBpmChange}
-            isPlaying={isPlaying}
-            onTogglePlay={handleTogglePlay}
-            stopLabel={t("downbeat_stop")}
-            playLabel={t("downbeat_play")}
-          />
+          <MasterclassTransport bpm={bpm} min={70} max={140} onBpmChange={onBpmChange} isPlaying={isPlaying} onTogglePlay={handleTogglePlay} stopLabel={t("downbeat_stop")} playLabel={t("downbeat_play")} />
         </div>
       </div>
-
       {/* Metric Gravity Curve & Drum Strips */}
       <div className="p-6 rounded-3xl bg-[#0b0c10] border border-line space-y-6 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-4">
           <div>
             <h4 className="text-base font-bold text-text flex items-center gap-2">
               <span>{isZh ? preset.nameZh : preset.nameEn}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-mono">
-                {preset.origin}
-              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-mono">{preset.origin}</span>
             </h4>
-            <p className="text-xs text-text-sub mt-1">
-              {isZh ? preset.explanationZh : preset.explanationEn}
-            </p>
+            <p className="text-xs text-text-sub mt-1">{isZh ? preset.explanationZh : preset.explanationEn}</p>
           </div>
-
           <button
             onClick={handleTap}
             disabled={!isPlaying}
@@ -222,20 +183,17 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
             {streak > 0 && <span className="text-emerald-400 font-bold">({streak}x)</span>}
           </button>
         </div>
-
         {/* Dynamic Metric Gravity Curve (4 Beats) */}
         <div>
           <div className="flex items-center justify-between text-xs font-mono text-text-dim mb-2">
             <span>{t("downbeat_curve_title")}</span>
             <span>{t("downbeat_curve_subtitle")}</span>
           </div>
-
           <div className="grid grid-cols-4 gap-3">
             {[0, 1, 2, 3].map((bIdx) => {
               const gravity = preset.gravityBeats[bIdx];
               const isCurrentBeat = activeBeat === bIdx;
               const isBeat1 = bIdx === 0;
-
               return (
                 <div
                   key={bIdx}
@@ -252,7 +210,6 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
                     </span>
                     <span className="text-[10px] text-text-dim">{gravity}%</span>
                   </div>
-
                   {/* Energy bar visualizer */}
                   <div className="h-20 w-full flex items-end bg-[#0f1118] rounded-xl p-1 mt-3 relative overflow-hidden">
                     <div
@@ -266,7 +223,6 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
                       style={{ height: `${Math.max(8, gravity)}%` }}
                     />
                   </div>
-
                   <div className="mt-2 text-[10px] font-mono text-center text-text-dim">
                     {isBeat1 && gravity < 20
                       ? t("downbeat_omitted_rest")
@@ -279,7 +235,6 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
             })}
           </div>
         </div>
-
         {/* 16-step Drum Track Strips */}
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between text-[11px] font-mono text-text-dim px-2">
@@ -301,7 +256,6 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
               ))}
             </div>
           </div>
-
           {/* Kick Track */}
           <div className="flex items-center gap-3">
             <div className="w-24 text-xs font-mono font-bold text-rose-400">KICK</div>
@@ -329,7 +283,6 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
               })}
             </div>
           </div>
-
           {/* Snare Track */}
           <div className="flex items-center gap-3">
             <div className="w-24 text-xs font-mono font-bold text-amber-400">SNARE</div>
@@ -357,7 +310,6 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
               })}
             </div>
           </div>
-
           {/* Hi-Hat Track */}
           <div className="flex items-center gap-3">
             <div className="w-24 text-xs font-mono font-bold text-[#45e0c9]">HI-HAT</div>

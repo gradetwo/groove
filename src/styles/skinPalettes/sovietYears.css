@@ -1,15 +1,3 @@
-/**
- * Skin palette source: "sovietYears" — 苏联年代 (the Soviet-era paper look).
- *
- * **A source, not a stylesheet.** Nothing imports this file, so no selector here ever ships to a
- * browser: it is the one place the skin's values are written, and `scripts/desktop_skins.mjs` reads
- * it (`npm run skins:gen` writes, `npm run check:skins` verifies) to derive the desktop's `--d-*`
- * palette. See `minimal.css` for why the palette moved out of the deleted phone shell.
- *
- * A light skin: printed-paper ground, black ink, a red accent. The faint two-axis ruling is the
- * paper's own texture and is part of the palette block because the generator copies the ground
- * paint as well as the tokens.
- */
 :root[data-skin="sovietYears"] {
   --m-bg: #f4f1e1;
   --m-card: #ece7d6;

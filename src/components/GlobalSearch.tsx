@@ -4,15 +4,12 @@ import { GENRE_INDEX, GenreIndexItem } from "../data/index/genresIndex";
 import { useLanguage } from "../i18n/LanguageContext";
 import { isBpmInRange } from "../utils/bpm";
 import { Modal } from "../ui";
-
 interface GlobalSearchProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectGenre: (genre: { id: string }, action?: "detail" | "studio" | "galaxy" | "compare") => void;
 }
-
 const RECENT_SEARCHES_KEY = "groove_search_history_v1";
-
 export const GlobalSearch: React.FC<GlobalSearchProps> = ({
   isOpen,
   onClose,
@@ -29,9 +26,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
       return [];
     }
   });
-
   const inputRef = useRef<HTMLInputElement>(null);
-
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => inputRef.current?.focus(), 50);
@@ -40,7 +35,6 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
       setQuery("");
     }
   }, [isOpen]);
-
   const saveRecentSearch = (term: string) => {
     if (!term || !term.trim()) return;
     const trimmed = term.trim();
@@ -52,15 +46,12 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
       return updated;
     });
   };
-
   const handleClearHistory = () => {
     setRecentSearches([]);
     try {
       localStorage.removeItem(RECENT_SEARCHES_KEY);
     } catch {}
   };
-
-  // Global hotkey: Cmd+K or Ctrl+K & Escape (P0-23)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -76,15 +67,12 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
-
-  // Filtered genres with full match count (P3-18)
   const { filteredGenres, totalMatches } = React.useMemo(() => {
     if (!query.trim()) {
       return { filteredGenres: GENRE_INDEX.slice(0, 8), totalMatches: 8 };
     }
     const q = query.trim().toLowerCase();
     const numQ = parseInt(q, 10);
-
     const matches = GENRE_INDEX.filter((g) => {
       if (g.name.toLowerCase().includes(q)) return true;
       if (g.aliases.some((a) => a.toLowerCase().includes(q))) return true;
@@ -96,20 +84,13 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
       if (!isNaN(numQ) && g.origin_year.includes(q)) return true;
       return false;
     });
-
-    return {
-      filteredGenres: matches.slice(0, 15),
-      totalMatches: matches.length,
-    };
+    return { filteredGenres: matches.slice(0, 15), totalMatches: matches.length };
   }, [query]);
-
   const handleExecuteSelect = (genre: GenreIndexItem, action: "detail" | "studio" | "galaxy" | "compare") => {
     saveRecentSearch(genre.name);
     onSelectGenre(genre, action);
     onClose();
   };
-
-  // Keyboard navigation & quick action shortcuts (P3-18)
   const handleInputKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       onClose();
@@ -136,9 +117,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
       }
     }
   };
-
   if (!isOpen) return null;
-
   return (
     <Modal
       isOpen={isOpen}
@@ -158,7 +137,6 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
           type="text"
           className="w-full bg-transparent text-text placeholder-text-dim text-base sm:text-lg focus:outline-none"
           placeholder={t("search_placeholder")}
-          /* ⭐ A placeholder is not a name: a screen reader announces the placeholder, but not as the control's label. */
           aria-label={t("search_placeholder")}
           value={query}
           onChange={(e) => {
@@ -168,22 +146,12 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
           onKeyDown={handleInputKeyDown}
         />
         {query && (
-          <button
-            onClick={() => setQuery("")}
-            className="text-text-sub hover:text-white p-1 mr-1 transition-colors"
-            title="Clear search"
-          >
+          <button onClick={() => setQuery("")} className="text-text-sub hover:text-white p-1 mr-1 transition-colors" title="Clear search">
             <X className="w-4 h-4" />
           </button>
         )}
-        <button
-          onClick={onClose}
-          className="text-xs px-2 py-1 rounded bg-panel2 text-text-sub hover:text-text border border-line"
-        >
-          ESC
-        </button>
+        <button onClick={onClose} className="text-xs px-2 py-1 rounded bg-panel2 text-text-sub hover:text-text border border-line"> ESC </button>
       </div>
-
       {/* Recent Searches Header (P3-18) */}
       {!query && recentSearches.length > 0 && (
         <div className="px-4 py-2 bg-[#121319] border-b border-line-subtle flex items-center justify-between text-xs shrink-0">
@@ -191,17 +159,12 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
             <History className="w-3.5 h-3.5 text-accent" />
             <span className="font-bold">{t("search_recent_title")}</span>
           </div>
-          <button
-            onClick={handleClearHistory}
-            className="text-text-dim hover:text-rose-400 flex items-center space-x-1 transition-colors"
-            title={t("search_clear_history")}
-          >
+          <button onClick={handleClearHistory} className="text-text-dim hover:text-rose-400 flex items-center space-x-1 transition-colors" title={t("search_clear_history")}>
             <Trash2 className="w-3 h-3" />
             <span>{t("search_clear_history")}</span>
           </button>
         </div>
       )}
-
       {/* Recent Searches Tags (P3-18) */}
       {!query && recentSearches.length > 0 && (
         <div className="px-4 py-2.5 bg-[#0e0f14] border-b border-line-subtle flex flex-wrap gap-1.5 shrink-0">
@@ -219,7 +182,6 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
           ))}
         </div>
       )}
-
       {/* Results List */}
       <div className="overflow-y-auto divide-y divide-[#1a1c21] p-2 space-y-1 flex-1">
         {filteredGenres.length === 0 ? (
@@ -253,9 +215,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
                     <div className="flex items-center space-x-2">
                       <span className="font-semibold text-white tracking-wide truncate">{genre.name}</span>
                       {genre.aliases.length > 0 && (
-                        <span className="text-xs px-1.5 py-0.5 rounded bg-neutral-800 text-text-sub border border-line-subtle shrink-0">
-                          {genre.aliases[0]}
-                        </span>
+                        <span className="text-xs px-1.5 py-0.5 rounded bg-neutral-800 text-text-sub border border-line-subtle shrink-0">{genre.aliases[0]}</span>
                       )}
                     </div>
                     <div className="flex items-center space-x-2 text-xs text-neutral-400 mt-0.5">
@@ -267,7 +227,6 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
                     </div>
                   </div>
                 </button>
-
                 {/* Actions: Galaxy Locate, Add to Compare, Open Studio, View Detail (P3-18) */}
                 <div className="flex items-center space-x-1 shrink-0 ml-2">
                   <button
@@ -312,7 +271,6 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
             );
           })
         )}
-
         {/* Results > 15 Hint (P3-18) */}
         {totalMatches > 15 && (
           <div className="p-3 text-center text-xs text-text-sub bg-[#121319] rounded-xl border border-line-subtle my-1">
@@ -320,7 +278,6 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
           </div>
         )}
       </div>
-
       {/* Footer shortcuts info (P3-18) */}
       <div className="px-4 py-2.5 bg-panel2 border-t border-line text-xs text-text-dim flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2 text-[11px]">

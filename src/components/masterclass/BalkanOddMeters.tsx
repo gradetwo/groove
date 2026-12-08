@@ -3,27 +3,24 @@ import { MasterclassAudioEngine, TapAccuracyResult } from "../../audio/Mastercla
 import {Zap, Sparkles, Footprints, MoveRight} from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { MasterclassTransport } from "./MasterclassTransport";
-
 interface BalkanOddMetersProps {
   engine: MasterclassAudioEngine;
   bpm: number;
   onBpmChange: (bpm: number) => void;
   onTapResult?: (result: TapAccuracyResult) => void;
 }
-
 interface BalkanMeter {
   id: string;
   nameZh: string;
   nameEn: string;
   timeSignature: string;
   region: string;
-  subdivisions: number[]; // e.g. [2, 2, 3] = 7
+  subdivisions: number[];
   mnemonicZh: string;
   mnemonicEn: string;
   danceDescriptionZh: string;
   danceDescriptionEn: string;
 }
-
 const BALKAN_METERS: BalkanMeter[] = [
   {
     id: "kalamatianos_78",
@@ -62,7 +59,6 @@ const BALKAN_METERS: BalkanMeter[] = [
     danceDescriptionEn: "Face-to-face Romani dance: three driving short steps concluding with an infectious swaying long pulse.",
   },
 ];
-
 export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
   engine,
   bpm,
@@ -75,20 +71,16 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
   const [activeSubdivIdx, setActiveSubdivIdx] = useState<number | null>(null);
   const [lastTapResult, setLastTapResult] = useState<TapAccuracyResult | null>(null);
   const [streak, setStreak] = useState(0);
-
   const timerRef = useRef<number | null>(null);
   const activeSubdivRef = useRef(0);
-
   const meter = BALKAN_METERS.find((m) => m.id === selectedMeterId) || BALKAN_METERS[0];
   const totalUnits = meter.subdivisions.reduce((a, b) => a + b, 0);
-
   const playNextSubdiv = useCallback(() => {
     const idx = activeSubdivRef.current;
     setActiveSubdivIdx(idx);
     const durationUnits = meter.subdivisions[idx];
     const isLong = durationUnits === 3;
     const isFirst = idx === 0;
-
     if (isFirst) {
       engine.triggerSound("davul", undefined, 1.0);
     } else if (isLong) {
@@ -96,16 +88,11 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
     } else {
       engine.triggerSound("woodblock", undefined, 0.8);
     }
-
     engine.registerPulseTimestamp(engine.getCurrentTime());
-
-    // Each unit is one eighth / two sixteenths of a beat at the current tempo.
     const unitMs = ((60 / bpm) / 2) * (durationUnits / 2) * 1000;
-
     activeSubdivRef.current = (idx + 1) % meter.subdivisions.length;
     timerRef.current = window.setTimeout(playNextSubdiv, unitMs);
   }, [bpm, meter, engine]);
-
   const handleTogglePlay = useCallback(() => {
     if (isPlaying) {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -115,12 +102,9 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
     } else {
       setIsPlaying(true);
       activeSubdivRef.current = 0;
-
       playNextSubdiv();
     }
   }, [isPlaying, bpm, meter, engine, playNextSubdiv]);
-
-  // Handle updates while playing
   useEffect(() => {
     if (isPlaying) {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -131,7 +115,6 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, [isPlaying, bpm, meter, engine, playNextSubdiv]);
-
   const handleTap = useCallback(() => {
     const result = engine.evaluateTap();
     setLastTapResult(result);
@@ -142,16 +125,13 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
     }
     if (onTapResult) onTapResult(result);
   }, [engine, onTapResult]);
-
   return (
     <div className="space-y-6">
       {/* Top Bar: Selector & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-panel2 p-3.5 rounded-2xl border border-line">
         <div className="flex items-center gap-2">
           <Footprints className="w-4 h-4 text-accent" />
-          <span className="text-xs font-mono font-semibold text-text-sub uppercase">
-            {t("balkan_meter_label")}:
-          </span>
+          <span className="text-xs font-mono font-semibold text-text-sub uppercase">{t("balkan_meter_label")}: </span>
           {BALKAN_METERS.map((m) => (
             <button
               key={m.id}
@@ -166,36 +146,20 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
             </button>
           ))}
         </div>
-
         <div className="flex items-center gap-3">
-          <MasterclassTransport
-            bpm={bpm}
-            min={90}
-            max={180}
-            onBpmChange={onBpmChange}
-            isPlaying={isPlaying}
-            onTogglePlay={handleTogglePlay}
-            stopLabel={t("balkan_stop")}
-            playLabel={t("balkan_play")}
-          />
+          <MasterclassTransport bpm={bpm} min={90} max={180} onBpmChange={onBpmChange} isPlaying={isPlaying} onTogglePlay={handleTogglePlay} stopLabel={t("balkan_stop")} playLabel={t("balkan_play")} />
         </div>
       </div>
-
       {/* Main Asymmetric Proportional Blocks Visualizer */}
       <div className="p-6 rounded-3xl bg-[#0b0c10] border border-line space-y-6 shadow-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-4">
           <div>
             <h4 className="text-base font-bold text-text flex items-center gap-2">
               <span>{isZh ? meter.nameZh : meter.nameEn}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-mono">
-                {meter.region}
-              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-mono">{meter.region}</span>
             </h4>
-            <p className="text-xs text-text-sub mt-1">
-              {isZh ? meter.danceDescriptionZh : meter.danceDescriptionEn}
-            </p>
+            <p className="text-xs text-text-sub mt-1">{isZh ? meter.danceDescriptionZh : meter.danceDescriptionEn}</p>
           </div>
-
           <button
             onClick={handleTap}
             disabled={!isPlaying}
@@ -210,33 +174,27 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
             {streak > 0 && <span className="text-emerald-400 font-bold">({streak}x)</span>}
           </button>
         </div>
-
         {/* Mnemonic Pulse Banner */}
         <div className="p-4 rounded-2xl bg-panel flex items-center justify-between border border-line">
           <div className="flex items-center gap-2 text-xs font-mono">
             <span className="text-text-dim uppercase">{t("balkan_mnemonic_label")}:</span>
-            <span className="text-accent font-bold text-sm tracking-wider">
-              {isZh ? meter.mnemonicZh : meter.mnemonicEn}
-            </span>
+            <span className="text-accent font-bold text-sm tracking-wider">{isZh ? meter.mnemonicZh : meter.mnemonicEn}</span>
           </div>
           <div className="text-xs font-mono text-text-dim">
             {meter.subdivisions.join(" + ")} = <span className="text-text font-bold">{totalUnits}</span>
           </div>
         </div>
-
         {/* Proportional Metric Blocks */}
         <div className="space-y-3">
           <div className="text-xs font-mono text-text-dim flex items-center justify-between">
             <span>{t("balkan_blocks_title")}</span>
             <span>{meter.timeSignature}</span>
           </div>
-
           <div className="flex items-center gap-3 w-full h-36">
             {meter.subdivisions.map((subdiv, idx) => {
               const isCurrent = activeSubdivIdx === idx;
               const isLong = subdiv === 3;
-              const flexGrow = subdiv; // 2 or 3
-
+              const flexGrow = subdiv;
               return (
                 <div
                   key={idx}
@@ -259,11 +217,8 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
                     >
                       {isLong ? t("balkan_long") : t("balkan_short")}
                     </span>
-                    <span className="text-base font-extrabold font-mono text-text">
-                      {subdiv}
-                    </span>
+                    <span className="text-base font-extrabold font-mono text-text">{subdiv}</span>
                   </div>
-
                   {/* Visual Sub-division pulses */}
                   <div className="flex items-center justify-center gap-2">
                     {Array.from({ length: subdiv }).map((_, pulseIdx) => (
@@ -279,14 +234,7 @@ export const BalkanOddMeters: React.FC<BalkanOddMetersProps> = ({
                       />
                     ))}
                   </div>
-
-                  <div className="text-center font-mono text-xs font-bold text-text-sub">
-                    {idx === 0
-                      ? t("balkan_davul")
-                      : isLong
-                      ? t("balkan_lift")
-                      : t("balkan_step")}
-                  </div>
+                  <div className="text-center font-mono text-xs font-bold text-text-sub">{idx === 0 ? t("balkan_davul") : isLong ? t("balkan_lift") : t("balkan_step")}</div>
                 </div>
               );
             })}

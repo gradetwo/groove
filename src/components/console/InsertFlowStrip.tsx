@@ -1,47 +1,15 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
-
-/**
- * The signal-chain strip at the top of the effects page (item ①).
- *
- * Logic's channel strip shows one slot per processor, each with a power state, and clicking a slot
- * opens that processor. This does the same for the four stages the strip actually has — in the
- * order the DSP wires them (`ChannelStripDsp`: high-pass → low shelf → peaking → high shelf →
- * compressor → makeup → drive):
- *
- *   HP  →  EQ  →  Comp  →  Drive
- *
- * The strip is also where the redesign fixes the old information architecture: the EQ used to live
- * under the "mix" tab while the compressor lived under "effects", even though all of them are one
- * serial insert chain. Everything in the chain is now here, and the mixer tab keeps level, pan and
- * sends.
- */
 export type InsertStageId = "hpf" | "eq" | "comp" | "drive";
-
-export interface InsertFlowStage {
-  id: InsertStageId;
-  label: string;
-  enabled: boolean;
-  /** Short value readout, so the strip says what each stage is doing without opening it. */
-  summary: string;
-  onToggle: () => void;
-}
-
-export interface InsertFlowStripProps {
-  stages: InsertFlowStage[];
-  selected: InsertStageId;
-  onSelect: (id: InsertStageId) => void;
-}
-
+export interface InsertFlowStage { id: InsertStageId; label: string; enabled: boolean; summary: string; onToggle: () => void; }
+export interface InsertFlowStripProps { stages: InsertFlowStage[]; selected: InsertStageId; onSelect: (id: InsertStageId) => void; }
 export const InsertFlowStrip: React.FC<InsertFlowStripProps> = ({ stages, selected, onSelect }) => {
   const { t } = useLanguage();
   return (
     <div className="rounded-xl border border-line bg-panel2/60 p-2" data-testid="insert-flow-strip">
       <div className="flex items-center justify-between">
-        <span className="font-['JetBrains_Mono'] text-[9px] uppercase tracking-[0.12em] text-text-dim">
-          {t("insert_flow_title")}
-        </span>
+        <span className="font-['JetBrains_Mono'] text-[9px] uppercase tracking-[0.12em] text-text-dim">{t("insert_flow_title")}</span>
         <span className="text-[9px] text-text-dim">{t("insert_flow_hint")}</span>
       </div>
       <div className="mt-1.5 flex items-stretch gap-1">

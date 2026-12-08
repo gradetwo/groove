@@ -1,18 +1,7 @@
 export const projectsMessages = {
-  // Multi-Project Hub (P7-02)
   project_hub: { en: "Projects", zh: "工程" },
   project_hub_title: { en: "Project Hub", zh: "工程管理中心" },
-  project_hub_sub: {
-    /**
-     * ⭐ **What this hub actually manages, said honestly the moment it stopped managing one thing.**
-     *
-     * This line used to promise "studio state" alone. The list now holds studio sessions *and* arrangement projects —
-     * two kinds of project the same person made in the same app — so a subtitle that named one of them would be the
-     * defect G1 reported in a quieter form: a hub that shows you a row it never said it kept.
-     */
-    en: "Studio sessions and arrangements · stored in this browser · 500MB+ capacity",
-    zh: "录音室工程与编排工程 · 存于本浏览器 · 500MB+ 离线容量",
-  },
+  project_hub_sub: { en: "Studio sessions and arrangements · stored in this browser · 500MB+ capacity", zh: "录音室工程与编排工程 · 存于本浏览器 · 500MB+ 离线容量" },
   project_new: { en: "New Project", zh: "新建空白工程" },
   project_save_as: { en: "Save As...", zh: "另存为新工程" },
   project_load: { en: "Load", zh: "载入工程" },
@@ -21,24 +10,15 @@ export const projectsMessages = {
   project_delete: { en: "Delete", zh: "删除" },
   project_export_groove: { en: "Export .groove", zh: "导出 .groove" },
   project_import_groove: { en: "Import .groove", zh: "导入 .groove" },
-  project_search_placeholder: {
-    en: "Search projects by title, genre, or tag...",
-    zh: "按工程名、曲风或标签快速搜索...",
-  },
+  project_search_placeholder: { en: "Search projects by title, genre, or tag...", zh: "按工程名、曲风或标签快速搜索..." },
   project_filter_all: { en: "All Projects", zh: "全部工程" },
   project_filter_favorites: { en: "Favorites", zh: "⭐ 我的收藏" },
   project_sort_updated: { en: "Recent", zh: "最近修改" },
   project_sort_name: { en: "Name", zh: "名称 A-Z" },
   project_sort_bpm: { en: "BPM", zh: "速度 BPM" },
-  project_delete_confirm: {
-    en: "Delete project \"{name}\" permanently? This action cannot be undone.",
-    zh: "确定永久删除工程 \"{name}\" 吗？此操作不可撤销。",
-  },
+  project_delete_confirm: { en: "Delete project \"{name}\" permanently? This action cannot be undone.", zh: "确定永久删除工程 \"{name}\" 吗？此操作不可撤销。" },
   project_empty: { en: "No matching projects found", zh: "未找到匹配的工程" },
-  project_empty_desc: {
-    en: "Create a new project or save your current studio state to build your library.",
-    zh: "可立即新建空白工程，或将当前工作区另存为独立工程。",
-  },
+  project_empty_desc: { en: "Create a new project or save your current studio state to build your library.", zh: "可立即新建空白工程，或将当前工作区另存为独立工程。" },
   project_loaded_toast: { en: "Project loaded: {name}", zh: "已载入工程: {name}" },
   project_saved_toast: { en: "Project saved: {name}", zh: "工程已保存: {name}" },
   project_deleted_toast: { en: "Project deleted", zh: "工程已删除" },
@@ -50,17 +30,10 @@ export const projectsMessages = {
   project_tag_add: { en: "+ Tag", zh: "+ 标签" },
   project_drag_drop_hint: { en: "Drop .groove project file here to import", zh: "拖拽 .groove 工程包至此处即可自动导入" },
   project_storage_status: { en: "{count} saved projects · 500MB+ offline capacity", zh: "已存 {count} 个工程 · 500MB+ 离线持久化" },
-
-  // The second kind of project the hub lists (G1: an arrangement project was stored but never shown).
   project_hub_kind_arrangement: { en: "Arrangement", zh: "编排工程" },
   project_hub_kind_studio: { en: "Studio", zh: "录音室工程" },
   project_hub_open_arrangement: { en: "Open", zh: "打开编排" },
-  project_hub_open_arrangement_missing: {
-    en: "That arrangement project ({name}) is no longer stored",
-    zh: "该编排工程（{name}）已不在存储中",
-  },
-
-  // Project Hub modal (U-11: migrated from inline bilingual ternaries)
+  project_hub_open_arrangement_missing: { en: "That arrangement project ({name}) is no longer stored", zh: "该编排工程（{name}）已不在存储中" },
   project_hub_create_failed: { en: "Could not create project: {error}", zh: "创建工程失败：{error}" },
   project_hub_created: { en: "Created project: {name}", zh: "已创建新工程: {name}" },
   project_hub_save_as_failed: { en: "Could not save as new project: {error}", zh: "另存失败：{error}" },
@@ -89,14 +62,8 @@ export const projectsMessages = {
   project_hub_share: { en: "Share link & QR", zh: "分享链接与二维码" },
   project_hub_share_link: { en: "Share link", zh: "分享链接" },
   project_hub_share_qr_alt: { en: "QR code for this project's share link", zh: "该工程分享链接的二维码" },
-  project_hub_share_degraded: {
-    en: "This pattern is large, so pitch/gate detail was omitted to fit in a URL.",
-    zh: "工程较大，为放入链接已省略音高/音长等细节。",
-  },
-  project_hub_share_too_large: {
-    en: "This project is too large to fit in a share link. Export a .groove file instead and send that.",
-    zh: "工程过大，无法放入分享链接。请改用 .groove 工程包导出后发送。",
-  },
+  project_hub_share_degraded: { en: "This pattern is large, so pitch/gate detail was omitted to fit in a URL.", zh: "工程较大，为放入链接已省略音高/音长等细节。" },
+  project_hub_share_too_large: { en: "This project is too large to fit in a share link. Export a .groove file instead and send that.", zh: "工程过大，无法放入分享链接。请改用 .groove 工程包导出后发送。" },
   project_hub_copy_link: { en: "Copy link", zh: "复制链接" },
   project_hub_close: { en: "Close", zh: "关闭" },
   project_hub_cancel: { en: "Cancel", zh: "取消" },

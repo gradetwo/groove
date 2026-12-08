@@ -67,9 +67,5 @@ export function useReducedMotion() {
     return () => mediaQuery.removeEventListener("change", handler);
   }, [preference, applyPreference]);
 
-  return {
-    preference,
-    reducedMotion,
-    setPreference,
-  };
+  return { preference, reducedMotion, setPreference };
 }

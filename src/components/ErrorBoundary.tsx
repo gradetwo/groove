@@ -14,20 +14,10 @@ interface Props {
   customFallback?: (error: Error, reset: () => void) => ReactNode;
 }
 
-interface State {
-  hasError: boolean;
-  error: Error | null;
-  errorInfo: ErrorInfo | null;
-  isCopied?: boolean;
-}
+interface State { hasError: boolean; error: Error | null; errorInfo: ErrorInfo | null; isCopied?: boolean; }
 
 export class ErrorBoundary extends Component<Props, State> {
-  public state: State = {
-    hasError: false,
-    error: null,
-    errorInfo: null,
-    isCopied: false,
-  };
+  public state: State = { hasError: false, error: null, errorInfo: null, isCopied: false };
 
   public static getDerivedStateFromError(error: Error): Partial<State> {
     return { hasError: true, error };
@@ -77,15 +67,9 @@ export class ErrorBoundary extends Component<Props, State> {
               <AlertTriangle className="w-6 h-6" />
             </div>
 
-            <h2 className="text-base sm:text-lg font-bold text-text mb-2 font-mono tracking-tight">
-              {this.props.fallbackTitle || "模块运行异常 / Component Error"}
-            </h2>
+            <h2 className="text-base sm:text-lg font-bold text-text mb-2 font-mono tracking-tight">{this.props.fallbackTitle || "模块运行异常 / Component Error"}</h2>
 
-            <p className="text-xs text-text-sub mb-3 leading-relaxed">
-              {this.props.fallbackDescription ||
-                this.state.error?.message ||
-                "模块遇到意外异常，您可以尝试重试或切换至其他视图。"}
-            </p>
+            <p className="text-xs text-text-sub mb-3 leading-relaxed">{this.props.fallbackDescription || this.state.error?.message || "模块遇到意外异常，您可以尝试重试或切换至其他视图。"}</p>
 
             {this.state.error?.message && this.props.fallbackDescription && (
               <div className="w-full text-left font-mono text-[11px] text-rose-300/80 bg-rose-950/20 border border-rose-900/30 rounded-lg p-2.5 mb-4 select-text truncate">

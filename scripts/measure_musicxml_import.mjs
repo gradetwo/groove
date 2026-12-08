@@ -1,72 +1,31 @@
-/**
- * **MusicXML import, measured in a real browser** — one file at a time, one browser at a time.
- *
- * The MusicXML import path is the one interchange of the three that had never been run end to end. This probe is the
- * measurement that says what it actually does, rather than what the code around it suggests it does:
- *
- *   · the **route** is `/new` → a template card → Create, because the arrangement editor has no other entry;
- *   · a **track must be selected** before the Score tab exists, which is the page tab the import input lives on;
- *   · for every file it records whether the UI import **succeeded**, how long it took, the report line **verbatim**,
- *     the track/region counts read from the DOM, and every **page error** during the run;
- *   · it then re-reads the *same bytes* through the very module the app uses (`fromMusicXmlBytes`, imported from the
- *     running dev server) so the **full `problems` list** is available verbatim — the toolbar report truncates it to
- *     the first three, which is not enough to judge a file by;
- *   · and it plays the imported arrangement, sampling `requestAnimationFrame` for the frame rate and reading
- *     `AudioEngine.getSchedulerHealth().droppedSteps` from the live engine through the app's own
- *     `activeEngine` slot — no source seam is added for the measurement.
- *
- * **Runs against the dev server**, not `dist/`: the task's local rule is "no full build", and `vite` serves the very
- * module graph the browser executes, so `import('/src/data/musicxmlImport.ts')` from the page is the same instance the
- * import button used.
- *
- * The corpus is **measured, never copied into the tree**: `--corpus` points at wherever it lives, and a missing
- * directory is a stated failure rather than a silent pass.
- *
- *   node scripts/measure_musicxml_import.mjs --base=http://127.0.0.1:5387 --corpus=/path/to/musicxml [--files=a.musicxml|b.mxl] [--json] [--out=/var/tmp/x.json]
- *
- * (`--files` is `|`-separated because the corpus's own names carry commas.)
- */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-
 const require = createRequire(import.meta.url);
 const playwright = require("playwright");
-
 const arg = (name, fallback) => {
   const hit = process.argv.find((entry) => entry.startsWith(`--${name}=`));
   return hit === undefined ? fallback : hit.slice(name.length + 3);
 };
 const has = (name) => process.argv.includes(`--${name}`);
-
 const base = arg("base", "http://127.0.0.1:5387").replace(/\/$/, "");
 const corpus = arg("corpus", "/home/crow/music/midi-corpus/musicxml");
 const asJson = has("json");
 const out = arg("out", undefined);
 const playMs = Number(arg("play-ms", "4000"));
-
 if (!fs.existsSync(corpus) || !fs.statSync(corpus).isDirectory()) {
   console.error(`❌ corpus directory does not exist: ${corpus}`);
   process.exit(1);
 }
-
-/**
- * The files this run measures. The default is the task's own demand: **at least four files, two of them `.mxl`, and
- * the largest `.musicxml`** — chosen by size from whatever the corpus actually holds, so the answer is a reading of
- * the directory rather than a list that could rot.
- */
 function chooseFiles() {
   const explicit = arg("files", undefined);
-  const all = fs
-    .readdirSync(corpus)
+  const all = fs .readdirSync(corpus)
     .filter((name) => /\.(musicxml|xml|mxl)$/i.test(name))
     .map((name) => ({ name, bytes: fs.statSync(path.join(corpus, name)).size }))
     .sort((a, b) => b.bytes - a.bytes);
   if (explicit !== undefined) {
-    // `|` rather than `,`: the corpus's own file names contain commas, so a comma separator cannot address them.
-    return explicit
-      .split("|")
+    return explicit .split("|")
       .map((name) => name.trim())
       .filter(Boolean)
       .map((name) => ({ name, bytes: fs.statSync(path.join(corpus, name)).size }));
@@ -75,20 +34,12 @@ function chooseFiles() {
   const mxl = all.filter((file) => /\.mxl$/i.test(file.name)).slice(0, 2);
   const rest = all.filter((file) => file !== largestXml && !mxl.includes(file));
   const chosen = [largestXml, ...mxl, ...rest].filter(Boolean);
-  // Four distinct files, the largest plain document and two compressed ones among them.
   return chosen.slice(0, Math.max(4, mxl.length + 2));
 }
-
 const files = chooseFiles();
 const loadAtStart = os.loadavg();
-
-const browser = await playwright.chromium.launch({
-  args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--mute-audio"],
-});
-
+const browser = await playwright.chromium.launch({ args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--mute-audio"] });
 const results = [];
-
-/** One page, isolated storage, onboarding and the audio gate pre-answered so nothing blocks on a tap. */
 async function freshPage() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -108,7 +59,6 @@ async function freshPage() {
   });
   return { context, page, pageErrors, consoleErrors };
 }
-
 for (const file of files) {
   const filePath = path.join(corpus, file.name);
   const bytes = new Uint8Array(fs.readFileSync(filePath));
@@ -128,13 +78,8 @@ for (const file of files) {
     notes: [],
   };
   const { context, page, pageErrors, consoleErrors } = await freshPage();
-
   try {
     await page.goto(`${base}/new`, { waitUntil: "domcontentloaded", timeout: 60000 });
-    /**
-     * ⭐ **The chooser, which is the observation the task flagged as "seen but not concluded"**: on a *fresh* context
-     * with no stored project, `/new` draws the template cards. Recorded either way rather than assumed.
-     */
     try {
       await page.waitForSelector("[data-testid='new-project-panel-v2']", { timeout: 30000 });
       record.notes.push("chooser: template panel appeared on a fresh context");
@@ -152,23 +97,14 @@ for (const file of files) {
       record.notes.push("chooser: Create button absent, arrangement already open");
       await page.waitForSelector("[data-testid='arrangement-view-v2']", { timeout: 30000 });
     }
-
-    /** ⭐ A track must be selected before the score tab — the tab list only renders for a selected, non-fx track. */
     const trackButton = await page.$("[data-testid='arrangement-track-picker'] button");
     if (trackButton) await trackButton.click();
     await page.waitForSelector("[data-testid='arrangement-editor-score']", { timeout: 15000 });
     await page.click("[data-testid='arrangement-editor-score']");
     await page.waitForSelector("[data-testid='score-import-musicxml-input']", { state: "attached", timeout: 15000 });
-
     record.ui.attempted = true;
     const t0 = Date.now();
     await page.setInputFiles("[data-testid='score-import-musicxml-input']", filePath);
-    /**
-     * The report line is the outcome, and the **mapping dialog** is the other possible next state: a MusicXML file
-     * with more than one part that holds notes asks which instrument each part is before it places anything. Both are
-     * recorded; the dialog is answered with **skip** here so the measurement is the same "import with nothing named"
-     * for every file, and the mapped path is measured separately below.
-     */
     let report = null;
     let dialog = { appeared: false, rows: [] };
     try {
@@ -206,19 +142,12 @@ for (const file of files) {
     record.ui.report = report;
     record.ui.mappingDialog = dialog;
     record.ui.imported = report !== null && /已导入|Imported/.test(report);
-
     record.ui.dom = await page.evaluate(() => ({
       regions: document.querySelectorAll('[data-testid^="arrangement-region-"]').length,
       trackRows: document.querySelectorAll('[data-testid^="arrangement-header-row-"]').length,
       trackPicker: document.querySelectorAll("[data-testid='arrangement-track-picker'] li").length,
       miniatureNotes: document.querySelectorAll('[data-miniature="note"]').length,
     }));
-
-    /**
-     * ⭐ **The same bytes, through the same module, in the same browser.** The toolbar report says at most three
-     * problems; this is where the full list and the per-part note counts come from, and it is the app's own code
-     * rather than a re-implementation of it.
-     */
     const base64 = Buffer.from(bytes).toString("base64");
     record.parse = await page.evaluate(async (payload) => {
       const binary = atob(payload);
@@ -244,12 +173,6 @@ for (const file of files) {
         return { ok: false, ms: Math.round(performance.now() - t0), thrown: String(error && error.message ? error.message : error) };
       }
     }, base64);
-
-    /**
-     * ⭐ **The mapping path, driven the way a person drives it**: pick the same file again, choose a real recorded
-     * instrument on the first row, confirm, and read back what kind the track became. This is the measurement of the
-     * gap the task names — "MusicXML has no mapping dialog, so its voices cannot be mapped to a sampler".
-     */
     if (record.ui.mappingDialog.appeared && has("mapping")) {
       try {
         await page.setInputFiles("[data-testid='score-import-musicxml-input']", filePath);
@@ -277,8 +200,6 @@ for (const file of files) {
         record.mapping = { error: error && error.message ? error.message : String(error) };
       }
     }
-
-    /** ⭐ Play, then sample frames and read the engine's own scheduler health. */
     if (record.ui.imported) {
       const playButton = await page.$("[data-testid='arrangement-play']");
       if (playButton === null || (await playButton.isDisabled())) {
@@ -312,7 +233,6 @@ for (const file of files) {
           };
         }, playMs);
         await page.click("[data-testid='arrangement-play']");
-        // The transport needs a moment to actually schedule before the health read means anything.
         await page.waitForTimeout(playMs);
         const after = await page.evaluate(async () => {
           const module = await import("/src/audio/activeEngine.ts");
@@ -343,9 +263,7 @@ for (const file of files) {
     );
   }
 }
-
 await browser.close();
-
 const summary = {
   measuredAt: new Date().toISOString(),
   method:
@@ -355,7 +273,6 @@ const summary = {
   loadAverageAtStart: loadAtStart.map((value) => Number(value.toFixed(2))),
   files: results,
 };
-
 if (out) fs.writeFileSync(out, JSON.stringify(summary, null, 2));
 if (asJson) console.log(JSON.stringify(summary, null, 2));
 else {

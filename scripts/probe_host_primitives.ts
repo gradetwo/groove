@@ -1,33 +1,4 @@
 #!/usr/bin/env node
-/**
- * Which Web Audio primitive do the two hosts disagree on?
- *
- * The companion to `probe_headless_parity.ts`. That one says whether the hosts agree on the app's own render; this one
- * says *which built-in node* is responsible when they do not. It builds a set of minimal graphs from ONE builder source,
- * runs that same source in Chromium and in node-web-audio-api, and compares the returned samples one at a time in Node.
- * No app modules and no Vite: the page only needs `OfflineAudioContext`, so the browser half runs against `about:blank`.
- *
- * Measured on 2026-10-01 (node-web-audio-api 2.2.0, Chromium 1243, 44.1 kHz stereo, 0.5 s). The bracketed number is the
- * largest sample difference relative to peak, in dB below it.
- *
- * Divergent, isolated on host-identical inputs:
- *   osc-saw / osc-square          +1.40 dB RMS in the Node host   band-limiting of the non-sine waveforms
- *   osc-triangle                  shape differs (-46.9 dB), level equal
- *   DynamicsCompressorNode        2.4-4.5 dB relative             on saw, sine and noise alike
- *
- * Bit-equal or below -88 dB, so ruled out:
- *   osc-sine (-98.2)   gain linear ramp (-109.0)   gain exponential ramp (-112.5)
- *   frequency exponential sweep (-99.8)            biquad lowpass on noise (-125.7)
- *   biquad highpass Q8 on noise (-113.1)           waveshaper with a curve (-88.6)
- *   AudioBufferSource noise (0.00e+0)              convolver with an IR (-99.4)
- *   stereo panner on a sine (-91.7)
- *
- * A confound worth knowing: `biquad-*` and `stereo-panner` fed by a sawtooth *do* differ, and entirely because the
- * sawtooth differs. Feed them a host-identical input (sine or the deterministic noise buffer) and they agree. That is
- * why the noise-fed and sine-fed variants are in the list next to the saw-fed ones.
- *
- * Usage:  npm i -D node-web-audio-api && npx vite-node scripts/probe_host_primitives.ts
- */
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 let wa: any = null;
@@ -41,15 +12,9 @@ try {
   process.exit(0);
 }
 const { chromium } = require("playwright");
-
 const SR = 44100;
 const SECONDS = 0.5;
 const FRAMES = Math.round(SR * SECONDS);
-
-/**
- * The one builder both hosts execute. Deterministic: no Math.random, no clock.
- * Each branch builds a graph on the supplied context and connects it to the destination.
- */
 const BUILDER = `function build(ctx, name) {
   const sr = ctx.sampleRate;
   const len = Math.round(sr * 0.5);
@@ -233,7 +198,6 @@ const BUILDER = `function build(ctx, name) {
   }
   throw new Error("unknown primitive " + name);
 }`;
-
 const NAMES = [
   "osc-sine",
   "osc-saw",
@@ -257,12 +221,7 @@ const NAMES = [
   "convolver-ir",
   "stereo-panner",
 ];
-
-interface Render {
-  left: Float32Array;
-  right: Float32Array;
-}
-
+interface Render { left: Float32Array; right: Float32Array; }
 const measure = (r: Render) => {
   let peak = 0;
   let energy = 0;
@@ -276,14 +235,10 @@ const measure = (r: Render) => {
   }
   return { peak, rmsDb: 20 * Math.log10(Math.max(Math.sqrt(energy / n), 1e-12)) };
 };
-
 const compare = (a: Render, b: Render) => {
   let maxDiff = 0;
   let peak = 0;
-  for (const [x, y] of [
-    [a.left, b.left],
-    [a.right, b.right],
-  ] as Array<[Float32Array, Float32Array]>) {
+  for (const [x, y] of [[a.left, b.left], [a.right, b.right]] as Array<[Float32Array, Float32Array]>) {
     for (let i = 0; i < x.length; i += 1) {
       maxDiff = Math.max(maxDiff, Math.abs(x[i] - y[i]));
       peak = Math.max(peak, Math.abs(x[i]), Math.abs(y[i]));
@@ -291,9 +246,6 @@ const compare = (a: Render, b: Render) => {
   }
   return { maxDiff, relDiffDb: 20 * Math.log10(Math.max(maxDiff, 1e-12) / Math.max(peak, 1e-12)) };
 };
-
-/* ---------------------------------------------------------------- headless */
-
 const identity = (bytes: Uint8Array, channels: number): Render => {
   const per = bytes.length / channels / 4;
   const out: Float32Array[] = [];
@@ -303,7 +255,6 @@ const identity = (bytes: Uint8Array, channels: number): Render => {
   }
   return { left: out[0]!, right: out[1] ?? out[0]! };
 };
-
 async function renderHeadlessAsync(name: string): Promise<Render> {
   const RealOAC = wa.OfflineAudioContext;
   const build = new Function(`return (${BUILDER})`)() as (ctx: unknown, name: string) => void;
@@ -314,9 +265,6 @@ async function renderHeadlessAsync(name: string): Promise<Render> {
   const right = new Float32Array(buffer.getChannelData(1) ?? buffer.getChannelData(0));
   return { left, right };
 }
-
-/* ---------------------------------------------------------------- browser */
-
 async function renderBrowserAll(): Promise<Record<string, Render>> {
   const browser = await chromium.launch({ args: ["--no-sandbox"] });
   try {
@@ -350,9 +298,6 @@ async function renderBrowserAll(): Promise<Record<string, Render>> {
     await browser.close();
   }
 }
-
-/* ---------------------------------------------------------------- run */
-
 console.log(`host primitive A/B — ${FRAMES} frames, ${SR} Hz, same builder source in both hosts`);
 const browserRenders = await renderBrowserAll();
 console.log("browser done.\n");
@@ -369,9 +314,7 @@ for (const name of NAMES) {
   const flag = rel > -60 ? "  <-- differs" : "";
   if (rel > -60) offenders.push(name);
   console.log(
-    `${name.padEnd(24)} ${mb.rmsDb.toFixed(2).padStart(12)} ${mh.rmsDb.toFixed(2).padStart(14)} ${dRms
-      .toFixed(2)
-      .padStart(8)} ${d.maxDiff.toExponential(2).padStart(9)} ${rel.toFixed(1).padStart(12)}${flag}`
+    `${name.padEnd(24)} ${mb.rmsDb.toFixed(2).padStart(12)} ${mh.rmsDb.toFixed(2).padStart(14)} ${dRms .toFixed(2) .padStart(8)} ${d.maxDiff.toExponential(2).padStart(9)} ${rel.toFixed(1).padStart(12)}${flag}`
   );
 }
 console.log(`\nprimitives differing by more than -60 dB relative: ${offenders.length ? offenders.join(", ") : "none"}`);

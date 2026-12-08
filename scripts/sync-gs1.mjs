@@ -1,100 +1,14 @@
 #!/usr/bin/env node
-/**
- * GS-1 vendoring sync — ONE DIRECTION ONLY.
- *
- * Copies the pinned subset of the upstream synthesizer project
- * ("GROOVE SYNTH GS-1", MIT, ABI 9) into `vendor/gs1/`, then writes
- * `vendor/gs1/UPSTREAM.json` recording what was pinned: the upstream version,
- * the upstream commit SHA, the ABI the artifacts actually export, and a
- * SHA-256 for every vendored file.
- *
- * ---------------------------------------------------------------------------
- * THE SOURCE: GITHUB BY DEFAULT
- * ---------------------------------------------------------------------------
- *
- * The dependency points at the public upstream repository:
- *
- *     https://github.com/gradetwo/synth
- *
- * `--ref <tag|commit>` pins the revision; with no `--ref` the script asks the
- * remote for its `v*` tags and takes the newest one. It makes a **shallow,
- * throwaway clone** of that ref under `os.tmpdir()` and reads *that*. A local
- * checkout is a documented, secondary override — `--from <path>` (or the
- * `GS1_UPSTREAM` env var) — for when you already have one sitting there.
- *
- * The two `.wasm` cores are build outputs and are **gitignored upstream**, so a
- * clone does not contain them. In the default GitHub mode the script builds
- * them from the clone's own Rust sources (`crates/synth-core`, using the same
- * cargo invocation as the upstream `npm run build:wasm`, without the optional
- * `wasm-opt` pass so the result is reproducible from cargo alone) with
- * `CARGO_TARGET_DIR` pointed *outside* the clone. Nothing is ever written into
- * the tree this script reads. A `--from` checkout must already be built; if its
- * cores are missing the script stops with the build instructions rather than
- * vendoring a partial set.
- *
- * ---------------------------------------------------------------------------
- * DIRECTION OF DATA FLOW — the whole point of this script
- * ---------------------------------------------------------------------------
- *
- *     UPSTREAM (GitHub clone / --from)  ── read-only ──▶  DEST_ROOT (vendor/gs1)
- *
- * There is no `--to`, no `--reverse`, and no update mode. Every read of the
- * upstream tree goes through `readUpstream()`. Every write — without exception —
- * goes through `writeVendored()`, which refuses any path that does not resolve
- * inside DEST_ROOT and refuses DEST_ROOT itself if it would ever resolve inside
- * UPSTREAM_ROOT. The upstream checkout is read-only input; the clone as much as
- * a `--from` directory.
- *
- * Why vendoring and not a submodule / subtree / npm package:
- *   - submodule: the upstream now has a git remote, but a submodule would track
- *     a moving ref, and this repo needs a fixed, ABI-validated set of *build
- *     artifacts* that upstream does not commit;
- *   - subtree:   it would splice GS-1's unrelated history into this repo's;
- *   - npm:       GS-1 is `private: true` and publishes no package.
- *
- * Usage:
- *   node scripts/sync-gs1.mjs [--ref <tag|commit>]  # GitHub (default)
- *   node scripts/sync-gs1.mjs --from <path>         # local checkout (override)
- *   node scripts/sync-gs1.mjs --help
- */
-
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..");
 const DEST_ROOT = path.join(REPO_ROOT, "vendor", "gs1");
-
-/** The upstream dependency. This is the default source; `--from` is an override. */
 const DEFAULT_REMOTE = "https://github.com/gradetwo/synth";
-
-/**
- * The pinned subset — the minimum needed to run the GS-1 engine.
- *
- *   src/audio/worklet-processor.js  AudioWorklet processor (self-contained: it
- *                                   drives the Rust core through the block ABI)
- *   src/audio/params.ts             Parameter table (ids are the wire format)
- *   src/audio/engine.ts             TypeScript host engine
- *   src/generated/synth_core.wasm   SIMD core (build artifact, gitignored upstream)
- *   src/generated/synth_core_scalar.wasm  Scalar fallback core (same)
- *   LICENSE                         MIT licence — required to redistribute
- *
- * Paths are kept relative to the upstream repository root so the pin mirrors
- * the upstream layout exactly and a future integration can remap one alias.
- */
 const VENDORED_FILES = [
   "src/audio/worklet-processor.js",
   "src/audio/params.ts",
@@ -103,53 +17,16 @@ const VENDORED_FILES = [
   "src/generated/synth_core_scalar.wasm",
   "LICENSE",
 ];
-
-/**
- * Files under `vendor/gs1/` that are *ours*, not upstream copies, and must survive a sync.
- *
- * `pruneToManagedSet` deletes anything not in the manifest, which is right for upstream files (a
- * renamed upstream module must not linger) but wrong for the two documents we add: the README
- * explaining the pin, and the third-party notices that discharge the licence obligation the
- * upstream artifacts do not. Without this list a routine sync silently deleted the notices file —
- * which is exactly the compliance gap the file exists to close.
- */
 const KEEP_FILES = ["README.md", "THIRD_PARTY_NOTICES.md"];
-
-/**
- * The runtime copies served from `public/gs1/`, as `vendored path -> public path`.
- *
- * The worklet and the two cores are fetched by URL at runtime, so they ship as static files
- * rather than through the bundler: an AudioWorklet module and a `.wasm` binary are fetched by URL
- * regardless, and keeping them out of the JS module graph is also what stops a test runner from
- * having to load a `.wasm` import. Writing them here keeps the pin as the single source of truth;
- * `check-gs1.mjs` asserts the copies are byte-identical, so a hand-edit cannot survive a gate.
- */
-const PUBLIC_COPIES = {
-  "src/audio/worklet-processor.js": "workletProcessor.js",
-  "src/generated/synth_core.wasm": "synth_core.wasm",
-  "src/generated/synth_core_scalar.wasm": "synth_core_scalar.wasm",
-};
-
+const PUBLIC_COPIES = { "src/audio/worklet-processor.js": "workletProcessor.js", "src/generated/synth_core.wasm": "synth_core.wasm", "src/generated/synth_core_scalar.wasm": "synth_core_scalar.wasm" };
 const WASM_FILES = VENDORED_FILES.filter((f) => f.endsWith(".wasm"));
-
-/** The two cargo builds the upstream `npm run build:wasm` performs, in its order. */
-const CARGO_VARIANTS = [
-  { file: "src/generated/synth_core.wasm", simd: true },
-  { file: "src/generated/synth_core_scalar.wasm", simd: false },
-];
-
-// ---------------------------------------------------------------------------
-// Temp scratch (the clone + cargo target dir), always removed on exit
-// ---------------------------------------------------------------------------
-
+const CARGO_VARIANTS = [{ file: "src/generated/synth_core.wasm", simd: true }, { file: "src/generated/synth_core_scalar.wasm", simd: false }];
 const TEMP_DIRS = [];
-
 function makeTemp(prefix) {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
   TEMP_DIRS.push(dir);
   return dir;
 }
-
 process.on("exit", () => {
   for (const dir of TEMP_DIRS) {
     try {
@@ -159,34 +36,19 @@ process.on("exit", () => {
     }
   }
 });
-
-// ---------------------------------------------------------------------------
-// Path helpers + the two guarded I/O primitives
-// ---------------------------------------------------------------------------
-
 function isInside(parent, child) {
   const rel = path.relative(parent, child);
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
-
-/**
- * Bytes this run produced outside the upstream tree (the cargo-built `.wasm`
- * cores), keyed by upstream-relative path. `readUpstream` consults it first so
- * the built artifacts flow through the same read gate as cloned sources.
- */
 const OVERLAY = new Map();
-
 function sourceOf(rel) {
   return OVERLAY.has(rel)
     ? `${rel} (built from the clone's crates/synth-core)`
     : path.resolve(UPSTREAM_ROOT, rel);
 }
-
 function upstreamHas(rel) {
   return OVERLAY.has(rel) || existsSync(path.resolve(UPSTREAM_ROOT, rel));
 }
-
-/** The ONLY way this script reads upstream bytes. Read-only by construction. */
 function readUpstream(rel) {
   if (OVERLAY.has(rel)) return OVERLAY.get(rel);
   const abs = path.resolve(UPSTREAM_ROOT, rel);
@@ -195,8 +57,6 @@ function readUpstream(rel) {
   }
   return readFileSync(abs);
 }
-
-/** The ONLY way this script writes anything. Cannot land in the upstream tree. */
 function writeVendored(rel, data) {
   const abs = path.resolve(DEST_ROOT, rel);
   if (!isInside(DEST_ROOT, abs)) {
@@ -208,27 +68,18 @@ function writeVendored(rel, data) {
   mkdirSync(path.dirname(abs), { recursive: true });
   writeFileSync(abs, data);
 }
-
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
-
 const firstLine = (text) =>
-  String(text ?? "")
-    .split("\n")
+  String(text ?? "") .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)[0] ?? "";
-
 function fail(lines) {
   console.error("\n❌ sync-gs1: " + lines[0]);
   for (const line of lines.slice(1)) console.error(line);
   process.exit(1);
 }
-
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
-
 function usage() {
   return [
     "Usage: node scripts/sync-gs1.mjs [--ref <tag|commit>] [--from <path>] [--remote <url>]",
@@ -244,13 +95,11 @@ function usage() {
     "rewrites vendor/gs1/UPSTREAM.json. Never writes the upstream tree.",
   ].join("\n");
 }
-
 function parseArgs(argv) {
   let from = null;
   let ref = null;
   let remote = process.env.GS1_REMOTE || DEFAULT_REMOTE;
   let remoteSet = false;
-
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") {
@@ -275,7 +124,6 @@ function parseArgs(argv) {
     }
     fail([`unknown argument: ${arg}`, "  node scripts/sync-gs1.mjs [--ref <tag|commit>] [--from <path>]"]);
   }
-
   if (!from && process.env.GS1_UPSTREAM) from = process.env.GS1_UPSTREAM;
   if (from) {
     if (ref) {
@@ -288,19 +136,10 @@ function parseArgs(argv) {
       fail(["`--from` and `--remote` cannot be combined.", "Pick one source: GitHub (default) or a local checkout."]);
     }
   }
-
   return { from: from ? path.resolve(from) : null, ref, remote };
 }
-
 const MODE = parseArgs(process.argv.slice(2));
-
-/** The upstream root for this run: a local checkout, or the fresh clone. */
 let UPSTREAM_ROOT = null;
-
-// ---------------------------------------------------------------------------
-// GitHub source: ref resolution + shallow clone
-// ---------------------------------------------------------------------------
-
 function ensureGit() {
   try {
     execFileSync("git", ["--version"], { stdio: ["ignore", "ignore", "ignore"] });
@@ -311,13 +150,9 @@ function ensureGit() {
     ]);
   }
 }
-
 function gitLsRemote(remote, args) {
   try {
-    return execFileSync("git", ["ls-remote", ...args, remote], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
+    return execFileSync("git", ["ls-remote", ...args, remote], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   } catch (error) {
     fail([
       `cannot reach ${remote} (no network, a bad URL, or git refused it).`,
@@ -326,8 +161,6 @@ function gitLsRemote(remote, args) {
     ]);
   }
 }
-
-/** Numeric compare for `v<major>.<minor>.<patch>` tags (multi-digit safe). */
 function compareVersions(a, b) {
   const pa = a.slice(1).split(".").map(Number);
   const pb = b.slice(1).split(".").map(Number);
@@ -336,12 +169,9 @@ function compareVersions(a, b) {
   }
   return 0;
 }
-
-/** The newest `v<major>.<minor>.<patch>` tag the remote advertises. */
 function latestTag(remote) {
   const out = gitLsRemote(remote, ["--tags", "--refs"]);
-  const tags = out
-    .split("\n")
+  const tags = out .split("\n")
     .map((line) => line.split("\t")[1])
     .filter(Boolean)
     .map((ref) => ref.replace(/^refs\/tags\//, ""))
@@ -352,8 +182,6 @@ function latestTag(remote) {
   tags.sort(compareVersions);
   return tags[tags.length - 1];
 }
-
-/** Shallow-clone one ref into a throwaway temp dir. Returns the clone path. */
 function cloneRef(remote, ref) {
   const dir = makeTemp("gs1-sync-");
   const git = (args) =>
@@ -374,20 +202,6 @@ function cloneRef(remote, ref) {
   }
   return dir;
 }
-
-// ---------------------------------------------------------------------------
-// Building the gitignored .wasm cores from the clone's Rust sources
-// ---------------------------------------------------------------------------
-
-/**
- * Build both cores from the clone's `crates/synth-core` into OVERLAY.
- *
- * Mirrors the cargo invocation of the upstream `npm run build:wasm`, but with
- * `CARGO_TARGET_DIR` outside the clone so the tree we read stays untouched, and
- * deliberately without the optional `wasm-opt` pass: the committed cores are the
- * unoptimised cargo output, and cargo alone is reproducible (verified — a fresh
- * v2.1.9 clone rebuilds the vendored bytes exactly).
- */
 function buildWasmCores(cloneDir) {
   const crateDir = path.join(cloneDir, "crates", "synth-core");
   if (!existsSync(path.join(crateDir, "Cargo.toml"))) {
@@ -427,11 +241,6 @@ function buildWasmCores(cloneDir) {
     console.log(`  🔨 built ${variant.file} (${(OVERLAY.get(variant.file).length / 1024).toFixed(1)} KB)`);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Metadata
-// ---------------------------------------------------------------------------
-
 function readUpstreamPackage(rel = "package.json") {
   const abs = path.resolve(UPSTREAM_ROOT, rel);
   try {
@@ -443,14 +252,9 @@ function readUpstreamPackage(rel = "package.json") {
     ]);
   }
 }
-
 function gitReadOnly(args) {
-  return execFileSync("git", ["-C", UPSTREAM_ROOT, "--no-optional-locks", ...args], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  }).trim();
+  return execFileSync("git", ["-C", UPSTREAM_ROOT, "--no-optional-locks", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 }
-
 function upstreamCommit() {
   try {
     return gitReadOnly(["rev-parse", "HEAD"]);
@@ -462,7 +266,6 @@ function upstreamCommit() {
     ]);
   }
 }
-
 function assertDirection() {
   if (isInside(UPSTREAM_ROOT, DEST_ROOT)) {
     fail([
@@ -477,8 +280,6 @@ function assertDirection() {
     ]);
   }
 }
-
-/** Read a .wasm through Node's own validator and report the ABI it exports. */
 function inspectWasm(bytes, label) {
   if (bytes.length === 0) {
     fail([`${label} is empty (0 bytes)`, "Rebuild the core before syncing."]);
@@ -506,7 +307,6 @@ function inspectWasm(bytes, label) {
   }
   return abi;
 }
-
 function pruneToManagedSet() {
   const keep = new Set([...VENDORED_FILES, ...KEEP_FILES].map((f) => path.resolve(DEST_ROOT, f)));
   const stale = [];
@@ -523,7 +323,6 @@ function pruneToManagedSet() {
     rmSync(abs);
     console.log(`  🧹 removed stale ${path.relative(REPO_ROOT, abs)}`);
   }
-  // Drop directories left empty by the prune (top-down, deepest first).
   const dirs = [];
   const collect = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -539,11 +338,6 @@ function pruneToManagedSet() {
     if (readdirSync(dir).length === 0) rmSync(dir, { recursive: true });
   }
 }
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
-
 function resolveUpstream() {
   if (MODE.from) {
     if (!existsSync(MODE.from)) {
@@ -562,25 +356,13 @@ function resolveUpstream() {
   console.log("  cloning shallowly into a temp dir…\n");
   UPSTREAM_ROOT = cloneRef(MODE.remote, ref);
 }
-
 function main() {
   console.log("===============================================================");
   console.log("  🔄 GS-1 vendoring sync (upstream ─▶ vendor/gs1)");
   console.log("===============================================================\n");
-
   resolveUpstream();
-
-  // Set as soon as the upstream root is known, so the clone path gets the same
-  // guarantee as a `--from` checkout: DEST_ROOT can never be inside it.
   assertDirection();
   console.log(`  to:     ${DEST_ROOT}\n`);
-
-  // ---- 1. The .wasm artifacts --------------------------------------------
-  // They are build outputs and are gitignored upstream, so a fresh clone
-  // legitimately has none. In GitHub mode we build them from the clone's own
-  // Rust sources (writing the cargo output outside the clone); a `--from`
-  // checkout has to arrive built, because this repository's CI has no Rust
-  // toolchain and could never rebuild them.
   const missingWasm = WASM_FILES.filter((rel) => !upstreamHas(rel));
   if (missingWasm.length > 0) {
     if (MODE.from) {
@@ -602,8 +384,6 @@ function main() {
     }
     buildWasmCores(UPSTREAM_ROOT);
   }
-
-  // ---- 2. Inspect the cores before copying anything ------------------------
   const simd = inspectWasm(readUpstream(WASM_FILES[0]), sourceOf(WASM_FILES[0]));
   const scalar = inspectWasm(readUpstream(WASM_FILES[1]), sourceOf(WASM_FILES[1]));
   if (simd !== scalar) {
@@ -613,15 +393,9 @@ function main() {
       "A mixed build would ship two incompatible engines. Rebuild both.",
     ]);
   }
-
-  // ---- 3. Read metadata ----------------------------------------------------
   const pkg = readUpstreamPackage();
   const commit = upstreamCommit();
   const version = pkg.version ?? "0.0.0";
-
-  // The commit SHA only identifies the *text* we vendored if those files were
-  // clean. The artifacts are gitignored, so they never show up here; the clone
-  // is clean by construction, while a `--from` checkout may not be.
   const tracked = VENDORED_FILES.filter((f) => !f.endsWith(".wasm"));
   let dirty = false;
   try {
@@ -638,8 +412,6 @@ function main() {
         "      Commit upstream (or accept a non-reproducible pin) and re-sync.\n",
     );
   }
-
-  // ---- 4. Vendor the files -------------------------------------------------
   const manifest = {};
   for (const rel of VENDORED_FILES) {
     const bytes = readUpstream(rel);
@@ -648,42 +420,26 @@ function main() {
     const kb = (bytes.length / 1024).toFixed(1);
     console.log(`  ✅ vendored ${rel.padEnd(38)} ${kb.padStart(8)} KB  ${manifest[rel].sha256.slice(0, 16)}…`);
   }
-
   pruneToManagedSet();
-
-  // ---- 5. Write the pin ----------------------------------------------------
-  // Written last, and never hashed into itself. Deliberately has no timestamp:
-  // an unchanged upstream must reproduce a byte-identical UPSTREAM.json so
-  // `git diff` staying clean is itself a drift signal.
   const upstreamManifest = {
     $comment:
       "Generated by scripts/sync-gs1.mjs — do not hand-edit. One-directional pin of the GS-1 core; re-run the sync to refresh.",
-    upstream: {
-      name: pkg.name ?? "groove-synth-gs1",
-      version,
-      commit,
-      license: pkg.license ?? "MIT",
-      dirty,
-    },
+    upstream: { name: pkg.name ?? "groove-synth-gs1", version, commit, license: pkg.license ?? "MIT", dirty },
     abi: simd,
     files: Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b))),
   };
   writeVendored("UPSTREAM.json", JSON.stringify(upstreamManifest, null, 2) + "\n");
-
   console.log(`\n  📌 wrote vendor/gs1/UPSTREAM.json`);
   console.log(`     upstream ${upstreamManifest.upstream.name} v${version} @ ${commit.slice(0, 12)}`);
   console.log(`     ABI ${simd}, ${VENDORED_FILES.length} files pinned`);
-  // Publish the runtime copies (see PUBLIC_COPIES).
   const publicGs1 = path.join(REPO_ROOT, "public", "gs1");
   mkdirSync(publicGs1, { recursive: true });
   for (const [from, to] of Object.entries(PUBLIC_COPIES)) {
     copyFileSync(path.join(DEST_ROOT, from), path.join(publicGs1, to));
     console.log(`  📦 published public/gs1/${to}`);
   }
-
   console.log("\n🎉 GS-1 vendored. Run `node scripts/check-gs1.mjs` to verify the pin.\n");
 }
-
 try {
   main();
 } catch (error) {

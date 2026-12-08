@@ -1,72 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { parseManifest } from "../../data/sampleManifest";
-import {
-  changeStoredUserLibraries,
-  readStoredUserLibraries,
-  type LibraryStorage,
-} from "../../data/userLibraryStore";
+import { changeStoredUserLibraries, readStoredUserLibraries, type LibraryStorage } from "../../data/userLibraryStore";
 import type { UserSoundLibrary } from "../../data/userLibraries";
-
-/** The manifest the app itself loads by default, so the ids below are the ones the catalogue will really use. */
 const MANIFEST_URL = "/samples/manifest.json";
-
-/**
- * ⭐ **Adding your own sound source, in the app — the web half of `add_sample_library`.**
- *
- * The owner asked for this on both surfaces, and the two share everything that decides what a library *is*:
- * `parseUserLibraries` validates an entry and `mergeUserLibraries` puts it into the catalogue before asset ids
- * are made. So this component owns only what a browser adds — a form, a list, and the two things a person has
- * to be able to see: **whose library it is** and **whether it is actually reachable**.
- *
- * Three decisions worth stating, because each is a place this could have been quietly wrong:
- *
- *   * **The licence is required and `unknown` is offered as an answer.** A guessed licence would be believed,
- *     so the form says "unknown" in as many words rather than leaving the field blank and defaulting it.
- *   * **`durationSeconds` is optional and its absence is explained where it matters.** The catalogue refuses an
- *     entry with no measured duration — "a duration nobody measured is not a duration" — so a library without
- *     one is registered *and* reported as not yet playable, instead of being accepted and then missing.
- *   * **A library that would take a built-in's id is refused with the reason.** `reservedIds` comes from the
- *     catalogue the caller already has; without it the library would be stored and then dropped at merge time,
- *     looking to the person like it worked.
- */
-export interface SampleLibrariesPanelProps {
-  /** Ids the project already ships, so a collision can be refused here rather than silently later. */
-  reservedIds?: string[];
-  /** Injectable for tests; defaults to the browser's own storage. */
-  storage?: LibraryStorage | null;
-}
-
-/** The empty form, so "add" starts from a stated blank rather than from whatever was typed last. */
-const EMPTY_FORM = {
-  id: "",
-  name: "",
-  licence: "unknown",
-  sfz: "",
-  repo: "",
-  pin: "",
-  sourceUrl: "",
-  durationSeconds: "",
-};
-
+export interface SampleLibrariesPanelProps { reservedIds?: string[]; storage?: LibraryStorage | null; }
+const EMPTY_FORM = { id: "", name: "", licence: "unknown", sfz: "", repo: "", pin: "", sourceUrl: "", durationSeconds: "" };
 export function SampleLibrariesPanel({ reservedIds = [], storage }: SampleLibrariesPanelProps) {
   const [libraries, setLibraries] = useState<UserSoundLibrary[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const { t } = useLanguage();
   const [message, setMessage] = useState<string | undefined>(undefined);
-  /**
-   * ⭐ **The ids the project already ships, read from the manifest the app itself loads.**
-   *
-   * Without these, a library taking a built-in's id is accepted here — and then dropped at catalogue merge,
-   * which is the failure that looks to a person like it worked. `mergeUserLibraries` refuses it too, and must,
-   * because that is where the catalogue is built; this refusal exists so the message arrives at the moment of
-   * typing rather than as an instrument that never appears.
-   *
-   * Parsed with `parseManifest`, the same parser the catalogue uses, rather than a second reader of the same
-   * file. If the fetch fails the list is empty and the merge's own refusal still holds — the failure mode is a
-   * worse message, not a hole.
-   */
   const [shippedIds, setShippedIds] = useState<string[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -86,26 +31,14 @@ export function SampleLibrariesPanel({ reservedIds = [], storage }: SampleLibrar
       cancelled = true;
     };
   }, []);
-
   const refresh = useCallback(() => {
     const read = readStoredUserLibraries(storage);
     setLibraries(read.libraries);
     setProblems(read.problems);
   }, [storage]);
-
   useEffect(refresh, [refresh]);
-
-  /**
-   * The union of what the caller passed and what the shipped manifest states. A caller that already knows the
-   * catalogue can pass it; one that does not is covered by the fetch above.
-   */
   const reserved = useMemo(() => new Set([...reservedIds, ...shippedIds]), [reservedIds, shippedIds]);
-
   const submit = () => {
-    /**
-     * The form is turned into a candidate and handed to the shared validator unchanged: no field is coerced
-     * here, so what this panel accepts is exactly what the MCP surface accepts.
-     */
     const candidate = {
       id: form.id.trim(),
       name: form.name.trim(),
@@ -126,14 +59,12 @@ export function SampleLibrariesPanel({ reservedIds = [], storage }: SampleLibrar
       setMessage(undefined);
     }
   };
-
   const remove = (id: string) => {
     const result = changeStoredUserLibraries({ remove: id, reservedIds: reserved }, storage);
     setLibraries(result.libraries);
     setProblems(result.problems);
     setMessage(result.changed === "removed" ? t("sample_libraries_removed", { id }) : undefined);
   };
-
   return (
     <section data-testid="sample-libraries-panel" className="flex flex-col gap-4 text-text">
       <header className="flex flex-col gap-1">
@@ -142,7 +73,6 @@ export function SampleLibrariesPanel({ reservedIds = [], storage }: SampleLibrar
             that their own orchestral library can be played by the same engine as everything else. */}
         <p className="text-xs opacity-80">{t("sample_libraries_intro")}</p>
       </header>
-
       {problems.length > 0 && (
         <ul data-testid="sample-library-problems" className="flex flex-col gap-1 text-xs text-[rgb(var(--d-danger))]">
           {problems.map((problem) => (
@@ -150,11 +80,8 @@ export function SampleLibrariesPanel({ reservedIds = [], storage }: SampleLibrar
           ))}
         </ul>
       )}
-
       {libraries.length === 0 ? (
-        <p data-testid="sample-libraries-empty" className="text-xs opacity-70">
-          No libraries of your own are registered yet.
-        </p>
+        <p data-testid="sample-libraries-empty" className="text-xs opacity-70"> No libraries of your own are registered yet. </p>
       ) : (
         <ul data-testid="sample-libraries-list" className="flex flex-col gap-2">
           {libraries.map((library) => (
@@ -185,7 +112,6 @@ export function SampleLibrariesPanel({ reservedIds = [], storage }: SampleLibrar
           ))}
         </ul>
       )}
-
       <div className="flex flex-col gap-2 rounded border border-[rgb(var(--d-line))] p-3">
         <h4 className="text-xs font-semibold">Register a library</h4>
         <label className="flex flex-col gap-1 text-xs">
@@ -279,18 +205,11 @@ export function SampleLibrariesPanel({ reservedIds = [], storage }: SampleLibrar
           </label>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-testid="sample-library-add"
-            className="rounded bg-[rgb(var(--d-accent))] px-3 py-1 text-sm text-[rgb(var(--d-on-accent))]"
-            onClick={submit}
-          >
+          <button type="button" data-testid="sample-library-add" className="rounded bg-[rgb(var(--d-accent))] px-3 py-1 text-sm text-[rgb(var(--d-on-accent))]" onClick={submit}>
             Register
           </button>
           {message && (
-            <span data-testid="sample-library-message" className="text-xs opacity-80">
-              {message}
-            </span>
+            <span data-testid="sample-library-message" className="text-xs opacity-80">{message}</span>
           )}
         </div>
       </div>

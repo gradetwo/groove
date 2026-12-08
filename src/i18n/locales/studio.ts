@@ -1,5 +1,4 @@
 export const studioMessages = {
-  // Transport & Sequencer
   bpm: { en: "BPM", zh: "速度 (BPM)" },
   swing: { en: "Swing", zh: "摇摆度" },
   master_vol: { en: "Master", zh: "总音量" },
@@ -24,8 +23,6 @@ export const studioMessages = {
   pitch: { en: "Pitch", zh: "音高" },
   scale: { en: "Scale", zh: "调式 / 音阶" },
   root_key: { en: "Key", zh: "基调" },
-
-  // Velocity Lane
   vel_drawer_title: { en: "VELOCITY (0-127)", zh: "力度抽屉 (0-127)" },
   vel_reset_100: { en: "Reset flat 100", zh: "重置为标准力度 100" },
   vel_accent_downbeats: { en: "Accent downbeats", zh: "正拍重音 (122/90)" },
@@ -34,26 +31,14 @@ export const studioMessages = {
   vel_humanize: { en: "Humanize ±15%", zh: "微随机人性化" },
   vel_close: { en: "Close drawer", zh: "关闭力度抽屉" },
   vel_drag_hint: { en: "Drag to paint", zh: "滑动绘制力度" },
-
-  // Parameter lane keyboard (U10): one tab stop with a cursor, arrows edit, and a live region says
-  // what changed. The four parameter names live here because a rotating announcement needs the same
-  // word the dimension buttons use.
   dim_velocity: { en: "Velocity", zh: "力度" },
   dim_gate: { en: "Length", zh: "音长" },
   dim_probability: { en: "Probability", zh: "概率" },
   dim_ratchet: { en: "Ratchet", zh: "滚奏" },
   vel_lane_group: { en: "Step parameters", zh: "逐步参数" },
   vel_step_aria: { en: "Step {step} · {dimension}", zh: "第 {step} 步 · {dimension}" },
-  vel_step_value: {
-    en: "Step {step} · {dimension} {value}",
-    zh: "第 {step} 步 · {dimension} {value}",
-  },
-  vel_kb_hint: {
-    en: "Up and Down change the value, Left and Right move between steps, hold Shift for bigger jumps",
-    zh: "上下键改数值，左右键换步，按住 Shift 幅度更大",
-  },
-
-  // Pitch Picker & Scale Lock (P6-02)
+  vel_step_value: { en: "Step {step} · {dimension} {value}", zh: "第 {step} 步 · {dimension} {value}" },
+  vel_kb_hint: { en: "Up and Down change the value, Left and Right move between steps, hold Shift for bigger jumps", zh: "上下键改数值，左右键换步，按住 Shift 幅度更大" },
   pitch_modal_aria: { en: "Scale-Locked Note Pitch Picker", zh: "调式锁定音高选择器" },
   pitch_modal_title: { en: "Pitch & Scale Matrix", zh: "音高与调式网格" },
   pitch_octave_range: { en: "Octave Range:", zh: "八度音区 (Octave):" },
@@ -69,8 +54,6 @@ export const studioMessages = {
   pitch_in_scale: { en: "In Scale", zh: "调内音" },
   pitch_out_of_scale: { en: "Out of Scale", zh: "离调音" },
   pitch_degree_root: { en: "Root (1st)", zh: "主音 (1st)" },
-
-  // Euclidean Rhythm Generator
   euclidean_modal_aria: { en: "Euclidean Rhythm Generator", zh: "欧几里得数学节奏生成器" },
   euclidean_modal_title: { en: "Euclidean Rhythm Generator", zh: "欧几里得数学节奏生成器" },
   euclidean_desc: { en: "Distribute hits evenly across steps using Bjorklund mathematical algorithm", zh: "利用 Bjorklund 数学算法将击打均匀分布于步进环上，衍生世界各地经典多聚节拍" },
@@ -80,23 +63,14 @@ export const studioMessages = {
   euclidean_rotation: { en: "Rotation Shift:", zh: "相位偏移 (Rotation):" },
   euclidean_presets: { en: "Classic Euclidean Rhythms:", zh: "经典世界律动预设:" },
   euclidean_apply: { en: "Apply to Track", zh: "应用到当前音轨" },
-
-  // Studio Controls & Info
   studio_title: { en: "Synthesizer Sequencer Studio", zh: "全功能步进音序工作台" },
   studio_view_dossier: { en: "View Dossier", zh: "查看详情" },
   studio_load_initial_chords: { en: "Chord Progression Active", zh: "已载入定制和弦走向" },
   studio_clear_chords: { en: "Clear Chords", zh: "清除和弦" },
   studio_tap_tempo: { en: "TAP", zh: "测速" },
-
-  // Toolbar (U-11: migrated from inline bilingual ternaries)
   toolbar_dossier_expand_title: { en: "Expand dossier", zh: "展开风格档案" },
   toolbar_dossier_short: { en: "Info", zh: "风格" },
   toolbar_pause: { en: "PAUSE", zh: "暂停" },
-  /**
-   * ⭐ **Stop, beside Play/Pause rather than behind a toggle.** While Pause was secretly a stop the transport could be
-   * rewound from that button; a real pause removed the action, and a toggle has no second press that can perform it.
-   * This is the studio's own word for the control the arrangement view already has (`arrangement_stop`).
-   */
   toolbar_stop: { en: "STOP", zh: "停止" },
   toolbar_play: { en: "PLAY", zh: "播放" },
   toolbar_bpm_title: { en: "Tempo (40-240 BPM)", zh: "节奏速度 (40-240 BPM)" },
@@ -167,28 +141,19 @@ export const studioMessages = {
     zh: "拖动区域可移动，拖右边缘可改重复次数。方向键移动，Shift+方向键改长度，Ctrl/Cmd+D 复制，Delete 删除。",
   },
   arrangement_close: { en: "Close the arrangement view", zh: "关闭编排视图" },
-  arrangement_empty: {
-    en: "No sections yet — the sequencer's song chain creates them.",
-    zh: "还没有段落——在音序器的歌曲链里添加。",
-  },
+  arrangement_empty: { en: "No sections yet — the sequencer's song chain creates them.", zh: "还没有段落——在音序器的歌曲链里添加。" },
   arrangement_problems: { en: "Will not play:", zh: "不会播放：" },
   arrangement_section_word: { en: "Section", zh: "段落" },
   arrangement_select_hint: { en: "Select a region to edit it", zh: "选择一个区域以编辑" },
   arrangement_selected: { en: "Selected: {name} · {bars} bars", zh: "已选：{name} · {bars} 小节" },
-  arrangement_region_aria: {
-    en: "Section {name}, clip {slot}, {bars} bars",
-    zh: "段落 {name}，片段 {slot}，{bars} 小节",
-  },
+  arrangement_region_aria: { en: "Section {name}, clip {slot}, {bars} bars", zh: "段落 {name}，片段 {slot}，{bars} 小节" },
   arrangement_resize_aria: { en: "Change how many bars {name} repeats", zh: "改变段落 {name} 的重复小节数" },
   arrangement_grow: { en: "+1 bar", zh: "加 1 小节" },
   arrangement_shrink: { en: "−1 bar", zh: "减 1 小节" },
   arrangement_duplicate: { en: "Duplicate", zh: "复制段落" },
   arrangement_remove: { en: "Delete", zh: "删除段落" },
   arrangement_generate: { en: "Build an arrangement:", zh: "生成编排：" },
-  arrangement_form_aria: {
-    en: "Replace the arrangement with the {name} form, {bars} bars",
-    zh: "用「{name}」形式替换编排，共 {bars} 小节",
-  },
+  arrangement_form_aria: { en: "Replace the arrangement with the {name} form, {bars} bars", zh: "用「{name}」形式替换编排，共 {bars} 小节" },
   arrangement_fill_badge: { en: "fill", zh: "加花" },
   arrangement_label_placeholder: { en: "Name this section", zh: "给这个段落命名" },
   arrangement_mute_hint: { en: "Silence the {lane} lane for this section", zh: "对本段落静音 {lane} 轨" },
@@ -239,12 +204,6 @@ export const studioMessages = {
   toolbar_genre_maker_title: { en: "Custom Genre Maker (P7-03)", zh: "自定义曲风工坊 (P7-03)" },
   toolbar_genre_maker_aria: { en: "Genre Maker", zh: "曲风工坊" },
   toolbar_genre_maker_label: { en: "Maker", zh: "曲风工坊" },
-  /**
-   * The export *menu*'s own label.
-   *
-   * It used to borrow the key `export`, which means "MIDI" — so the menu of five formats was titled after one
-   * of them and nobody found WAV. Export is a primary action now (tier 1) and says so.
-   */
   toolbar_export_menu: { en: "Export", zh: "导出" },
   toolbar_export_midi: { en: "Export MIDI", zh: "导出 MIDI 文件" },
   toolbar_export_als: { en: "Export Ableton Set", zh: "导出 Ableton 工程" },
@@ -270,9 +229,6 @@ export const studioMessages = {
   toolbar_fx_saturation: { en: "Tape Saturation", zh: "磁带饱和温暖感 (Tanh Soft Clip)" },
   toolbar_fx_chorus: { en: "Stereo Chorus", zh: "立体声合唱空间化" },
   toolbar_fx_bitcrusher: { en: "Lo-Fi Bitcrusher", zh: "低比特数字失真 (Bitcrusher)" },
-  // D-05: the FX rack's parameters, which the UI exposed as on/off toggles only. The
-  // engine accepted all seven the whole time, so these labels are the difference between
-  // "a shell with no core" and a usable rack.
   toolbar_fx_filter_cutoff: { en: "Filter cutoff (log scale)", zh: "滤波截止频率（对数刻度）" },
   toolbar_fx_filter_type: { en: "Filter type", zh: "滤波类型" },
   toolbar_fx_filter_q: { en: "Filter resonance (Q)", zh: "滤波共振 (Q)" },
@@ -281,8 +237,6 @@ export const studioMessages = {
   toolbar_fx_chorus_rate: { en: "Chorus rate", zh: "合唱速率" },
   toolbar_fx_bit_depth: { en: "Bit depth", zh: "比特深度" },
   toolbar_fx_advanced: { en: "Show advanced FX parameters", zh: "显示高级 FX 参数" },
-  // E-10 Track Inspector — the Logic-style per-track detail panel (mix / insert chain /
-  // timbre). Grouped here with the other studio-panel strings.
   track_inspector_title: { en: "Track Inspector", zh: "轨道检查器" },
   track_inspector_close: { en: "Close track inspector", zh: "关闭轨道检查器" },
   track_inspector_open_title: { en: "Track settings: mix, effects, timbre", zh: "轨道设置：混音 / 效果 / 音色" },
@@ -315,7 +269,6 @@ export const studioMessages = {
   track_inspector_bypass: { en: "Bypass all", zh: "旁通全部" },
   track_inspector_bypass_hint: { en: "Turn every insert stage off", zh: "关闭所有插入效果级" },
   track_inspector_bypassed: { en: "Bypassed", zh: "已旁通" },
-  // Effects page redesign (v2.0.21): signal-flow strip + computed curves.
   insert_flow_title: { en: "Signal chain", zh: "信号链" },
   insert_flow_hint: { en: "Click a stage to edit it. The dot is its on/off switch.", zh: "点某一级编辑它；圆点是它的开关。" },
   insert_curve_eq_aria: { en: "EQ frequency response", zh: "EQ 频响曲线" },
@@ -331,17 +284,9 @@ export const studioMessages = {
   insert_stage_drive: { en: "Drive", zh: "驱动" },
   insert_eq_bands: { en: "Bands", zh: "各级" },
   toolbar_haptic_label: { en: "HAPTIC:", zh: "触感:" },
-  // P6: GS-1 voices the chords and lead tracks. Defaults on; turning it off restores the
-  // previous (native) voices and the choice persists.
   toolbar_gs1_label: { en: "GS-1:", zh: "GS-1 音色:" },
-  toolbar_gs1_title: {
-    en: "Voices the chords and lead tracks with the GS-1 synth. Turn off to use the original voices.",
-    zh: "用 GS-1 合成器演奏和弦与旋律轨。关闭则回到原来的音色。",
-  },
+  toolbar_gs1_title: { en: "Voices the chords and lead tracks with the GS-1 synth. Turn off to use the original voices.", zh: "用 GS-1 合成器演奏和弦与旋律轨。关闭则回到原来的音色。" },
   toolbar_haptic_title: { en: "Toggle Haptic Feedback", zh: "触觉震动反馈开关" },
-  // Audio settings panel. Three of these controls already existed in the engine (and were
-  // persisted) with no UI, so this is where the listener can finally reach them; the GS-1
-  // switch lives here as well, with a shortcut left in the toolbar drawer.
   audio_settings_title: { en: "Audio Settings", zh: "音频设置" },
   audio_settings_open: { en: "Audio settings", zh: "音频设置" },
   audio_settings_on: { en: "ON", zh: "开" },
@@ -353,41 +298,22 @@ export const studioMessages = {
     zh: "这次分轨导出约需 {megabytes} MB 内存；Safari 内存不足时会直接重启页面。若发生，请减少轨道数或缩短长度。",
   },
   audio_settings_debug_label: { en: "Debug panel", zh: "调试信息面板" },
-  audio_settings_debug_hint: {
-    en: "Shows live status over the current view — draggable, and it collapses to a small pill.",
-    zh: "在当前页面上方显示运行状态；可拖动，可收成一个小圆点。",
-  },
+  audio_settings_debug_hint: { en: "Shows live status over the current view — draggable, and it collapses to a small pill.", zh: "在当前页面上方显示运行状态；可拖动，可收成一个小圆点。" },
   audio_settings_gs1_label: { en: "GS-1 synth for chords & lead", zh: "和弦/旋律轨使用 GS-1 合成器" },
-  audio_settings_gs1_hint: {
-    en: "On by default. Turn it off to voice those two tracks with the original native patches.",
-    zh: "默认开启。关闭后这两条轨道回到原来的原生音色。",
-  },
+  audio_settings_gs1_hint: { en: "On by default. Turn it off to voice those two tracks with the original native patches.", zh: "默认开启。关闭后这两条轨道回到原来的原生音色。" },
   audio_settings_section_protection: { en: "Level & protection", zh: "电平与听力保护" },
   audio_settings_master_volume: { en: "Master volume", zh: "总音量" },
   audio_settings_hearing_protection: { en: "Hearing protection", zh: "听力保护" },
-  audio_settings_hearing_protection_hint: {
-    en: "Caps the master output at the limit below.",
-    zh: "把总输出限制在下面的上限之内。",
-  },
+  audio_settings_hearing_protection_hint: { en: "Caps the master output at the limit below.", zh: "把总输出限制在下面的上限之内。" },
   audio_settings_max_volume_limit: { en: "Max volume limit", zh: "音量上限" },
-  audio_settings_max_volume_limit_hint: {
-    en: "Only applies while hearing protection is on.",
-    zh: "仅在听力保护开启时生效。",
-  },
-  audio_settings_effective_volume: {
-    en: "Protection is holding the output at {value}%.",
-    zh: "听力保护已把输出压到 {value}%。",
-  },
-  // Chord articulation names. Chord length is decided by the genre rather than by the grid, so
-  // the chords row shows which articulation is in force and how many steps it rings for.
+  audio_settings_max_volume_limit_hint: { en: "Only applies while hearing protection is on.", zh: "仅在听力保护开启时生效。" },
+  audio_settings_effective_volume: { en: "Protection is holding the output at {value}%.", zh: "听力保护已把输出压到 {value}%。" },
   chord_articulation_block: { en: "block", zh: "柱式" },
   chord_articulation_strum: { en: "strum", zh: "扫弦" },
   chord_articulation_roll: { en: "roll", zh: "滚奏" },
   chord_articulation_stab: { en: "stab", zh: "短促" },
   chord_articulation_sustain: { en: "sustain", zh: "长音" },
   chord_articulation_comp: { en: "comp", zh: "伴奏" },
-  // Global settings panel (item ⑤). Entry point: header, between the language switch and the
-  // version button. Tabs group parameters by what the user is changing, not by module.
   settings_title: { en: "Settings", zh: "设置" },
   settings_open: { en: "Settings", zh: "设置" },
   settings_tab_audio: { en: "Audio", zh: "音频" },
@@ -401,17 +327,8 @@ export const studioMessages = {
   settings_haptics_unsupported: { en: "This browser exposes no vibration API, so the switch has no effect here.", zh: "当前浏览器没有震动接口，这个开关在此设备上不会生效。" },
   settings_haptics_intensity: { en: "Intensity", zh: "强度" },
   settings_section_language: { en: "Language", zh: "语言" },
-  /*
-   * The skin picker, on the desktop and the iPad.
-   *
-   * Same six skins as the phone's 更多 → 外观, and the same choice: `[data-skin]` is on the document root,
-   * so a skin picked here *is* the skin the phone shell wears.
-   */
   settings_section_appearance: { en: "Appearance", zh: "外观" },
-  settings_section_appearance_hint: {
-    en: "The phone's six skins, applied to the whole app — the same palette on both surfaces.",
-    zh: "手机端的六套皮肤，作用于整个应用——两个界面用同一套配色。",
-  },
+  settings_section_appearance_hint: { en: "The phone's six skins, applied to the whole app — the same palette on both surfaces.", zh: "手机端的六套皮肤，作用于整个应用——两个界面用同一套配色。" },
   settings_section_layout: { en: "Layout defaults", zh: "布局默认值" },
   settings_layout_hint: { en: "Saved for the next launch. Toggling inside the studio still wins for the current session.", zh: "保存后下次启动生效；本次会话中以工作台里的开关为准。" },
   settings_layout_sidebar: { en: "Sidebar collapsed", zh: "侧栏默认收起" },
@@ -438,9 +355,6 @@ export const studioMessages = {
     zh: "一个文件，含版本、浏览器、当前乐曲量、以及最近的错误。不含音符、不含路径、不含令牌。",
   },
   settings_about_gs1: { en: "GS-1 voices (chords/lead)", zh: "GS-1 新架构音色（和弦/旋律）" },
-  /**
-   * ⭐ **The contact address, in one place.** `groove@wangda.today` is where anything that needs an address points, and the bug line is a `mailto:` so that reporting one does not require finding this page first.
-   */
   settings_about_contact: { en: "Contact", zh: "联系" },
   settings_about_report_bug: { en: "Report a bug by email", zh: "发邮件上报问题" },
   settings_about_gs1_on: { en: "on — switch it in the Audio tab", zh: "已开启 — 可在「音频」页关闭" },
@@ -455,12 +369,8 @@ export const studioMessages = {
   mobile_quick_stop: { en: "Stop", zh: "停止" },
   mobile_quick_keys: { en: "Keys", zh: "琴键" },
   mobile_quick_controls: { en: "Mobile quick controls", zh: "移动端快捷控制条" },
-  // Unsaved-changes guard (item ⑧). Destructive actions ask before discarding pattern edits.
   unsaved_title: { en: "Unsaved changes", zh: "有未保存的修改" },
-  unsaved_message: {
-    en: "“{action}” will replace the current pattern and its B slot. Save first, or discard the edits?",
-    zh: "「{action}」会替换当前 pattern 与 B 槽的内容。要先保存，还是丢弃这些修改？",
-  },
+  unsaved_message: { en: "“{action}” will replace the current pattern and its B slot. Save first, or discard the edits?", zh: "「{action}」会替换当前 pattern 与 B 槽的内容。要先保存，还是丢弃这些修改？" },
   unsaved_action_genre: { en: "switch genre to {name}", zh: "切换到曲风 {name}" },
   unsaved_action_slot: { en: "switch pattern slot to {name}", zh: "切换到槽位 {name}" },
   unsaved_action_project: { en: "load project {name}", zh: "载入工程 {name}" },
@@ -473,7 +383,6 @@ export const studioMessages = {
   unsaved_dont_ask: { en: "Do not ask again", zh: "下次不再提醒" },
   unsaved_saved: { en: "Saved ✓", zh: "已保存 ✓" },
   unsaved_save_no_project_hint: { en: "No project yet: saving opens the project hub so you can name one first.", zh: "还没有工程：点保存会先打开工程中心，让你命名后再保存。" },
-  // Timbre picker (item ②): categories + search over the 115 instrument names.
   instrument_current_unlisted: { en: "current", zh: "当前" },
   instrument_current_unlisted_hint: {
     en: "This is the track's current timbre but it is not one of the preset names (a drum track holds a kick preset here, for instance). Choosing a listed name replaces it.",
@@ -495,7 +404,6 @@ export const studioMessages = {
   arrangement_tempo_map_remove: { en: "Remove tempo point", zh: "删除变速点" },
   arrangement_tempo_map_empty: { en: "One tempo for the whole arrangement — add a change to vary it.", zh: "整曲一个速度 —— 加一个变速点即可变化。" },
   arrangement_tempo_map_hint: { en: "Bar 0 is the start; points are sorted by bar, and the last one written for a bar wins.", zh: "第 0 小节是开头；按小节排序，同一小节以最后写入的为准。" },
-
   track_rename_label: { en: "Track name", zh: "轨道名" },
   track_rename_hint: { en: "Click to rename this track", zh: "点击重命名这条轨道" },
   user_preset_label: { en: "My presets", zh: "我的预置" },
@@ -512,7 +420,6 @@ export const studioMessages = {
   user_preset_delete: { en: "Delete", zh: "删除" },
   user_preset_has_code: { en: "this lane has its own sound", zh: "这条轨道有自己的声音" },
   user_preset_no_code: { en: "this lane uses the table's sound", zh: "这条轨道用表里的声音" },
-
   instrument_category_keys: { en: "Keys", zh: "键盘" },
   instrument_category_synthLead: { en: "Synth lead", zh: "合成主音" },
   instrument_category_bass: { en: "Bass", zh: "贝斯" },
@@ -526,7 +433,6 @@ export const studioMessages = {
   instrument_showing: { en: "{shown} of {total} shown", zh: "显示 {shown} / {total}" },
   instrument_gs1_hint: { en: "GS-1 voices these", zh: "这些由 GS-1 演奏" },
   instrument_gs1_badge_title: { en: "Voiced by GS-1 when the new architecture is on", zh: "新架构开启时由 GS-1 演奏" },
-  // Piano roll (item ⑦). It edits the studio's own pattern, so the limits it states are real.
   roll_title: { en: "Piano roll", zh: "钢琴卷帘" },
   roll_close: { en: "Close piano roll", zh: "收起钢琴卷帘" },
   roll_track: { en: "Track", zh: "轨道" },
@@ -535,27 +441,15 @@ export const studioMessages = {
     en: "Piano roll keyboard: arrow keys move the cursor (hold Shift for a bar or an octave), Home and End jump to the first and last step, Enter adds or removes a note, Delete removes it, plus or minus changes its velocity, and square brackets change its length (hold Shift for ten or for a beat).",
     zh: "钢琴卷帘键盘操作：方向键移动光标（按住 Shift 跨小节或八度），Home / End 跳到首尾步，Enter 添加或删除音符，Delete 删除，加号 / 减号调整力度，方括号调整音长（按住 Shift 为十或一拍）。",
   },
-  roll_kb_cursor_empty: {
-    en: "{note} · step {step} · empty",
-    zh: "{note} · 第 {step} 步 · 空",
-  },
-  roll_kb_cursor_note: {
-    en: "{note} · step {step} · velocity {velocity}",
-    zh: "{note} · 第 {step} 步 · 力度 {velocity}",
-  },
+  roll_kb_cursor_empty: { en: "{note} · step {step} · empty", zh: "{note} · 第 {step} 步 · 空" },
+  roll_kb_cursor_note: { en: "{note} · step {step} · velocity {velocity}", zh: "{note} · 第 {step} 步 · 力度 {velocity}" },
   roll_kb_added: { en: "Added {note} · step {step}", zh: "已添加 {note} · 第 {step} 步" },
   roll_kb_removed: { en: "Removed {note} · step {step}", zh: "已删除 {note} · 第 {step} 步" },
   roll_kb_velocity: { en: "{note} velocity {velocity}", zh: "{note} 力度 {velocity}" },
-  roll_kb_velocity_many: {
-    en: "{count} notes · velocity {velocity}",
-    zh: "{count} 个音 · 力度 {velocity}",
-  },
+  roll_kb_velocity_many: { en: "{count} notes · velocity {velocity}", zh: "{count} 个音 · 力度 {velocity}" },
   roll_kb_moved: { en: "Moved to {note} · step {step}", zh: "已移动到 {note} · 第 {step} 步" },
   roll_kb_length: { en: "{note} length {steps} steps", zh: "{note} 音长 {steps} 步" },
-  roll_kb_length_many: {
-    en: "{count} notes · length {steps} steps",
-    zh: "{count} 个音 · 音长 {steps} 步",
-  },
+  roll_kb_length_many: { en: "{count} notes · length {steps} steps", zh: "{count} 个音 · 音长 {steps} 步" },
   roll_kb_audition: { en: "Audition {note}", zh: "试听 {note}" },
   roll_keybed_group: { en: "Pitch keys", zh: "音高琴键" },
   roll_keybed_key: { en: "Key {note}", zh: "琴键 {note}" },
@@ -570,7 +464,6 @@ export const studioMessages = {
   roll_velocity: { en: "Velocity", zh: "力度" },
   roll_length: { en: "Length", zh: "音长" },
   roll_note_meta: { en: "length {gate} steps · velocity {velocity}", zh: "音长 {gate} 步 · 力度 {velocity}" },
-  // Piano-roll rebuild (v2.0.22): tools, velocity lane, quantise/legato and the inspector.
   roll_tools: { en: "Tools", zh: "工具" },
   roll_tool_pointer: { en: "Pointer", zh: "指针" },
   roll_tool_pencil: { en: "Pencil", zh: "铅笔" },
@@ -584,10 +477,7 @@ export const studioMessages = {
   roll_snap: { en: "Snap", zh: "吸附" },
   roll_snap_off: { en: "free", zh: "自由" },
   roll_quantize_lengths: { en: "Quantise len", zh: "量化音长" },
-  roll_quantize_lengths_hint: {
-    en: "Snap the selected notes' lengths to the snap value. Starts are already grid steps, so there is nothing to quantise there.",
-    zh: "把选中音符的音长吸附到吸附值。起点本来就是网格步，没有可量化的余地。",
-  },
+  roll_quantize_lengths_hint: { en: "Snap the selected notes' lengths to the snap value. Starts are already grid steps, so there is nothing to quantise there.", zh: "把选中音符的音长吸附到吸附值。起点本来就是网格步，没有可量化的余地。" },
   roll_legato: { en: "Legato", zh: "连音" },
   roll_legato_hint: {
     en: "Extend each selected note to the next note's start (or the loop end). This can shorten a note too, which is what legato means.",
@@ -602,10 +492,7 @@ export const studioMessages = {
   roll_start: { en: "Start", zh: "起点" },
   roll_steps_unit: { en: "steps", zh: "步" },
   roll_snap_hint: { en: "⌥-drag copies · ⌘/⇧-click adds to the selection · 1–5 switch tools", zh: "⌥ 拖动复制 · ⌘/⇧ 点选追加 · 1–5 切工具" },
-  roll_split_failed: {
-    en: "Nothing to split here: the scissors need a note and a free step right after it.",
-    zh: "这里没法剪：剪刀需要一个音符，且它右边要有空位。",
-  },
+  roll_split_failed: { en: "Nothing to split here: the scissors need a note and a free step right after it.", zh: "这里没法剪：剪刀需要一个音符，且它右边要有空位。" },
   roll_select_hint: { en: "Click a cell to add a note, drag a note to move it, drag its edge to lengthen.", zh: "点空格加音、拖动音符移动、拖右边缘改音长。" },
   roll_quantise_hint: { en: "Notes start on the grid and length is a multiple of one step — that is what a step pattern is.", zh: "音符起点对齐网格、音长以「步」为单位——这是步进音序器的本质。" },
   roll_not_melodic: { en: "This track has no pitch: the roll edits bass, chords and lead. Pick one above.", zh: "这条轨道没有音高：卷帘编辑的是贝斯/和弦/旋律轨，请在上方选择。" },
@@ -656,51 +543,28 @@ export const studioMessages = {
   roll_progression_audition: { en: "Audition", zh: "试听进行" },
   roll_progression_applied: { en: "Progression applied: {name}", zh: "已写入和弦进行：{name}" },
   roll_progression_rhythm_bar: { en: "1 bar per chord", zh: "每小节 1 个和弦" },
-  roll_progression_rhythm_beats: {
-    en: "{n} beats per chord — a longer pattern changes slower",
-    zh: "每 {n} 拍换 1 个和弦 — 加长小节可以放慢",
-  },
+  roll_progression_rhythm_beats: { en: "{n} beats per chord — a longer pattern changes slower", zh: "每 {n} 拍换 1 个和弦 — 加长小节可以放慢" },
   roll_progression_repeat: { en: "repeated {n}×", zh: "重复 {n} 次" },
-  roll_progression_truncated: {
-    en: "pattern too short — only {placed} of {total} chords placed",
-    zh: "小节太短 — 只放得下 {placed}/{total} 个和弦",
-  },
+  roll_progression_truncated: { en: "pattern too short — only {placed} of {total} chords placed", zh: "小节太短 — 只放得下 {placed}/{total} 个和弦" },
   settings_replay_onboarding: { en: "Replay the new-user guide", zh: "重看新手引导" },
-  // U5: the sequencer toolbar had no way into the help centre.
   toolbar_help_title: { en: "Help for this screen", zh: "本页帮助" },
-
-  // U8: the studio auto-saves 500 ms after every change; say so.
   save_indicator_saving: { en: "Saving…", zh: "保存中…" },
   save_indicator_saved: { en: "Saved", zh: "已保存" },
   save_indicator_failed: { en: "Not saved", zh: "保存失败" },
   save_indicator_saved_at: { en: "Saved to this browser at {time}", zh: "已保存到本浏览器（{time}）" },
   save_indicator_local_only: { en: "Saved in this browser only — export to keep a copy", zh: "仅保存在本浏览器——要留副本请导出" },
   toolbar_group_help_label: { en: "Help", zh: "帮助" },
-
-  // U1: the first screen's single action, shown until playback has happened once.
-  first_run_prompt_text: {
-    en: "Press play to hear this groove — then light up a cell to change it.",
-    zh: "按播放先听一遍这段律动，再点亮一个格子改它。",
-  },
+  first_run_prompt_text: { en: "Press play to hear this groove — then light up a cell to change it.", zh: "按播放先听一遍这段律动，再点亮一个格子改它。" },
   first_run_prompt_play: { en: "Listen", zh: "先听一遍" },
   first_run_prompt_dismiss: { en: "Don't show this again", zh: "不再显示这条提示" },
   roll_preview_start: { en: "Play lane", zh: "试听本轨" },
   roll_preview_stop: { en: "Stop", zh: "停止" },
-  roll_preview_start_hint: {
-    en: "Play only this track's lane, without starting the full arrangement",
-    zh: "只播放这条轨道的内容，不启动整段编曲",
-  },
+  roll_preview_start_hint: { en: "Play only this track's lane, without starting the full arrangement", zh: "只播放这条轨道的内容，不启动整段编曲" },
   roll_preview_stop_hint: { en: "Stop the isolated preview", zh: "停止单独试听" },
   roll_preview_range: { en: "Range", zh: "范围" },
   roll_preview_range_all: { en: "Whole lane", zh: "全轨" },
   roll_preview_range_bar: { en: "Bar {bar}", zh: "第 {bar} 小节" },
-  // `roll_mobile_unavailable_*` and `mobile_note_editing_*` explained why the piano roll was withheld on a
-  // phone and what to use instead. The phone shell is cut (`docs/OPEN_WORK.md` §十三), the piano roll is
-  // offered on every surface now, and the notice that showed them went with it.
-  roll_preview_unavailable: {
-    en: "Preview unavailable for this track.",
-    zh: "本轨暂时无法单独试听。",
-  },
+  roll_preview_unavailable: { en: "Preview unavailable for this track.", zh: "本轨暂时无法单独试听。" },
   roll_vel_humanize_btn: { en: "Humanize", zh: "微动态" },
   roll_vel_compress_btn: { en: "Compress", zh: "平准压缩" },
   roll_vel_ramp_up_btn: { en: "Ramp ↗", zh: "渐强 ↗" },
@@ -743,24 +607,15 @@ export const studioMessages = {
   virtual_keyboard_velocity: { en: "Velocity", zh: "力度" },
   virtual_keyboard_sustain: { en: "Sustain", zh: "延音" },
   virtual_keyboard_chord_mode: { en: "Chord Mode", zh: "和弦演奏" },
-  virtual_keyboard_hint: {
-    en: "Play with keys A-; for white keys, W-P for black keys. Z/X: Octave · C/V: Velocity",
-    zh: "使用电脑键盘 A-; 弹奏白键，W-P 弹奏黑键。Z/X：八度 · C/V：力度",
-  },
+  virtual_keyboard_hint: { en: "Play with keys A-; for white keys, W-P for black keys. Z/X: Octave · C/V: Velocity", zh: "使用电脑键盘 A-; 弹奏白键，W-P 弹奏黑键。Z/X：八度 · C/V：力度" },
   unsaved_save_failed: { en: "Could not save: {error}", zh: "保存失败：{error}" },
   audio_settings_section_timing: { en: "Timing", zh: "时序" },
   audio_settings_latency_compensation: { en: "Latency compensation", zh: "延迟补偿" },
-  audio_settings_latency_compensation_hint: {
-    en: "Offsets note scheduling to cancel your output latency. 0 ms leaves the engine untouched.",
-    zh: "用于抵消输出延迟，微调音符的触发时刻。0 ms 表示不做任何调整。",
-  },
+  audio_settings_latency_compensation_hint: { en: "Offsets note scheduling to cancel your output latency. 0 ms leaves the engine untouched.", zh: "用于抵消输出延迟，微调音符的触发时刻。0 ms 表示不做任何调整。" },
   audio_settings_section_diagnostics: { en: "Diagnostics", zh: "诊断" },
   audio_settings_output_latency: { en: "Output latency (measured)", zh: "输出延迟（实测）" },
   audio_settings_limiter: { en: "Master limiter", zh: "母带限幅器" },
-  audio_settings_limiter_worklet: {
-    en: "true peak · {value} ms lookahead",
-    zh: "真峰值 · 前瞻 {value} ms",
-  },
+  audio_settings_limiter_worklet: { en: "true peak · {value} ms lookahead", zh: "真峰值 · 前瞻 {value} ms" },
   audio_settings_limiter_fallback: { en: "compressor fallback", zh: "压缩器降级方案" },
   toolbar_pan_hint: { en: "Wheel/drag to pan", zh: "滚轮/标尺拖拽可平移" },
   toolbar_scroll_left: { en: "Scroll left", zh: "向左滚动" },
@@ -780,8 +635,6 @@ export const studioMessages = {
   toolbar_keyboard_devices: { en: " · {count} MIDI device(s) connected", zh: " · 已连接 {count} 台 MIDI 设备" },
   toolbar_copy_a_to_b: { en: "Copy A to B", zh: "复制 A 到 B" },
   toolbar_copy_b_to_a: { en: "Copy B to A", zh: "复制 B 到 A" },
-
-  // Sequencer Action Toasts (U-11: migrated from inline bilingual ternaries)
   export_midi_done: { en: "Exported {name}.mid ✓", zh: "已导出 MIDI: {name}.mid ✓" },
   export_als_generating: { en: "Generating Ableton Live (.als) set...", zh: "正在生成 Ableton Live (.als) 工程包..." },
   export_als_done: { en: "Exported Ableton Live Set: {filename} ✓ (Compatible with Live 10/11/12)", zh: "已导出 Ableton Live 工程: {filename} ✓ (可直接在 Live 10/11/12 中打开)" },
@@ -790,44 +643,11 @@ export const studioMessages = {
   export_wav_rendering: { en: "Rendering offline WAV master...", zh: "正在离线高质量渲染 WAV 母带..." },
   export_mp3_rendering: { en: "Rendering and encoding MP3...", zh: "正在离线渲染并编码 MP3..." },
   export_wav_done: { en: "Exported Master WAV: {filename} ✓", zh: "母带 WAV 导出完成: {filename} ✓" },
-  /**
-   * B4 — the arrangement had gaps. Naming them is the point: a bounce that quietly drops a section is worse than
-   * one that says which section it could not play.
-   */
-  export_arrangement_partial: {
-    en: "Exported the arrangement, but some sections were skipped: {detail}",
-    zh: "已导出编排，但部分段落被跳过：{detail}",
-  },
+  export_arrangement_partial: { en: "Exported the arrangement, but some sections were skipped: {detail}", zh: "已导出编排，但部分段落被跳过：{detail}" },
   export_mp3_done: { en: "Exported MP3: {filename} ✓ ({kbps} kbps)", zh: "已导出 MP3: {filename} ✓ （{kbps} kbps）" },
   export_mp3_failed: { en: "MP3 export failed: {error}", zh: "MP3 导出失败: {error}" },
-  /**
-   * The degraded-path notice.
-   *
-   * It says what is actually wrong rather than "export failed", because the file is fine and
-   * usable — it is simply louder and less controlled than the audition, by 2.36 dB overall and
-   * 4.83 dB in one band (appendix G.14). Saying nothing is what this change exists to stop.
-   */
-  /**
-   * A GS-1 voice that could not load.
-   *
-   * The file is valid; what changed is *which synth* played the chords or lead track, which measures
-   * 0.71-3.66 dB in a band (G.14). Same rule as the limiter notice above: the user gets the file and
-   * gets told, rather than getting a quiet surprise.
-   */
-  /**
-   * Text alternatives for the two canvases that draw something a sighted user reads as a picture.
-   *
-   * The galaxy is a map of the catalogue and the genre maker's canvas is a poster; both had no role and no label, so a screen
-   * reader announced nothing. (The vinyl disc is `aria-hidden` on purpose — every fact on it is also in text beside it.)
-   */
-  galaxy_canvas_label: {
-    zh: "曲风星系图：可拖动的曲风关系可视化，图表中的曲风名称与列表以文字呈现。",
-    en: "Genre galaxy: a draggable map of how the genres relate; the labels and the list are rendered as text beside it.",
-  },
-  genre_maker_poster_label: {
-    zh: "生成的曲风海报预览。",
-    en: "Preview of the generated genre poster.",
-  },
+  galaxy_canvas_label: { zh: "曲风星系图：可拖动的曲风关系可视化，图表中的曲风名称与列表以文字呈现。", en: "Genre galaxy: a draggable map of how the genres relate; the labels and the list are rendered as text beside it." },
+  genre_maker_poster_label: { zh: "生成的曲风海报预览。", en: "Preview of the generated genre poster." },
   export_wav_degraded_gs1: {
     en: "Exported {filename}, but {count} GS-1 voice(s) could not load — the chords/lead track used the built-in synth instead. The app's WASM budget is per browser process and is not returned by a reload, so close this tab, open Groove in a new one, and export again for a clean master.",
     zh: "已导出 {filename}，但有 {count} 个 GS-1 音色未能加载——和弦/主音轨使用了内置合成器。GS-1 的 WASM 额度按浏览器进程计且刷新不会归还，请关闭本标签页、在新标签页重新打开 Groove 后再导出，即可得到正常母带。",
@@ -836,119 +656,47 @@ export const studioMessages = {
     en: "Exported {filename}, but the true-peak limiter could not load — this file is louder and less controlled than the preview. Try exporting once more; if it happens again, open Groove in a new tab.",
     zh: "已导出 {filename}，但真实峰值限幅器未能加载——该文件比试听更响、控制更差。请再导出一次；若仍如此，请在新标签页重新打开 Groove。",
   },
-  /**
-   * A page with no worklets at all — the non-secure-origin case, which `limiterKind` alone cannot distinguish from a
-   * failed module load. The advice has to be different, because retrying cannot help: the origin, not the load, is the cause.
-   */
   export_wav_no_worklets: {
     en: "Exported {filename}, but this page has no secure origin, so the browser exposed no audio worklets: the true-peak limiter and the GS-1 synth were both unavailable and their fallbacks rendered the file. Open Groove over https, localhost or 127.0.0.1 to export the real master.",
     zh: "已导出 {filename}，但本页不是安全来源，浏览器因此没有提供 audio worklet：真实峰值限幅器与 GS-1 合成器都不可用，文件由回退引擎渲染。请改用 https、localhost 或 127.0.0.1 打开 Groove 再导出真正的母带。",
   },
   export_wav_failed: { en: "WAV export failed: {error}", zh: "WAV 导出失败: {error}" },
-  /**
-   * ⭐ **The two facts a 2–114 second render owed the person waiting on it**: where it is, and how to
-   * stop waiting. Measured before this landed (`/var/tmp/uxaudit/export2.json`, load 19.4): 113 862 ms
-   * with 0 downloads, 0 `[role=progressbar]` and no cancel — one spinner.
-   */
   export_cancelled: { en: "Export cancelled — no file was produced", zh: "已取消导出——没有生成文件" },
   toolbar_export_cancel: { en: "Cancel export", zh: "取消导出" },
   toolbar_export_cancel_title: { en: "Stop waiting for this export; no file will be produced", zh: "不再等这次导出；不会生成文件" },
-  /** `{percent}` is the number `role="progressbar"`'s `aria-valuenow` carries too, so the label and the bar cannot disagree. */
   toolbar_export_progress: { en: "Exporting {percent}%", zh: "导出中 {percent}%" },
   toolbar_export_progress_label: { en: "Master export progress", zh: "母带导出进度" },
   export_stems_rendering: { en: "Rendering 8 stems and packaging ZIP...", zh: "正在逐轨离线渲染 8 轨 Stems 并打包 ZIP..." },
   export_stems_done: { en: "Exported Stems ZIP: {filename} ✓", zh: "分轨打包导出完成: {filename} ✓" },
-  /**
-   * The audio-lane half of an export result.
-   *
-   * An audio lane renders only when the export carries the sample catalogue, so an export that got one has to be able to say which lanes reached the file — and one that did not has to
-   * name the lane and why, rather than handing over a silent mix. These two lines are appended to the done/degraded message, because the toast banner replaces rather than stacks.
-   */
-  export_audiolanes_rendered: {
-    en: "audio lanes in the mix: {names}",
-    zh: "已混入音频轨：{names}",
-  },
-  export_audiolanes_problem: {
-    en: "audio lane problems: {detail}",
-    zh: "音频轨问题：{detail}",
-  },
+  export_audiolanes_rendered: { en: "audio lanes in the mix: {names}", zh: "已混入音频轨：{names}" },
+  export_audiolanes_problem: { en: "audio lane problems: {detail}", zh: "音频轨问题：{detail}" },
   export_stems_failed: { en: "Stems export failed: {error}", zh: "分轨导出失败: {error}" },
   export_share_too_large: { en: "Pattern is too large for a share link — export a .groove package instead", zh: "工程过大，无法装入分享链接；请改用 .groove 工程包导出" },
   export_share_encode_failed: { en: "Share failed: this pattern cannot be encoded", zh: "分享失败：当前音序器内容无法编码" },
   export_share_copied_degraded: { en: "Link copied (too large — pitch/gate detail omitted) 🔗", zh: "链接已复制（内容较大，已省略音高/音长等细节）🔗" },
   export_share_copied: { en: "Share URL copied to clipboard 🔗", zh: "链接已复制到剪贴板 🔗" },
-
-  // Sequencer Transport Toasts & Announcements (U-11: migrated from inline bilingual ternaries)
   transport_tap_bpm: { en: "Tap BPM", zh: "测速 BPM" },
   transport_drums_only_on: { en: "Drums Only Mode Enabled (Key: D) ✓", zh: "已开启【只听鼓组】模式 (快捷键 D) ✓" },
   transport_full_band_on: { en: "Full Band Mode Restored ✓", zh: "已恢复全频段播放 (Full Band) ✓" },
   transport_announce_drums_only_on: { en: "Drums only mode enabled", zh: "已开启只听鼓组" },
   transport_announce_drums_only_off: { en: "Drums only mode disabled", zh: "已关闭只听鼓组" },
   transport_playback_stopped: { en: "Playback stopped", zh: "已停止播放" },
-  /**
-   * ⭐ **Said separately from "stopped", because it is a different thing.** Pause holds the transport where it is and
-   * the next Play continues from there; one word for both is how the label and the behaviour drifted apart in the
-   * first place, and a screen-reader user has no pixels with which to notice the difference.
-   */
   transport_playback_paused: { en: "Playback paused", zh: "已暂停播放" },
   transport_playback_started: { en: "Playback started", zh: "开始播放" },
-  /**
-   * Shown when the audio context will not run — the iOS silent switch, or a browser that wants a
-   * fresh gesture. The transport is deliberately stopped instead of shown as playing, because a
-   * running playhead over silence is the single most "this app is broken" impression available.
-   */
-  transport_audio_blocked: {
-    en: "Audio is blocked by the browser or the silent switch — tap Play again, or turn the ringer on.",
-    zh: "音频被浏览器或静音开关阻止——请再点一次播放，或打开响铃。",
-  },
-  transport_audio_blocked_announce: {
-    en: "Playback could not start: audio output is blocked.",
-    zh: "无法开始播放：音频输出被阻止。",
-  },
+  transport_audio_blocked: { en: "Audio is blocked by the browser or the silent switch — tap Play again, or turn the ringer on.", zh: "音频被浏览器或静音开关阻止——请再点一次播放，或打开响铃。" },
+  transport_audio_blocked_announce: { en: "Playback could not start: audio output is blocked.", zh: "无法开始播放：音频输出被阻止。" },
   transport_undo_done: { en: "Undone ✓", zh: "已撤销 (Undo) ✓" },
   transport_redo_done: { en: "Redone ✓", zh: "已重做 (Redo) ✓" },
-  /**
-   * ⭐ **The three sentences the Play button needed for the 3.2–13.3 second wait between the press and
-   * the transport.** Measured before this landed (`/var/tmp/uxfix/base-live.json`, load 16.6): the first
-   * visible wait state was **3 204 ms** after the click and `clickToRunning` was **12 524 ms**, during
-   * which the button still read 「播放」 and Stop was disabled.
-   *
-   * `transport_preparing` carries the same `loaded/total` count `SamplerLaneStatus` prints, so the
-   * button and the panel below cannot tell two different stories about one download.
-   */
   transport_preparing: { en: "Preparing {loaded}/{total}", zh: "准备中 {loaded}/{total}" },
   transport_preparing_short: { en: "Preparing…", zh: "正在准备…" },
-  transport_preparing_announce: {
-    en: "Preparing the recordings before playback starts.",
-    zh: "正在准备录音音源，就绪后开始播放。",
-  },
-  /** The wait has a way out, and the button is it: a failed preparation is retried by pressing the same button again. */
-  transport_preparation_failed: {
-    en: "Preparation failed — press Play again to retry.",
-    zh: "准备失败——再按一次播放可重试。",
-  },
-  transport_prepare_retry_title: {
-    en: "Waiting for recordings; press again to start the wait over",
-    zh: "正在等待音源；再按一次可重新开始等待",
-  },
-  /**
-   * U7: the transport's honest "nothing happened" messages, plus the state readout every mode
-   * toggle now gives. A control that changes state silently is indistinguishable from a broken one.
-   */
-  transport_tap_first: {
-    en: "Tap again to set the tempo",
-    zh: "再点一次即可测定速度",
-  },
+  transport_preparing_announce: { en: "Preparing the recordings before playback starts.", zh: "正在准备录音音源，就绪后开始播放。" },
+  transport_preparation_failed: { en: "Preparation failed — press Play again to retry.", zh: "准备失败——再按一次播放可重试。" },
+  transport_prepare_retry_title: { en: "Waiting for recordings; press again to start the wait over", zh: "正在等待音源；再按一次可重新开始等待" },
+  transport_tap_first: { en: "Tap again to set the tempo", zh: "再点一次即可测定速度" },
   transport_nothing_to_undo: { en: "Nothing to undo", zh: "没有可撤销的操作" },
   transport_nothing_to_redo: { en: "Nothing to redo", zh: "没有可重做的操作" },
-  transport_engine_not_ready: {
-    en: "Audio is still starting — tap Play again in a moment.",
-    zh: "音频仍在启动中——请稍后再点一次播放。",
-  },
-  transport_announce_engine_not_ready: {
-    en: "Audio engine is not ready yet.",
-    zh: "音频引擎尚未就绪。",
-  },
+  transport_engine_not_ready: { en: "Audio is still starting — tap Play again in a moment.", zh: "音频仍在启动中——请稍后再点一次播放。" },
+  transport_announce_engine_not_ready: { en: "Audio engine is not ready yet.", zh: "音频引擎尚未就绪。" },
   transport_mode_song_on: { en: "Song Mode on — A/B patterns chained", zh: "Song Mode 已开启——A/B 段落链式连播" },
   transport_mode_song_off: { en: "Song Mode off", zh: "Song Mode 已关闭" },
   transport_mode_blind_on: { en: "Blind Compare on — labels hidden", zh: "盲测对比已开启——已隐藏标签" },
@@ -958,8 +706,6 @@ export const studioMessages = {
   transport_mode_count_in_on: { en: "Count-in on — 4 beats before playback", zh: "预备拍已开启——播放前 4 拍" },
   transport_mode_count_in_off: { en: "Count-in off", zh: "预备拍已关闭" },
   transport_slot_copied: { en: "Copied Pattern {from} to {to} ✓", zh: "已将 Pattern {from} 复制至 {to} ✓" },
-
-  // Sequencer Pattern Action Toasts (U-11: migrated from inline bilingual ternaries)
   pattern_dup_bar1_done: { en: "Duplicated Bar 1 to all bars ✓", zh: "已复制小节 1 至后续小节 ✓" },
   pattern_humanize_done: { en: "Humanized velocity ✓", zh: "已应用人性化力度微调 ✨" },
   pattern_clear_all_done: { en: "Cleared all steps ✕", zh: "已清空全部轨道步进 ✕" },
@@ -968,8 +714,6 @@ export const studioMessages = {
   pattern_import_done: { en: "Imported MIDI: parsed {count} notes ✓", zh: "已成功导入 MIDI: 识别到 {count} 个音符 ✓" },
   pattern_import_failed: { en: "MIDI import failed: {error}", zh: "MIDI 导入失败: {error}" },
   pattern_inspire_done: { en: "✨ Applied Inspire Me groove variation!", zh: "✨ 已应用 Inspire Me 受控灵感变异！" },
-
-  // Kick / Somatic controls (U-11: migrated from inline bilingual ternaries)
   kick_custom_fallback_name: { en: "Custom Kick {count}", zh: "自定义底鼓 {count}" },
   somatic_presets_heading: { en: "KICK PRESETS", zh: "底鼓预设库" },
   somatic_save_preset_title: { en: "Save current parameters as custom preset", zh: "将当前调整的参数保存为新预设" },
@@ -1002,8 +746,6 @@ export const studioMessages = {
   somatic_dispatch_transient: { en: "DISPATCH TRANSIENT [SPACE]", zh: "击发瞬态脉冲 [SPACE]" },
   somatic_exporting: { en: "EXPORTING...", zh: "正在导出..." },
   somatic_export_wav: { en: "EXPORT WAV", zh: "导出 WAV" },
-
-  // Kick Philosophy Dossier (U-11: migrated from inline bilingual ternaries)
   kick_dossier_title: { en: "THE ONTOLOGY OF THE KICK // DOSSIER", zh: "声学哲学、神经科学与底鼓本体论档案" },
   kick_dossier_ch0_title: { en: "THE BODILY CONTRACT // GROOVE AS COMPROMISE", zh: "契约与时间结晶：律动即身体妥协" },
   kick_dossier_ch0_quote: { en: "“What is groove? A pact, a time agreement between our minds and sound.” — Bahadırhan Koçer", zh: "“什么是律动？是一份契约，是我们心智与声音之间达成的一份时间流动契约。” —— Bahadırhan Koçer" },
@@ -1022,15 +764,10 @@ export const studioMessages = {
   kick_dossier_ch4_title: { en: "ABLETON OPERATOR // 3-LAYER SYNTHESIS BLUEPRINT", zh: "Ableton Operator 三层合成工程蓝图" },
   kick_dossier_ch4_intro: { en: "Standard Ableton Operator routing matrix to replicate this 3-layer somatic kick drum:", zh: "在 Ableton Live 中使用 Operator 或类似 FM/加法合成器构建三层解剖底鼓的标准机架配置：" },
   kick_dossier_ch4_tip: { en: "Tip: The 'EXPORT WAV' button exports your customized algorithmic kick as a studio-grade 16-bit PCM WAV sample ready for your DAW or hardware sampler.", zh: "提示：本工作台右上角提供了「导出 WAV」功能，可直接将当前调节的纯算法底鼓导出为 16-bit PCM 采样，拖拽进 Ableton 或任何硬件采样器中直接使用。" },
-
-  // Hardware Console View (N-01 / P8-02)
   console_nav_label: { en: "Console", zh: "调音台" },
   console_nav_desc: { en: "Desk", zh: "混音" },
   console_title: { en: "Hardware Console", zh: "硬件调音台" },
-  console_subtitle: {
-    en: "Mixing desk for the current sequencer pattern",
-    zh: "当前音序 Pattern 的混音控制台",
-  },
+  console_subtitle: { en: "Mixing desk for the current sequencer pattern", zh: "当前音序 Pattern 的混音控制台" },
   console_channel_count: { en: "{count} channels", zh: "{count} 个通道" },
   console_spatial_toggle: { en: "Binaural (HRTF)", zh: "双耳空间监听" },
   console_spatial_hint: {
@@ -1046,10 +783,7 @@ export const studioMessages = {
   console_bypass_hint: { en: "Bypass this track's insert effects", zh: "旁通该轨道插入效果器" },
   console_open_studio: { en: "Open in Studio", zh: "在工作台打开" },
   console_empty_title: { en: "No channels", zh: "暂无通道" },
-  console_empty_desc: {
-    en: "This pattern has no tracks to mix yet.",
-    zh: "当前 Pattern 还没有可混音的音轨。",
-  },
+  console_empty_desc: { en: "This pattern has no tracks to mix yet.", zh: "当前 Pattern 还没有可混音的音轨。" },
   console_master_label: { en: "MASTER", zh: "总输出" },
   console_master_volume_aria: { en: "Master volume", zh: "总音量" },
   console_play: { en: "PLAY", zh: "播放" },
@@ -1068,24 +802,12 @@ export const studioMessages = {
   console_pan_aria: { en: "{name} pan", zh: "{name} 声像" },
   console_send_a_aria: { en: "{name} send A level", zh: "{name} 发送 A 电平" },
   console_send_b_aria: { en: "{name} send B level", zh: "{name} 发送 B 电平" },
-  console_small_screen_hint: {
-    en: "The console is tuned for medium and large screens — scroll sideways to reach every channel.",
-    zh: "调音台针对中等及大尺寸屏幕优化，可左右滚动查看全部通道。",
-  },
-  // Floating console inside the studio (feature #2)
+  console_small_screen_hint: { en: "The console is tuned for medium and large screens — scroll sideways to reach every channel.", zh: "调音台针对中等及大尺寸屏幕优化，可左右滚动查看全部通道。" },
   console_float_toggle: { en: "Mixing Console", zh: "调音台" },
-  console_float_toggle_title: {
-    en: "Float the mixing console over the studio (C)",
-    zh: "在工作台上浮出调音台 (C)",
-  },
+  console_float_toggle_title: { en: "Float the mixing console over the studio (C)", zh: "在工作台上浮出调音台 (C)" },
   console_float_close: { en: "Close console", zh: "关闭调音台" },
-  console_float_shared_hint: {
-    en: "Linked to the studio: same audio engine, same pattern",
-    zh: "与工作台联动：共用同一音频引擎与同一音序状态",
-  },
+  console_float_shared_hint: { en: "Linked to the studio: same audio engine, same pattern", zh: "与工作台联动：共用同一音频引擎与同一音序状态" },
   console_float_esc_hint: { en: "Esc to close", zh: "按 Esc 关闭" },
-
-  // Sequencer Track Row (lane header controls)
   track_audition_title: { en: "Tap to audition sound", zh: "点击试听音色" },
   track_polymeter_title: { en: "Polymeter length: {steps} steps (Click to cycle)", zh: "独立轨道循环长度: {steps} 步 (点击切换)" },
   track_unmute_title: { en: "Unmute track (M)", zh: "取消静音轨道 (M)" },
@@ -1105,8 +827,6 @@ export const studioMessages = {
   track_shift_right: { en: "Shift right 1 step", zh: "向右位移 1 步" },
   track_smart_fill: { en: "Fill rhythm template", zh: "填充基础节奏型" },
   track_clear: { en: "Clear track", zh: "清空轨道" },
-
-  // Contextual Module Guide Buttons
   console_guide_btn: { en: "Mixer Guide", zh: "混音手册" },
   analyzer_guide_btn: { en: "Acoustics Guide", zh: "声学手册" },
   chords_guide_btn: { en: "Harmony Guide", zh: "和声手册" },
@@ -1121,4 +841,3 @@ export const studioMessages = {
   help_view_all_lessons: { en: "View 8 Interactive Lessons", zh: "查看 8 堂完整实操课程" },
   help_lessons_count: { en: "8 Lessons", zh: "8 门实操课程" },
 } as const;
-

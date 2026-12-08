@@ -1,7 +1,6 @@
 import React from "react";
 import { formatDb, dbToMeterPosition, panLabel } from "./meterMath";
 import { ConsoleMeter } from "./ConsoleMeter";
-
 export interface ChannelStripProps {
   trackIdx: number;
   name: string;
@@ -24,27 +23,12 @@ export interface ChannelStripProps {
   onToggleSolo: (trackIdx: number) => void;
   isPhaseInverted: boolean;
   onTogglePhase: (trackIdx: number) => void;
-  /**
-   * Opens this channel's insert chain below the desk. Optional, so a caller that only wants the fader row (and every
-   * existing criterion) is unchanged — and **present is what makes the EQ reachable**, which until now it was not:
-   * `TrackInspector` had no production reference at all.
-   */
   onOpenInspector?: (trackIdx: number) => void;
-  /** Whether this channel's insert chain is bypassed. */
   isBypassed?: boolean;
-  /** Toggles bypass for this channel's insert chain. */
   onToggleBypass?: (trackIdx: number) => void;
 }
-
 const FADER_TICKS_DB = [0, -6, -12, -24, -48];
-
-interface PanKnobProps {
-  value: number;
-  ariaLabel: string;
-  testId: string;
-  onChange: (value: number) => void;
-}
-
+interface PanKnobProps { value: number; ariaLabel: string; testId: string; onChange: (value: number) => void; }
 const PanKnob: React.FC<PanKnobProps> = ({ value, ariaLabel, testId, onChange }) => (
   <div className="relative w-10 h-10 shrink-0">
     <input
@@ -64,50 +48,20 @@ const PanKnob: React.FC<PanKnobProps> = ({ value, ariaLabel, testId, onChange })
         style={{ transform: `rotate(${value * 135}deg)` }}
         aria-hidden="true"
       >
-        <span
-          className="absolute left-1/2 top-1 w-[2px] h-3 -translate-x-1/2 rounded-full"
-          style={{ backgroundColor: "#f5b73d" }}
-        />
+        <span className="absolute left-1/2 top-1 w-[2px] h-3 -translate-x-1/2 rounded-full" style={{ backgroundColor: "#f5b73d" }} />
       </div>
       <span className="absolute left-1/2 top-1/2 w-1 h-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-line-strong" />
     </div>
   </div>
 );
-
-interface SendSliderProps {
-  label: string;
-  value: number;
-  ariaLabel: string;
-  testId: string;
-  onChange: (value: number) => void;
-}
-
+interface SendSliderProps { label: string; value: number; ariaLabel: string; testId: string; onChange: (value: number) => void; }
 const SendSlider: React.FC<SendSliderProps> = ({ label, value, ariaLabel, testId, onChange }) => (
   <div className="flex items-center gap-1.5">
     <span className="w-8 shrink-0 font-['JetBrains_Mono'] text-[8px] text-text-dim">{label}</span>
-    <input
-      type="range"
-      min={0}
-      max={1}
-      step={0.01}
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
-      aria-label={ariaLabel}
-      data-testid={testId}
-      className="h-1.5 w-full accent-[#f5b73d] cursor-pointer"
-    />
-    <span className="w-6 shrink-0 text-right font-['JetBrains_Mono'] text-[8px] text-text-sub">
-      {Math.round(value * 100)}
-    </span>
+    <input type="range" min={0} max={1} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={ariaLabel} data-testid={testId} className="h-1.5 w-full accent-[#f5b73d] cursor-pointer" />
+    <span className="w-6 shrink-0 text-right font-['JetBrains_Mono'] text-[8px] text-text-sub">{Math.round(value * 100)}</span>
   </div>
 );
-
-/**
- * One console channel: fader + digital dB scale, stereo peak meter, pan knob,
- * Send A/B, Mute / Solo / phase-invert. Every control is a real `<input
- * type="range">` or `<button>` and every value is read back from the sequencer
- * store, so the desk can never disagree with the sequencer.
- */
 export const ChannelStrip: React.FC<ChannelStripProps> = ({
   trackIdx,
   name,
@@ -135,7 +89,6 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
   onToggleBypass,
 }) => {
   const panInfo = panLabel(pan);
-
   return (
     <div
       data-console-channel={trackIdx}
@@ -152,22 +105,13 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
           style={{ backgroundColor: color, boxShadow: `0 0 8px ${color}` }}
           aria-hidden="true"
         />
-        <span
-          className="w-full truncate text-center font-['JetBrains_Mono'] text-[10px] font-bold tracking-[0.05em] text-text"
-          title={name}
-        >
-          {name}
-        </span>
+        <span className="w-full truncate text-center font-['JetBrains_Mono'] text-[10px] font-bold tracking-[0.05em] text-text" title={name}>{name}</span>
       </div>
-
       {/* Meter + 100mm fader + digital scale */}
       <div className="flex items-stretch gap-1.5">
         <ConsoleMeter leftRef={meterLeftRef} rightRef={meterRightRef} heightPx={378} testId={`console-meter-${trackIdx}`} />
-
         <div className="flex flex-col items-center gap-1">
-          <span className="font-['JetBrains_Mono'] text-[9px] tabular-nums text-accent">
-            {formatDb(volume)}
-          </span>
+          <span className="font-['JetBrains_Mono'] text-[9px] tabular-nums text-accent">{formatDb(volume)}</span>
           <input
             type="range"
             min={0}
@@ -181,7 +125,6 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
             style={{ writingMode: "vertical-lr", direction: "rtl" }}
           />
         </div>
-
         <div className="relative w-7 select-none" style={{ height: "100mm" }} aria-hidden="true">
           {FADER_TICKS_DB.map((db) => (
             <div
@@ -195,7 +138,6 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
           ))}
         </div>
       </div>
-
       {/* Pan */}
       <div className="flex flex-col items-center gap-0.5">
         <PanKnob
@@ -204,12 +146,8 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
           testId={`console-pan-${trackIdx}`}
           onChange={(value) => onPanChange(trackIdx, value)}
         />
-        <span className="font-['JetBrains_Mono'] text-[8px] tabular-nums text-text-sub">
-          {panInfo.side}
-          {panInfo.side === "C" ? "" : panInfo.amount}
-        </span>
+        <span className="font-['JetBrains_Mono'] text-[8px] tabular-nums text-text-sub">{panInfo.side} {panInfo.side === "C" ? "" : panInfo.amount}</span>
       </div>
-
       {/* Sends */}
       <div className="flex w-full flex-col gap-1 border-t border-line-subtle pt-1.5">
         <SendSlider
@@ -227,7 +165,6 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
           onChange={(value) => onSendBChange(trackIdx, value)}
         />
       </div>
-
       {/* Mute / Solo / Phase invert */}
       <div className="flex w-full items-center justify-center gap-1.5 border-t border-line-subtle pt-2">
         <button
@@ -277,7 +214,6 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
           Ø
         </button>
       </div>
-
       {/* Insert chain opener (EQ) & Insert Bypass (BP) */}
       {(onOpenInspector || onToggleBypass) && (
         <div className="flex w-full items-center justify-between gap-1.5 pt-0.5">

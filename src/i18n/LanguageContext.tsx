@@ -100,9 +100,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const isZh = language === "zh";
 
   return (
-    <LanguageContext.Provider value={{ language, isZh, setLanguage, toggleLanguage, t }}>
-      {children}
-    </LanguageContext.Provider>
+    <LanguageContext.Provider value={{ language, isZh, setLanguage, toggleLanguage, t }}>{children}</LanguageContext.Provider>
   );
 };
 

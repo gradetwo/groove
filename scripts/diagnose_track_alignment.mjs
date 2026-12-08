@@ -1,23 +1,10 @@
-/**
- * Diagnostic: the frozen left column and the step columns must agree on x.
- *
- *   node scripts/diagnose_track_header.mjs alignment
- *
- * The ruler label, the track headers and the velocity lane all pin to the left edge of
- * the step grid. They used to be 138 / 142 / 126 px wide with two different gaps, so the
- * narrower sticky column of one painted over the wider column of the other. This prints
- * the resolved width and the x of the first step in each layer, so "aligned" is measured
- * rather than assumed.
- */
 import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-
 const require = createRequire(import.meta.url);
 const playwright = require("playwright");
 const ROOT = process.cwd();
-
 const MIME = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -29,7 +16,6 @@ const MIME = {
   ".woff2": "font/woff2",
   ".wasm": "application/wasm",
 };
-
 const server = http.createServer((req, res) => {
   const rel = req.url.split("?")[0] === "/" ? "/index.html" : req.url.split("?")[0];
   const file = path.join(ROOT, "dist", rel);
@@ -43,7 +29,6 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const port = server.address().port;
-
 const PROBE = `(() => {
   const round = (n) => Math.round(n * 10) / 10;
   const left = (el) => (el ? round(el.getBoundingClientRect().left) : null);
@@ -58,7 +43,6 @@ const PROBE = `(() => {
   out.rulerLabel = { w: width(rulerLabel), left: left(rulerLabel) };
   const rulerFirstStep = document.querySelector("[class*='sticky'][class*='z-30']")?.nextElementSibling?.firstElementChild;
   out.rulerFirstStepLeft = left(rulerFirstStep);
-
   const row = document.querySelector(".track-row-0");
   out.rowHeader = { w: width(row?.querySelector(":scope > div")), left: left(row?.querySelector(":scope > div")) };
   const grid = row?.querySelector(":scope > div:nth-child(2)");
@@ -67,7 +51,6 @@ const PROBE = `(() => {
   out.rowCellWidth = width(grid?.firstElementChild);
   return out;
 })()`;
-
 const browser = await playwright.chromium.launch({ args: ["--no-sandbox"] });
 const targets = [
   ["desktop-1440", 1440, 900, null],
@@ -75,7 +58,6 @@ const targets = [
   ["iPad11-portrait", 834, 1194, playwright.devices["iPad Pro 11"]],
   ["iPhone14-landscape", 844, 390, playwright.devices["iPhone 14"]],
 ];
-
 for (const [label, width, height, device] of targets) {
   const context = await browser.newContext({ ...(device ?? {}) });
   await context.addInitScript(() => {
@@ -106,6 +88,5 @@ localStorage.setItem("groove_audio_started", "1");
   console.log(`  widths ${aligned ? "ALIGNED" : "MISALIGNED by " + (out.rulerLabel.w - out.rowHeader.w) + "px"}; first column ${firstStepAligned ? "ALIGNED" : "OFFSET by " + (out.rulerFirstStepLeft - out.rowFirstCellLeft) + "px"}`);
   await context.close();
 }
-
 await browser.close();
 server.close();

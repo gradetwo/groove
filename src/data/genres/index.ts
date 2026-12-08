@@ -31,22 +31,7 @@ export {
   LATIN_WORLD_GENRES
 };
 
-export const ALL_GENRES: Genre[] = [
-  ...HOUSE_GENRES,
-  ...TECHNO_GENRES,
-  ...TRANCE_GENRES,
-  ...DUBSTEP_GENRES,
-  ...DNB_GENRES,
-  ...UK_BASS_GENRES,
-  ...TRAP_DRILL_GENRES,
-  ...FUTURE_DOWNTEMPO_GENRES,
-  ...HARD_ELECTRO_GENRES,
-  ...ROCK_METAL_GENRES,
-  ...HIPHOP_GENRES,
-  ...JAZZ_BLUES_GENRES,
-  ...POP_RNB_GENRES,
-  ...LATIN_WORLD_GENRES
-];
+export const ALL_GENRES: Genre[] = [...HOUSE_GENRES, ...TECHNO_GENRES, ...TRANCE_GENRES, ...DUBSTEP_GENRES, ...DNB_GENRES, ...UK_BASS_GENRES, ...TRAP_DRILL_GENRES, ...FUTURE_DOWNTEMPO_GENRES, ...HARD_ELECTRO_GENRES, ...ROCK_METAL_GENRES, ...HIPHOP_GENRES, ...JAZZ_BLUES_GENRES, ...POP_RNB_GENRES, ...LATIN_WORLD_GENRES];
 
 export const GENRES_MAP: Record<string, Genre> = ALL_GENRES.reduce((acc, genre) => {
   acc[genre.id] = genre;
@@ -56,11 +41,4 @@ export const GENRES_MAP: Record<string, Genre> = ALL_GENRES.reduce((acc, genre) 
 export const ELECTRONIC_GENRES = ALL_GENRES.filter(g => g.category === 'Electronic');
 export const NON_ELECTRONIC_GENRES = ALL_GENRES.filter(g => g.category !== 'Electronic');
 
-export const GENRE_CATEGORIES = [
-  'Electronic',
-  'Rock/Metal',
-  'Hip Hop',
-  'Jazz/Blues',
-  'Pop/R&B',
-  'Latin/World'
-] as const;
+export const GENRE_CATEGORIES = ['Electronic', 'Rock/Metal', 'Hip Hop', 'Jazz/Blues', 'Pop/R&B', 'Latin/World'] as const;

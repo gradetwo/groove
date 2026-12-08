@@ -1,32 +1,4 @@
 #!/usr/bin/env node
-/**
- * Slow-track handoff packer — run the long gates somewhere fast, hand back one file.
- *
- *   node scripts/slow_pack.mjs list                     # print the plan, run nothing
- *   node scripts/slow_pack.mjs export [--out <dir>]     # package THIS exact tree for transfer
- *   node scripts/slow_pack.mjs run [flags]              # run every gate, package the evidence
- *   node scripts/slow_pack.mjs verify <dir|tar.gz>      # check a package that came back
- *
- * Why this exists: the slow track is fail-fast and writes its results to a terminal, so a
- * multi-hour run on a slow machine either dies at the first red gate or leaves its evidence
- * behind. This script runs *every* gate regardless of earlier failures, tees each one to its
- * own log, extracts the numbers that matter, and packs the whole thing (logs + artifacts +
- * exact git state + per-file SHA-256) into one tarball that can be sent back and re-verified.
- *
- * `run` flags:
- *   --label <name>      package name (default v<version>_<sha7>)
- *   --out <dir>         output directory (default ./slowpack-out)
- *   --measure           also run the hours-long baseline measurements (writes into the
- *                       package via `--out`, never over the committed baselines)
- *   --install           npm ci before the gates (fresh machine)
- *   --only <slugs>      comma-separated subset of gate slugs
- *   --skip <slugs>      comma-separated gates to skip (recorded as skipped, not passed)
- *   --no-tarball        leave the package as a directory
- *   --quiet             package only; do not stream gate output to the terminal
- *   --timeout-scale <n> multiply every per-gate timeout (slow machines: try 2)
- *
- * Exit codes: 0 all green · 3 package written but some gate failed · 4 the packer itself failed.
- */
 import { spawn } from "node:child_process";
 import { execFileSync, execSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -35,7 +7,6 @@ import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
-
 const ROOT = process.cwd();
 const SELF = path.relative(ROOT, fileURLToPath(import.meta.url)) || "scripts/slow_pack.mjs";
 const argv = process.argv.slice(2);
@@ -48,21 +19,7 @@ const argValue = (name, fallback = null) => {
 };
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 const nowStamp = () => new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_").slice(0, 19);
-
-/**
- * Past this, a run should be handed off rather than watched.
- *
- * The rule (from the user): anything expected to take more than ~20 minutes becomes a script the
- * user runs on a faster machine, with result collection and packaging built in — which is what this
- * packer already is. The number is reported so the decision is made on data, not on a hunch.
- */
 const HANDOFF_THRESHOLD_MINUTES = 20;
-
-/* ------------------------------------------------------------------ the plan */
-
-// Mirrors `scripts/track.mjs slow` exactly (same commands, same order), plus the GS-1
-// contract check that `npm run verify` runs but the slow lane does not. Each gate is
-// independent here: a red gate no longer prevents the rest from producing evidence.
 const SLOW_GATES = [
   { slug: "typecheck", label: "TypeScript typecheck", cmd: "npx", args: ["tsc", "--noEmit"], timeoutMin: 15 },
   { slug: "lint", label: "ESLint (all sources)", cmd: "npx", args: ["eslint", "src/**/*.{ts,tsx}"], timeoutMin: 15 },
@@ -81,10 +38,6 @@ const SLOW_GATES = [
   { slug: "gs1-load", label: "GS-1 budget evidence gate", cmd: "node", args: ["scripts/check_gs1_load.mjs"], timeoutMin: 10 },
   { slug: "gs1-jitter", label: "GS-1 live timing jitter gate", cmd: "node", args: ["scripts/check_gs1_jitter.mjs"], timeoutMin: 10 },
 ];
-
-// The hours-long measurements. They write to `--out` inside the package on purpose: the
-// committed baselines under scripts/*.baseline.json must not be rewritten by a run on
-// another machine, and a fresh measurement is far more useful as a cross-machine diff.
 const MEASUREMENTS = [
   {
     slug: "measure-loudness",
@@ -127,9 +80,6 @@ const MEASUREMENTS = [
     metric: "gs1jitter",
   },
 ];
-
-/* ------------------------------------------------------------------ helpers */
-
 function capture(cmd, args) {
   try {
     return execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -137,13 +87,6 @@ function capture(cmd, args) {
     return "";
   }
 }
-
-/**
- * Like `capture` but keeps the bytes exactly.
- *
- * `git diff` must NOT be trimmed: losing its trailing newline makes the patch "corrupt" to
- * `git apply`, which is how the smoke run first failed to attribute its own package.
- */
 function captureRaw(cmd, args) {
   try {
     return execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -151,11 +94,7 @@ function captureRaw(cmd, args) {
     return "";
   }
 }
-
 function gitState() {
-  // An `export`ed tree (built with `git archive`) has no .git directory at all, so the commit
-  // has to come from the COMMIT.txt the export writes. Without this the results package would
-  // come back with an empty sha — unattributable, which is the one thing it must never be.
   if (capture("git", ["rev-parse", "--is-inside-work-tree"]) !== "true") {
     const lines = fs.existsSync(path.join(ROOT, "COMMIT.txt"))
       ? fs.readFileSync(path.join(ROOT, "COMMIT.txt"), "utf8").split("\n")
@@ -173,15 +112,11 @@ function gitState() {
       trackedChanges: [],
       cwd: ROOT,
       toplevel: "",
-      // The commit above came from COMMIT.txt, and `verify` needs to be told so rather than
-      // reporting "neither .git nor COMMIT.txt" for a package that is in fact fully attributable.
       localSha: "",
       fromCommitTxt: true,
     };
   }
   const localSha = capture("git", ["rev-parse", "HEAD"]);
-  // An exported package carries COMMIT.txt; that is the upstream revision, and the package's own
-  // git (if any) is a tooling artefact, never the truth about what was measured.
   const commitTxt = fs.existsSync(path.join(ROOT, "COMMIT.txt"))
     ? fs.readFileSync(path.join(ROOT, "COMMIT.txt"), "utf8").split("\n").map((l) => l.trim())
     : null;
@@ -189,14 +124,7 @@ function gitState() {
   const branch = commitTxt?.[1] || capture("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
   const status = capture("git", ["status", "--porcelain"]);
   const diff = captureRaw("git", ["diff", "HEAD"]);
-  // "Dirty" must mean "the *tracked* tree differs from HEAD", because that is the only thing the
-  // patch can carry. Counting untracked files here made a perfectly attributable run look
-  // unattributable: on the v2.0.18 run, one unpacked source directory (`?? slowpack-v2.0.18-src/`)
-  // was enough for `verify` to reject the package even though no tracked file had changed.
-  const trackedChanges = [
-    ...capture("git", ["diff", "--name-only", "HEAD"]).split("\n"),
-    ...capture("git", ["diff", "--name-only", "--cached"]).split("\n"),
-  ].filter(Boolean);
+  const trackedChanges = [...capture("git", ["diff", "--name-only", "HEAD"]).split("\n"), ...capture("git", ["diff", "--name-only", "--cached"]).split("\n")].filter(Boolean);
   return {
     available: true,
     sha,
@@ -210,26 +138,10 @@ function gitState() {
     fromCommitTxt: Boolean(commitTxt),
     subject: capture("git", ["log", "-1", "--pretty=%s"]),
     untracked: capture("git", ["ls-files", "--others", "--exclude-standard"]).split("\n").filter(Boolean),
-    /** Where the packer ran, and the worktree that owns it — the pair that explains most
-     *  "the test suite could not even collect" reports (see `preflightProblems`). */
     cwd: ROOT,
     toplevel: capture("git", ["rev-parse", "--show-toplevel"]),
   };
 }
-
-/**
- * Reasons this tree cannot produce trustworthy gate results.
- *
- * Written from a real failure: a v2.0.18 run on another machine reported **120 test files failed
- * to collect** with `Failed to load url …/src/test/setup.ts … Does the file exist?`, and two gates
- * went red for it. The code was fine — the gates had been started from the *unpacked source
- * directory inside the existing checkout*, so Vite/Vitest resolved the test setup against the
- * outer worktree instead of the package. Two minutes of gates produced a package that looked like
- * a regression.
- *
- * A preflight is the honest fix: refuse to run in a tree that cannot mean what the results claim,
- * and say exactly how to fix it. `--continue-anyway` exists for someone who knows better.
- */
 function preflightProblems() {
   const problems = [];
   for (const required of ["package.json", "vitest.config.ts", "src/test/setup.ts"]) {
@@ -240,12 +152,6 @@ function preflightProblems() {
   }
   return problems;
 }
-
-/**
- * Non-fatal observations about the tree. Printed, not enforced: the two things that made a nested
- * run fail (a relative test-setup path, and git-based gates) are fixed at the source now, so a
- * nested extraction is a smell worth reporting rather than a reason to refuse.
- */
 function preflightWarnings() {
   const warnings = [];
   const toplevel = capture("git", ["rev-parse", "--show-toplevel"]);
@@ -258,25 +164,9 @@ function preflightWarnings() {
   }
   return warnings;
 }
-
-/**
- * A throwaway git repository for trees that have none.
- *
- * The exported source package is built with `git archive`, so it carries no `.git` — and one
- * red-line check (`git ls-files`, which is how R4a/R5a/R9a know which files are tracked) needs a
- * repository. On the v2.0.18 re-run that was the single remaining red gate:
- *
- *     fatal: not a git repository (or any of the parent directories): .git
- *
- * Rather than requiring the user to keep a checkout around — being *inside* one is what broke the
- * previous run — the packer builds a one-commit repository in a temp directory, points `GIT_DIR` /
- * `GIT_WORK_TREE` at it for every gate, and deletes it afterwards. `COMMIT.txt` stays the
- * authoritative revision; the synthetic repository exists only so the gates can run.
- */
 function createGateGit(git) {
   const realRepoAtRoot = Boolean(git.available && git.toplevel && path.resolve(git.toplevel) === path.resolve(ROOT));
   if (realRepoAtRoot) return null;
-
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "slowpack-git-"));
   const env = { ...process.env, GIT_DIR: dir, GIT_WORK_TREE: ROOT };
   const gitIn = (args) => execFileSync("git", args, { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -292,7 +182,6 @@ function createGateGit(git) {
   }
   return { dir, env };
 }
-
 function hostInfo() {
   const cpus = os.cpus();
   return {
@@ -316,13 +205,10 @@ function hostInfo() {
     })(),
   };
 }
-
-/** Truncate a log line for the summary table. */
 const clip = (line, max = 180) => {
   const clean = line.replace(/\u001b\[[0-9;]*m/g, "").replace(/\s+$/, "");
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 };
-
 const HIGHLIGHT_PATTERNS = [
   /✅/,
   /❌/,
@@ -339,8 +225,6 @@ const HIGHLIGHT_PATTERNS = [
   /budget/i,
   /综合|结论|结果|门禁/,
 ];
-
-/** Pull the lines worth reading out of a gate log, so the summary is self-sufficient. */
 function extractHighlights(logText, max = 14) {
   const lines = logText.split("\n");
   const seen = new Set();
@@ -357,17 +241,12 @@ function extractHighlights(logText, max = 14) {
   }
   return out;
 }
-
 function tailLines(logText, count = 12) {
-  return logText
-    .split("\n")
+  return logText .split("\n")
     .map((l) => clip(l))
     .filter(Boolean)
     .slice(-count);
 }
-
-/* ------------------------------------------------------------ step execution */
-
 function killTree(child) {
   try {
     process.kill(-child.pid, "SIGTERM");
@@ -386,43 +265,32 @@ function killTree(child) {
     }
   }, 10_000).unref?.();
 }
-
 async function runStep(step, ctx) {
   const logName = `${String(ctx.order).padStart(2, "0")}-${step.slug}.log`;
   const logPath = path.join(ctx.logDir, logName);
   const startedAt = new Date();
   const t0 = Date.now();
   const env = { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", ...(ctx.gateEnv ?? {}), ...(step.env ?? {}) };
-
   if (!ctx.quiet) {
     console.log(`\n\u2500\u2500 ${step.label}\n   $ ${step.cmd} ${step.args.join(" ")}`);
   }
-
-  const child = spawn(step.cmd, step.args, {
-    cwd: ROOT,
-    env,
-    stdio: ["ignore", "pipe", "pipe"],
-    detached: true,
-  });
-
+  const child = spawn(step.cmd, step.args, { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   let captured = "";
   const onData = (buf) => {
     const text = buf.toString();
     captured += text;
-    if (captured.length > 4_000_000) captured = captured.slice(-2_000_000); // keep memory bounded
+    if (captured.length > 4_000_000) captured = captured.slice(-2_000_000);
     if (!ctx.quiet) process.stdout.write(text);
     if (ctx.streamFile) fs.appendFileSync(ctx.streamFile, text);
   };
   child.stdout.on("data", onData);
   child.stderr.on("data", onData);
-
   let timedOut = false;
   const timeoutMs = (step.timeoutMin ?? 30) * 60_000 * ctx.timeoutScale;
   const timer = setTimeout(() => {
     timedOut = true;
     killTree(child);
   }, timeoutMs);
-
   let exitCode = null;
   let signal = null;
   try {
@@ -434,10 +302,8 @@ async function runStep(step, ctx) {
     signal = String(err?.message ?? err);
   }
   clearTimeout(timer);
-
   const seconds = +((Date.now() - t0) / 1000).toFixed(1);
   const status = timedOut ? "timeout" : exitCode === 0 ? "pass" : "fail";
-
   const header = [
     `# ${step.label}`,
     `# slug    : ${step.slug}`,
@@ -451,10 +317,8 @@ async function runStep(step, ctx) {
     "",
   ].join("\n");
   fs.writeFileSync(logPath, header + captured);
-
   const icon = status === "pass" ? "\u2705" : status === "timeout" ? "\u23f1" : "\u274c";
   console.log(`${icon} ${step.label} (${seconds}s, ${status})`);
-
   return {
     slug: step.slug,
     label: step.label,
@@ -472,9 +336,6 @@ async function runStep(step, ctx) {
     tail: extractHighlights(captured).length ? [] : tailLines(captured),
   };
 }
-
-/* ------------------------------------------------- baseline cross-comparison */
-
 function readJsonSafe(p) {
   try {
     return JSON.parse(fs.readFileSync(p, "utf8"));
@@ -482,23 +343,7 @@ function readJsonSafe(p) {
     return null;
   }
 }
-
-/**
- * Compare a freshly measured file against the committed baseline.
- *
- * This is the question a second machine is uniquely able to answer: does the baseline we
- * committed still describe reality, or did it encode one machine's quirk?
- *
- * The first version of this function *guessed* at the report shapes (looking for a `genres`
- * array and an `id` field). Every report actually keys its genres by **object map**, and the
- * GS-1 reports are not genre-keyed at all, so a run that spent 22 minutes measuring four
- * baselines came back with four "no matching genre ids" non-answers. The adapters below are
- * therefore explicit per report: each one names the exact fields it reads, and an unrecognised
- * shape returns `ok:false` with a reason instead of quietly comparing nothing.
- */
 const round = (v, digits = 3) => (typeof v === "number" && Number.isFinite(v) ? +v.toFixed(digits) : null);
-
-/** Sorted worst-first deltas plus the summary statistics every adapter reports. */
 function deltaSummary(pairs) {
   const deltas = pairs
     .map((p) => ({ id: p.id, baseline: round(p.baseline, 4), measured: round(p.measured, 4), delta: round(p.measured - p.baseline) }))
@@ -512,10 +357,7 @@ function deltaSummary(pairs) {
     worst: deltas.slice(0, 5),
   };
 }
-
 const mapEntries = (report) => (report && typeof report.genres === "object" && !Array.isArray(report.genres) ? report.genres : null);
-
-/** Post-trim loudness per genre — the level a listener actually hears. */
 function compareLoudness(committed, measured) {
   const a = mapEntries(committed);
   const b = mapEntries(measured);
@@ -534,8 +376,6 @@ function compareLoudness(committed, measured) {
       ` · spread p90−p10 ${spread(committed)} → ${spread(measured)} dB (gate 1.5)`,
   };
 }
-
-/** Level-normalised 13-band shape distance: the same metric the V-10 gate uses. */
 function compareTimbre(committed, measured) {
   const a = mapEntries(committed);
   const b = mapEntries(measured);
@@ -550,13 +390,12 @@ function compareTimbre(committed, measured) {
   const centroid = [];
   for (const id of Object.keys(a)) {
     const dist = shapeDistance(a[id]?.bandDb, b[id]?.bandDb);
-    if (dist !== null) pairs.push({ id, baseline: 0, measured: dist }); // baseline is the reference shape; delta = distance
+    if (dist !== null) pairs.push({ id, baseline: 0, measured: dist });
     if (typeof a[id]?.centroidHz === "number" && typeof b[id]?.centroidHz === "number") {
       centroid.push(Math.abs(b[id].centroidHz - a[id].centroidHz));
     }
   }
   if (!pairs.length) return { ok: false, reason: "no comparable `bandDb` vectors on both sides" };
-  // Every delta here is a distance from the reference, so report distances rather than deltas.
   const sorted = pairs.map((p) => ({ id: p.id, distance: round(p.measured, 4) })).sort((x, y) => y.distance - x.distance);
   const distances = sorted.map((d) => d.distance);
   const closest = (r) => r?.distinctness?.closestPair ?? null;
@@ -575,8 +414,6 @@ function compareTimbre(committed, measured) {
       (centroid.length ? ` · centroid max |Δ| ${round(Math.max(...centroid), 2)} Hz` : ""),
   };
 }
-
-/** GS-1 load is reported per requested voice count, not per genre. */
 function compareGs1Load(committed, measured) {
   const a = committed?.results;
   const b = measured?.results;
@@ -608,8 +445,6 @@ function compareGs1Load(committed, measured) {
       ` · realtime ratio at the top row ${rows[rows.length - 1].realtimeBaseline} → ${rows[rows.length - 1].realtimeMeasured}`,
   };
 }
-
-/** GS-1 jitter is keyed by scheduling strategy (schedule-ahead / last-moment / …). */
 function compareGs1Jitter(committed, measured) {
   const a = committed?.results;
   const b = measured?.results;
@@ -628,7 +463,6 @@ function compareGs1Jitter(committed, measured) {
     });
   }
   if (!rows.length) return { ok: false, reason: "no matching strategy summaries" };
-  // The median is a signed lead/lag; the interesting question is whether it moved.
   const deltas = rows.map((r) => ({ id: r.id, baseline: r.medianBaseline, measured: r.medianMeasured }));
   const summary = deltaSummary(deltas);
   return {
@@ -640,14 +474,7 @@ function compareGs1Jitter(committed, measured) {
       rows.map((r) => `${r.id}: median ${r.medianBaseline} → ${r.medianMeasured} ms, p90|err| ${r.p90Baseline} → ${r.p90Measured} ms`).join(" · "),
   };
 }
-
-const BASELINE_ADAPTERS = {
-  lufs: compareLoudness,
-  timbre: compareTimbre,
-  gs1load: compareGs1Load,
-  gs1jitter: compareGs1Jitter,
-};
-
+const BASELINE_ADAPTERS = { lufs: compareLoudness, timbre: compareTimbre, gs1load: compareGs1Load, gs1jitter: compareGs1Jitter };
 function compareBaseline(measuredPath, committedPath, metric) {
   const measured = readJsonSafe(measuredPath);
   const committed = readJsonSafe(committedPath);
@@ -662,9 +489,6 @@ function compareBaseline(measuredPath, committedPath, metric) {
     return { ok: false, reason: `adapter threw: ${err?.message ?? err}`, metric };
   }
 }
-
-/* ---------------------------------------------------------------- packaging */
-
 function walkFiles(dir, base = dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -674,7 +498,6 @@ function walkFiles(dir, base = dir) {
   }
   return out;
 }
-
 function buildManifest(pkgDir, meta) {
   return {
     schema: "groove.slowpack/1",
@@ -716,11 +539,6 @@ function buildManifest(pkgDir, meta) {
     files: [],
   };
 }
-
-/**
- * Hash every file in the finished package. Runs last on purpose: SUMMARY.md has to exist
- * before this, or the one document a human reads would be the one file nothing vouches for.
- */
 function finalizeManifest(pkgDir, manifest) {
   manifest.files = walkFiles(pkgDir)
     .filter((rel) => rel !== "MANIFEST.json")
@@ -731,15 +549,12 @@ function finalizeManifest(pkgDir, manifest) {
     });
   return manifest;
 }
-
 function writeJson(p, value) {
   fs.writeFileSync(p, `${JSON.stringify(value, null, 2)}\n`);
 }
-
 function statusIcon(status) {
   return status === "pass" ? "\u2705" : status === "timeout" ? "\u23f1" : status === "skipped" ? "\u23ed" : "\u274c";
 }
-
 function buildSummary(manifest) {
   const partial = Array.isArray(manifest.args?.only) || (manifest.args?.skip ?? []).length > 0;
   const lines = [];
@@ -773,7 +588,6 @@ function buildSummary(manifest) {
     lines.push(`| ${i + 1} | ${s.label} | ${statusIcon(s.status)} ${s.status} | ${s.seconds}s | ${evidence || "—"} |`);
   });
   lines.push("");
-
   if (manifest.measurements.length) {
     lines.push("## Measurements");
     lines.push("");
@@ -784,7 +598,6 @@ function buildSummary(manifest) {
     }
     lines.push("");
   }
-
   if (manifest.baselineComparison.length) {
     lines.push("## Fresh measurement vs committed baseline");
     lines.push("");
@@ -804,7 +617,6 @@ function buildSummary(manifest) {
     }
     lines.push("");
   }
-
   lines.push("## Per-gate logs");
   lines.push("");
   for (const s of manifest.steps) {
@@ -820,7 +632,6 @@ function buildSummary(manifest) {
       lines.push("");
     }
   }
-
   lines.push("## What this package does and does not prove");
   lines.push("");
   lines.push("- Every gate listed above ran on the machine described in `MANIFEST.json`, on the exact commit (and patch) recorded in `git/`.");
@@ -830,18 +641,13 @@ function buildSummary(manifest) {
   lines.push("");
   return lines.join("\n");
 }
-
 function tarPackage(pkgDir, tarPath) {
-  // Deterministic-ish archive: sorted entries, no mtime noise beyond the files themselves.
   execFileSync("tar", ["-czf", tarPath, "-C", path.dirname(pkgDir), path.basename(pkgDir)], { stdio: "inherit" });
   const buf = fs.readFileSync(tarPath);
   const digest = sha256(buf);
   fs.writeFileSync(`${tarPath}.sha256`, `${digest}  ${path.basename(tarPath)}\n`);
   return { digest, bytes: buf.length };
 }
-
-/* ------------------------------------------------------------------- modes */
-
 function commandRun() {
   const label = argValue("label", null);
   const outRoot = path.resolve(ROOT, argValue("out", "slowpack-out"));
@@ -850,7 +656,6 @@ function commandRun() {
   const timeoutScale = Number(argValue("timeout-scale", "1")) || 1;
   const only = argValue("only") ? new Set(argValue("only").split(",").map((s) => s.trim())) : null;
   const skip = new Set((argValue("skip") ?? "").split(",").map((s) => s.trim()).filter(Boolean));
-
   return (async () => {
     const git = gitState();
     const host = hostInfo();
@@ -861,7 +666,6 @@ function commandRun() {
     fs.mkdirSync(path.join(pkgDir, "logs"), { recursive: true });
     fs.mkdirSync(path.join(pkgDir, "git"), { recursive: true });
     fs.mkdirSync(path.join(pkgDir, "artifacts"), { recursive: true });
-
     console.log("===============================================================");
     console.log(`  \u{1F4E6} SLOW PACK \u2014 ${pkgLabel}`);
     console.log("===============================================================");
@@ -873,8 +677,6 @@ function commandRun() {
     console.log(`  node/npm : ${host.node} / ${host.npm}  \u00b7 playwright ${host.playwright}`);
     console.log(`  browsers : ${host.playwrightBrowsers}`);
     console.log(`  output   : ${pkgDir}`);
-
-    // Refuse to spend minutes of gates in a tree whose results would not mean what they claim.
     const preflight = preflightProblems();
     if (preflight.length > 0) {
       console.error("\n\u274c PREFLIGHT FAILED \u2014 this tree cannot produce trustworthy gate results:\n");
@@ -886,16 +688,12 @@ function commandRun() {
       console.error("   --continue-anyway given: running the gates anyway.\n");
     }
     for (const warning of preflightWarnings()) console.log(`  \u26a0\ufe0f  ${warning}`);
-
-    // Git-based gates (redlines) need a repository; an exported package has none.
     const gateGit = createGateGit(git);
     if (gateGit?.error) {
       console.log(`  \u26a0\ufe0f  could not prepare a git repository for the git-based gates: ${gateGit.error}`);
     } else if (gateGit?.dir) {
       console.log("  git      : no repository in this tree \u2014 using a throwaway one for the git-based gates (redlines)");
     }
-
-    // Exact tree state travels with the results; without it the numbers are unattributable.
     fs.writeFileSync(path.join(pkgDir, "git", "status.txt"), git.statusLines.join("\n") + (git.statusLines.length ? "\n" : ""));
     fs.writeFileSync(path.join(pkgDir, "git", "changes.patch"), git.diff);
     fs.writeFileSync(path.join(pkgDir, "git", "log.txt"), capture("git", ["log", "--oneline", "-15"]) + "\n");
@@ -905,23 +703,11 @@ function commandRun() {
     }
     const streamFile = path.join(pkgDir, "logs", "00-full-stream.log");
     fs.writeFileSync(streamFile, "");
-
-    const ctx = {
-      quiet,
-      logDir: path.join(pkgDir, "logs"),
-      order: 1,
-      git,
-      timeoutScale,
-      streamFile,
-      // `GIT_DIR`/`GIT_WORK_TREE` for the throwaway repository, when the tree has none of its own.
-      gateEnv: gateGit?.env ?? null,
-    };
-
+    const ctx = { quiet, logDir: path.join(pkgDir, "logs"), order: 1, git, timeoutScale, streamFile, gateEnv: gateGit?.env ?? null };
     if (hasFlag("install")) {
       await runStep({ slug: "install", label: "npm ci (fresh dependencies)", cmd: "npm", args: ["ci"], timeoutMin: 30 }, ctx);
       ctx.order += 1;
     }
-
     const steps = [];
     const gatePlan = hasFlag("selftest")
       ? [
@@ -951,7 +737,6 @@ function commandRun() {
       steps.push(await runStep(gate, ctx));
       ctx.order += 1;
     }
-
     const measurements = [];
     const baselineComparison = [];
     if (withMeasure) {
@@ -968,13 +753,9 @@ function commandRun() {
         }
       }
     }
-
-    // The E2E matrix persists its own `matrix.json` + `summary.md`; carry the newest run into the
-    // package so the result is machine-readable without parsing a log.
     const e2eOut = path.join(ROOT, "e2e-out");
     if (fs.existsSync(e2eOut)) {
-      const runs = fs
-        .readdirSync(e2eOut, { withFileTypes: true })
+      const runs = fs .readdirSync(e2eOut, { withFileTypes: true })
         .filter((e) => e.isDirectory())
         .map((e) => ({ name: e.name, at: fs.statSync(path.join(e2eOut, e.name)).mtimeMs }))
         .sort((a, b) => b.at - a.at);
@@ -985,8 +766,6 @@ function commandRun() {
         }
       }
     }
-
-    // Coverage: keep the machine-readable summary, not the 31 MB HTML report.
     const covSummary = ["coverage-summary.json", "coverage/coverage-summary.json", "coverage/coverage-final.json"]
       .map((rel) => path.join(ROOT, rel))
       .find((p) => fs.existsSync(p));
@@ -1003,9 +782,6 @@ function commandRun() {
         note: "Build output itself is not packaged; run `npm run build` to reproduce it.",
       });
     }
-
-    // SUMMARY.md must exist before the manifest is built, or it would be the one file in the
-    // package that no hash vouches for (the smoke run caught exactly that).
     const manifest = buildManifest(pkgDir, {
       label: pkgLabel,
       version: pkg.version,
@@ -1026,7 +802,6 @@ function commandRun() {
     });
     fs.writeFileSync(path.join(pkgDir, "SUMMARY.md"), buildSummary(manifest));
     writeJson(path.join(pkgDir, "MANIFEST.json"), finalizeManifest(pkgDir, manifest));
-
     const counts = manifest.counts;
     let tarInfo = null;
     if (!hasFlag("no-tarball")) {
@@ -1038,7 +813,6 @@ function commandRun() {
     } else {
       console.log(`\n\u{1F4E6} package directory : ${pkgDir}`);
     }
-
     console.log("\n===============================================================");
     console.log(`  RESULT: ${counts.pass} pass / ${counts.fail} fail / ${counts.timeout} timeout / ${counts.skipped} skipped`);
     console.log("===============================================================");
@@ -1048,9 +822,7 @@ function commandRun() {
     console.log(`\n  summary : ${path.join(pkgDir, "SUMMARY.md")}`);
     if (tarInfo) console.log(`  send back: slowpack-${pkgLabel}.tar.gz  (sha256 ${tarInfo.digest.slice(0, 16)}…)`);
     else console.log(`  send back: ${pkgDir}`);
-
     if (gateGit?.dir) fs.rmSync(gateGit.dir, { recursive: true, force: true });
-
     const observedSeconds = [...steps, ...measurements].reduce((sum, x) => sum + (x.seconds ?? 0), 0);
     const observedMinutes = +(observedSeconds / 60).toFixed(1);
     console.log(`\n  observed: ${observedMinutes} min of gate time (wall clock is longer on a busy machine)`);
@@ -1060,14 +832,10 @@ function commandRun() {
           "\n      `node scripts/slow_pack.mjs export` here, then `node scripts/slow_pack.mjs run` there."
       );
     }
-
     const failed = counts.fail + counts.timeout;
     return failed === 0 ? 0 : 3;
   })();
 }
-
-/* ---------------------------------------------------------------- export mode */
-
 function commandExport() {
   const outRoot = path.resolve(ROOT, argValue("out", "slowpack-out"));
   const git = gitState();
@@ -1077,12 +845,10 @@ function commandExport() {
   const stage = path.join(outRoot, `slowpack-${label}`);
   fs.rmSync(stage, { recursive: true, force: true });
   fs.mkdirSync(stage, { recursive: true });
-
   const inner = path.join(stage, "src.tar.gz");
   execFileSync("git", ["archive", "--format=tar.gz", "-o", inner, "HEAD"], { cwd: ROOT, stdio: "inherit" });
   execFileSync("tar", ["-xzf", inner, "-C", stage], { stdio: "inherit" });
   fs.rmSync(inner);
-
   fs.writeFileSync(path.join(stage, "changes.patch"), git.diff);
   fs.writeFileSync(path.join(stage, "COMMIT.txt"), `${git.sha}\n${git.branch}\n${git.describe}\n${git.subject}\n`);
   fs.writeFileSync(
@@ -1124,14 +890,12 @@ function commandExport() {
       "",
     ].join("\n")
   );
-
   const tarPath = path.join(outRoot, `slowpack-${label}.tar.gz`);
   execFileSync("tar", ["-czf", tarPath, "-C", outRoot, path.basename(stage)], { stdio: "inherit" });
   const buf = fs.readFileSync(tarPath);
   const digest = sha256(buf);
   fs.writeFileSync(`${tarPath}.sha256`, `${digest}  ${path.basename(tarPath)}\n`);
   fs.rmSync(stage, { recursive: true, force: true });
-
   console.log("\u{1F4E6} source package ready for the fast machine");
   console.log(`   file   : ${tarPath}`);
   console.log(`   sha256 : ${digest}`);
@@ -1139,9 +903,6 @@ function commandExport() {
   console.log(`   commit : ${git.sha}${git.dirty ? "  (+ changes.patch)" : ""}`);
   return 0;
 }
-
-/* ---------------------------------------------------------------- verify mode */
-
 function extractIfNeeded(input) {
   if (fs.statSync(input).isDirectory()) return input;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "slowpack-verify-"));
@@ -1150,7 +911,6 @@ function extractIfNeeded(input) {
   if (entries.length === 1) return path.join(tmp, entries[0].name);
   return tmp;
 }
-
 function commandVerify() {
   const input = argv[1] && !argv[1].startsWith("--") ? path.resolve(ROOT, argv[1]) : null;
   if (!input || !fs.existsSync(input)) {
@@ -1163,7 +923,6 @@ function commandVerify() {
     console.error(`\u274c no MANIFEST.json in ${pkgDir} — not a slow-pack`);
     return 4;
   }
-  // If the tarball travelled with its .sha256, check the container before trusting anything inside.
   let tarballDigest = null;
   const sibling = `${input}.sha256`;
   if (!fs.statSync(input).isDirectory() && fs.existsSync(sibling)) {
@@ -1173,7 +932,6 @@ function commandVerify() {
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   const problems = [];
-
   console.log("===============================================================");
   console.log(`  \u{1F50E} SLOW PACK VERIFY \u2014 ${manifest.label}`);
   console.log("===============================================================");
@@ -1182,8 +940,6 @@ function commandVerify() {
     if (tarballDigest.ok) console.log(`  tarball   : sha256 matches ${path.basename(sibling)}`);
     else problems.push(`tarball sha256 mismatch: ${tarballDigest.actual} != ${tarballDigest.expected}`);
   }
-
-  // 1) Integrity: every listed file must be present with the recorded bytes and hash.
   let checked = 0;
   for (const entry of manifest.files ?? []) {
     const full = path.join(pkgDir, entry.path);
@@ -1196,38 +952,23 @@ function commandVerify() {
     if (sha256(buf) !== entry.sha256) problems.push(`sha256 mismatch: ${entry.path}`);
     checked += 1;
   }
-  // Files that appeared after packaging are worth knowing about, but not fatal.
   const onDisk = walkFiles(pkgDir).filter((rel) => rel !== "MANIFEST.json").sort();
   const listed = new Set((manifest.files ?? []).map((f) => f.path));
-  // macOS re-tarring (`tar czf` on a Mac, or a Finder copy) adds AppleDouble `._name` resource
-  // forks for every entry. They are metadata, not package contents, and reporting them as
-  // mysterious extras hides the real question of whether anything important travelled unhashed.
   const macMetadata = onDisk.filter((rel) => rel.split("/").some((part) => part.startsWith("._")));
   const unlisted = onDisk.filter((rel) => !listed.has(rel) && !macMetadata.includes(rel));
-
-  // 2) Completeness: the plan must be fully accounted for (pass / fail / timeout / skipped).
-  // A run narrowed with `--only` is *documented* as partial in `args`, so compare against
-  // what it promised to run instead of the full plan — an honest subset is not a defect.
   const requestedOnly = Array.isArray(manifest.args?.only) ? manifest.args.only : null;
   const selfTest = manifest.args?.selftest === true;
-  // What did this run promise to cover? A subset run promises its subset; the self-test
-  // promises nothing about the real plan; a normal run promises the whole slow lane.
   const expected = requestedOnly ?? (selfTest ? (manifest.steps ?? []).map((s) => s.slug) : SLOW_GATES.map((g) => g.slug));
   const seen = new Set((manifest.steps ?? []).map((s) => s.slug));
   const absent = expected.filter((slug) => !seen.has(slug));
   const noLog = (manifest.steps ?? []).filter((s) => s.status !== "skipped" && (!s.log || !fs.existsSync(path.join(pkgDir, s.log))));
   const partial = requestedOnly !== null || (manifest.args?.skip ?? []).length > 0 || selfTest;
-
-  // 3) Attribution: does the recorded commit exist here, and does the patch still apply?
   const sha = manifest.git?.sha;
   const shaKnown = sha ? capture("git", ["cat-file", "-t", sha]) === "commit" : false;
   let patchState = null;
   const patchPath = path.join(pkgDir, "git", "changes.patch");
   const hasPatch = fs.existsSync(patchPath) && fs.statSync(patchPath).size > 0;
   if (hasPatch && shaKnown) {
-    // A forward-applying patch means this tree is at the base commit; a *reverse*-applying
-    // patch means the tree already contains the change (the normal local case, because the
-    // package was made from this very tree). Neither is a problem — only "neither" is.
     const applies = (extra) => {
       try {
         execFileSync("git", ["apply", "--check", ...extra, patchPath], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
@@ -1240,7 +981,6 @@ function commandVerify() {
     else if (applies(["--reverse"])) patchState = "already applied (tree matches the package)";
     else patchState = "neither direction applies";
   }
-
   const counts = manifest.counts ?? {};
   const statusTracked = (manifest.git?.statusLines ?? []).filter((l) => l && !l.startsWith("??") && !l.startsWith("!!"));
   const trackedForDisplay = manifest.git?.trackedChanges ?? statusTracked;
@@ -1255,8 +995,6 @@ function commandVerify() {
   console.log(`  gates     : ${counts.pass} pass / ${counts.fail} fail / ${counts.timeout} timeout / ${counts.skipped} skipped`);
   console.log(`  files     : ${checked} hash-checked${unlisted.length ? `, ${unlisted.length} unlisted (extra)` : ""}`);
   if (unlisted.length) {
-    // Name them: "28 extra" tells you nothing, "artifacts/x.json, logs/y.log" tells you whether
-    // anything important travelled outside the manifest.
     console.log(`  extra     : ${unlisted.slice(0, 6).join(", ")}${unlisted.length > 6 ? ` … (+${unlisted.length - 6} more)` : ""}`);
   }
   if (macMetadata.length) {
@@ -1276,7 +1014,6 @@ function commandVerify() {
     }
     console.log(`  \u{1F4CA} ${c.headline ?? `${c.metric}: ${c.compared} compared, max |\u0394| ${c.maxAbsDelta}`}`);
   }
-
   console.log("\n  --- failing gate evidence ---");
   const red = (manifest.steps ?? []).filter((s) => s.status === "fail" || s.status === "timeout");
   if (red.length === 0) console.log("  (none)");
@@ -1285,21 +1022,11 @@ function commandVerify() {
     for (const h of (s.highlights.length ? s.highlights : s.tail).slice(0, 10)) console.log(`     ${h}`);
     const logText = s.log && fs.existsSync(path.join(pkgDir, s.log)) ? fs.readFileSync(path.join(pkgDir, s.log), "utf8") : "";
     if (/Failed to load url|no tests\b|failed to collect/i.test(logText)) {
-      console.log(
-        "     \u2139\ufe0f  This gate never collected: the runner could not load its own setup file. That is an"
-      );
-      console.log(
-        "        environment/config problem in the tree it ran in, not a failing assertion — re-run from a"
-      );
+      console.log("     \u2139\ufe0f  This gate never collected: the runner could not load its own setup file. That is an");
+      console.log("        environment/config problem in the tree it ran in, not a failing assertion — re-run from a");
       console.log("        clean checkout (see the preflight notes at the top of this script).");
     }
   }
-
-  // Re-run the cross-machine comparison against THIS repo's committed baselines. The manifest
-  // carries the packer's own comparison, but that was produced by whatever version of this
-  // script travelled inside the package; recomputing here means a package made by an older
-  // packer still gets read correctly, and a broken adapter shows up as NOT COMPARABLE instead
-  // of as four silent non-answers (which is exactly what the first v2.0.17 package returned).
   const artifactsDir = path.join(pkgDir, "artifacts");
   const recomputed = [];
   if (fs.existsSync(artifactsDir)) {
@@ -1325,12 +1052,8 @@ function commandVerify() {
       );
     }
   }
-
   if (absent.length) problems.push(`gates missing from the package: ${absent.join(", ")}`);
   for (const s of noLog) problems.push(`log missing for ${s.slug}: ${s.log}`);
-  // Attribution is decided by *evidence*, not by the recorded `dirty` flag: a package written by
-  // an older packer can say `dirty: true` purely because an untracked directory existed (that is
-  // exactly what happened to the v2.0.18 package). Only tracked modifications need a patch.
   const trackedChanges =
     manifest.git?.trackedChanges ??
     (manifest.git?.statusLines ?? []).filter((line) => line && !line.startsWith("??") && !line.startsWith("!!"));
@@ -1339,8 +1062,6 @@ function commandVerify() {
       `tracked files differ from the recorded commit (${trackedChanges.slice(0, 4).join(", ")}) but git/changes.patch is empty — results are unattributable`
     );
   }
-  // A package can be perfectly attributable and still have run somewhere the gates could not see
-  // the right config. Say so, because that failure is silent in the gate table.
   const ranIn = manifest.git?.cwd;
   const ownedBy = manifest.git?.toplevel;
   if (ranIn && ownedBy && path.resolve(ownedBy) !== path.resolve(ranIn)) {
@@ -1354,7 +1075,6 @@ function commandVerify() {
   if (partial) {
     console.log("\n  \u26a0 PARTIAL package: it does not cover the full slow-lane plan. Do not read it as a release gate.");
   }
-
   console.log("\n===============================================================");
   if (problems.length === 0) {
     console.log("  \u2705 INTEGRITY OK \u2014 package is complete and every file matches its hash");
@@ -1367,9 +1087,6 @@ function commandVerify() {
   console.log("===============================================================");
   return 1;
 }
-
-/* -------------------------------------------------------------------- list */
-
 function commandList() {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const state = gitState();
@@ -1388,29 +1105,16 @@ function commandList() {
   console.log("\nRun `node scripts/slow_pack.mjs run --measure --label <name>` on the fast machine.");
   return 0;
 }
-
 function commandHelp() {
   console.log(`slow_pack — run the long gates, package the evidence, verify it on the way back.
-
   node ${SELF} list                     print the plan (no side effects)
   node ${SELF} export [--out <dir>]     package this exact tree for a faster machine
   node ${SELF} run [flags]              run every gate and package the results
   node ${SELF} verify <dir|tar.gz>      verify a returned package (hashes + completeness)
-
 run flags: --label --out --measure --install --only --skip --no-tarball --quiet --timeout-scale`);
   return 0;
 }
-
-/* -------------------------------------------------------------------- main */
-
-const dispatch = {
-  run: commandRun,
-  export: commandExport,
-  verify: commandVerify,
-  list: commandList,
-  help: commandHelp,
-};
-
+const dispatch = { run: commandRun, export: commandExport, verify: commandVerify, list: commandList, help: commandHelp };
 try {
   const result = dispatch[mode]();
   const code = result && typeof result.then === "function" ? await result : result;

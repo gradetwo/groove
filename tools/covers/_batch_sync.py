@@ -1,15 +1,12 @@
 #!/home/crow/.venv/bin/python
 """Incremental artifact sync for the remote covers-gen run.
-
     list (1 ssh) -> tar the delta on the VM (1 ssh) -> scp ONE archive -> untar
     -> PIL verify -> place -> drop the temp archive (1 ssh)
-
 Using a single tar+scp per cycle (instead of one scp per file) matters because
 Colab gives this runtime ONE ssh slot, and every scp opens another ssh
 connection through the proxy.  All ssh calls use exponential backoff and treat
 429 / rc=255 / "Already-active SSH session" as retryable, so a busy slot delays a
 cycle rather than failing it.
-
 Only a jpg that opens as a valid 1024x1024 JPEG is moved into
 public/covers/<skin>/<genre>.jpg together with its sibling .json. Anything that
 fails verification stays in staging and is reported; nothing is ever deleted.
@@ -22,11 +19,9 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
-
 sys.path.insert(0, "/home/crow/skills/colabgen")
 from colabgen import ssh as sm  # noqa: E402
 from PIL import Image  # noqa: E402
-
 COVERS = "/home/crow/music/groove/public/covers"
 STAGING = os.environ.get("CG_SYNC_STAGING", os.path.join(COVERS, "_batch_scratch", "fetched"))
 BACKOFF = [20, 45, 90, 180, 180, 180, 180, 180, 180, 180]  # ssh retry sleeps (10 attempts)
@@ -35,9 +30,6 @@ LOG = os.path.join(COVERS, "_batch_progress.log")
 RUN = os.environ.get("CG_SYNC_RUN", "covers-gen2")
 SESSION = os.environ.get("CG_SYNC_SESSION", "batch2")
 REMOTE_DIR = f"/content/.colabgen/runs/{RUN}"
-# Each run gets its own staging + manifest so parallel runs (main + regen waves)
-# cannot confuse each other's delta tracking.  Only the main run owns the
-# REMOTE_ACTIVE marker that stops a local runner from starting a second writer.
 MANAGES_MARKER = os.environ.get("CG_SYNC_MARKER", "0") == "1"
 ARCHIVE = "_sync.tar.gz"
 SKINS = ["default", "minimal", "comic", "soviet", "sovietYears", "pixel"]
@@ -47,16 +39,12 @@ LOCK_LEASE_S = 240      # a lock older than this is stale even if its holder is 
 PASS_DEADLINE_S = 180   # hard wall on one fetch+install pass
 SSH_TIMEOUT = 120
 SCP_TIMEOUT = 120
-
-
 def log(line):
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(LOG, "a") as fh:
         fh.write(f"{stamp} SYNC {line}\n")
         fh.flush()
     print(f"{stamp} SYNC {line}", flush=True)
-
-
 def ssh_retry(cmd, timeout=300):
     """ONE quick ssh attempt.  The sync must never hold a retry train while the
     runtime's single ssh slot is needed; a failed cycle is retried by the timer.
@@ -66,8 +54,6 @@ def ssh_retry(cmd, timeout=300):
         tail = " ".join((out or "").split())[-170:]
         log(f"ssh-attempt failed rc={rc} {tail} (cycle skipped, generation has priority)")
     return rc, out
-
-
 def scp_retry(remote, local, tries=2, pause=20):
     last = (255, "")
     for i in range(tries):
@@ -79,8 +65,6 @@ def scp_retry(remote, local, tries=2, pause=20):
         log(f"scp-retry {i+1}/{tries} rc={rc} {tail}")
         time.sleep(pause)
     return last
-
-
 def _owner_text():
     lock = os.path.join(COVERS, "_batch_scratch", "gpu.lock")
     try:
@@ -88,11 +72,8 @@ def _owner_text():
             return fh.read().strip()
     except Exception:
         return "unknown"
-
-
 def gpu_lock_acquire(timeout=15):
     """Take the shared runtime lock.
-
     A lock is stale if its holder is DEAD *or* if the lease is older than
     LOCK_LEASE_S -- a hung-but-alive holder (the failure that wedged every sync)
     must not be able to block the timer forever.  The lease is re-read right
@@ -130,7 +111,6 @@ def gpu_lock_acquire(timeout=15):
             if ts is None and pid is None:
                 stale = True
             if stale:
-                # re-read once, then steal: avoids racing a holder that just refreshed
                 time.sleep(1)
                 holder2 = _owner_text()
                 if holder2 == holder:
@@ -144,30 +124,22 @@ def gpu_lock_acquire(timeout=15):
             return False
     log(f"SYNC-SKIP lock held by '{_owner_text()}' after {timeout}s wait")
     return False
-
-
 def gpu_lock_release():
     try:
         shutil.rmtree(os.path.join(COVERS, "_batch_scratch", "gpu.lock"))
     except Exception:
         pass
-
-
 def load_manifest():
     try:
         with open(MANIFEST) as fh:
             return json.load(fh)
     except Exception:
         return {}
-
-
 def save_manifest(man):
     tmp = MANIFEST + ".tmp"
     with open(tmp, "w") as fh:
         json.dump(man, fh)
     os.replace(tmp, MANIFEST)
-
-
 def remote_listing():
     """One quick listing; a failure just skips this cycle."""
     rc, out = ssh_retry(
@@ -191,8 +163,6 @@ def remote_listing():
         except ValueError:
             continue
     return files
-
-
 def verify(path):
     if not os.path.exists(path) or os.path.getsize(path) == 0:
         return False, "missing-or-empty"
@@ -206,8 +176,6 @@ def verify(path):
     except Exception as exc:
         return False, f"unreadable:{exc}"
     return True, "ok"
-
-
 def touch_remote_marker(alive=True):
     if not MANAGES_MARKER:
         return
@@ -220,8 +188,6 @@ def touch_remote_marker(alive=True):
             os.remove(marker)
         except OSError:
             pass
-
-
 def remote_status():
     rc, out = ssh_retry(
         f"pid=$(cat {REMOTE_DIR}/run.pid 2>/dev/null); "
@@ -235,12 +201,8 @@ def remote_status():
         if tok.startswith("jpgs="):
             n = tok.split("=", 1)[1]
     return alive, n
-
-
 def _alarm(signum, frame):
     raise TimeoutError(f"sync pass exceeded {PASS_DEADLINE_S}s deadline")
-
-
 def main():
     import signal
     os.makedirs(STAGING, exist_ok=True)
@@ -257,8 +219,6 @@ def main():
     finally:
         signal.alarm(0)
         gpu_lock_release()
-
-
 def sync_cycle():
     man = load_manifest()
     remote = remote_listing()
@@ -266,7 +226,6 @@ def sync_cycle():
         log("listing-failed (single attempt) — will retry next cycle")
         return 1
     touch_remote_marker(alive=True)
-
     new, changed = [], []
     for rel, (size, mtime) in sorted(remote.items()):
         prev = man.get(rel)
@@ -274,7 +233,6 @@ def sync_cycle():
             new.append(rel)
         elif int(prev.get("size", -1)) != size or abs(float(prev.get("mtime", 0)) - mtime) > 0.5:
             changed.append(rel)
-
     delta = (new + changed)[:MAX_FILES_PER_CYCLE]
     placed = bad = 0
     if delta:
@@ -302,7 +260,6 @@ def sync_cycle():
                     log(f"tar-ok files={len(delta)} archive_bytes={os.path.getsize(local_arc)}")
                 os.remove(local_arc)
             ssh_retry(f"rm -f {shlex.quote(REMOTE_DIR)}/{ARCHIVE}", timeout=180)
-
     for skin in SKINS:
         sdir = os.path.join(STAGING, skin)
         if not os.path.isdir(sdir):
@@ -333,7 +290,6 @@ def sync_cycle():
                     mt = os.path.join(dest_dir, genre + ".json.part")
                     shutil.copy2(meta_src, mt)
                     os.replace(mt, os.path.join(dest_dir, genre + ".json"))
-            # never delete a fetched original: keep it under _installed/<skin>/
             inst = os.path.join(STAGING, "_installed", skin)
             os.makedirs(inst, exist_ok=True)
             shutil.move(src, os.path.join(inst, name))
@@ -341,7 +297,6 @@ def sync_cycle():
             if os.path.exists(meta_src):
                 shutil.move(meta_src, os.path.join(inst, genre + ".json"))
             placed += 1
-
     remote_state = {}
     pj = os.path.join(STAGING, "progress.json")
     if os.path.exists(pj):
@@ -361,7 +316,5 @@ def sync_cycle():
         touch_remote_marker(alive=False)
         log("remote run no longer alive — cleared REMOTE_ACTIVE marker")
     return 0
-
-
 if __name__ == "__main__":
     sys.exit(main())

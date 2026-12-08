@@ -1,30 +1,10 @@
-/**
- * ⭐ **A tar writer, because both surfaces need one and neither should gain a dependency for it.**
- *
- * The archive format is `tar` compressed with gzip: one file, compressed, many entries, and reachable from node with its
- * own compressor and from a browser with `CompressionStream`. This module is the half both sides share — it is pure, so it
- * runs in either — and the compression is left to the caller, which is where the two environments differ.
- *
- * The format written is **ustar**, which every archiver reads. Names are limited to the hundred bytes ustar allows; a
- * caller with a longer name gets an error rather than a file that silently unpacks wrong.
- */
-export interface TarEntry {
-  /** ⭐ A relative path, with forward slashes; a leading slash is refused rather than quietly stripped. */
-  name: string;
-  bytes: Uint8Array;
-  /** ⭐ Seconds since the epoch; the archive records when each entry was collected. */
-  mtimeSeconds?: number;
-}
-
+export interface TarEntry { name: string; bytes: Uint8Array; mtimeSeconds?: number; }
 const BLOCK = 512;
 const NAME_LIMIT = 100;
-
 const octal = (value: number, width: number): string => value.toString(8).padStart(width - 1, "0").slice(0, width - 1) + "\0";
-
 const writeString = (block: Uint8Array, offset: number, text: string): void => {
   for (let i = 0; i < text.length; i += 1) block[offset + i] = text.charCodeAt(i) & 0xff;
 };
-
 function header(entry: TarEntry): Uint8Array {
   if (!entry.name || entry.name.startsWith("/")) {
     throw new Error(`tar: the entry name must be relative, got ${JSON.stringify(entry.name)}`);
@@ -39,7 +19,6 @@ function header(entry: TarEntry): Uint8Array {
   writeString(block, 116, octal(0, 8));
   writeString(block, 124, octal(entry.bytes.length, 12));
   writeString(block, 136, octal(entry.mtimeSeconds ?? Math.floor(Date.now() / 1000), 12));
-  // The checksum field is read as eight spaces while the sum is taken, then written in its place.
   writeString(block, 148, " ".repeat(8));
   block[156] = "0".charCodeAt(0);
   writeString(block, 257, "ustar\0");
@@ -49,9 +28,7 @@ function header(entry: TarEntry): Uint8Array {
   writeString(block, 148, octal(sum, 7) + " ");
   return block;
 }
-
 const padded = (length: number): number => (length % BLOCK === 0 ? 0 : BLOCK - (length % BLOCK));
-
 export function buildTar(entries: readonly TarEntry[]): Uint8Array {
   const parts: Uint8Array[] = [];
   for (const entry of entries) {
@@ -59,7 +36,6 @@ export function buildTar(entries: readonly TarEntry[]): Uint8Array {
     const pad = padded(entry.bytes.length);
     if (pad) parts.push(new Uint8Array(pad));
   }
-  // Two empty blocks mark the end, and the whole archive is padded to a block.
   const total = parts.reduce((sum, part) => sum + part.length, 0);
   parts.push(new Uint8Array(BLOCK * 2 + padded(BLOCK * 2)));
   parts.push(new Uint8Array(padded(total)));
@@ -71,8 +47,6 @@ export function buildTar(entries: readonly TarEntry[]): Uint8Array {
   }
   return out;
 }
-
-/** ⭐ Read back what was written, so a criterion can prove the archive is not just bytes. */
 export function readTar(archive: Uint8Array): TarEntry[] {
   const entries: TarEntry[] = [];
   let at = 0;

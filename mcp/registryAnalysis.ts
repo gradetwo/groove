@@ -1,6 +1,3 @@
-/**
- * ⭐ **Moved out of the registry whole, so the registry can go back to being a barrel.**
- */
 import path from "node:path";
 import { getGenreLoudnessTrimDb } from "../src/data/genreMix";
 import { loudnessReport } from "./exporting";
@@ -12,23 +9,14 @@ import type { NoteEvent } from "../src/types/arrangementV2";
 import { runWithProgress } from "./render/progress";
 import { ToolDefinition, estimateKey, failure } from "./toolKit";
 import { z } from "zod";
-
 export const ANALYSIS_TOOLS: ToolDefinition[] = [
   {
-    /**
-     * The report asked for `analyze_loudness`, `analyze_spectral_balance` and `estimate_key`. Loudness needs no tool — **every render
-     * already returns gated loudness and true peak**, which is what this server has said since the analyser was written — so this adds
-     * the two that were genuinely absent, and says in its description why the third is not here.
-     */
     name: "estimate_key",
     title: "Estimate an arrangement's key",
     description:
       "Estimate the key of an arrangement from **its notes** — a pitch-class histogram fitted against major and minor profiles — and report the tonic, the mode and the fit. It reads the composition rather than the audio on purpose. The notes are what the composer chose, while an FFT estimate of a loop with a kick on every beat is mostly a statement about the kick. Per-render loudness needs no tool: render_arrangement already returns gated loudness and true peak.",
     readOnly: true,
-    inputSchema: {
-      arrangementId: z.string().describe("the arrangement whose notes to read"),
-      trackId: z.string().optional().describe("one track by id, or every track when omitted"),
-    },
+    inputSchema: { arrangementId: z.string().describe("the arrangement whose notes to read"), trackId: z.string().optional().describe("one track by id, or every track when omitted") },
     handler: (args) => {
       const arrangement = getMcpArrangement(String(args.arrangementId));
       if (arrangement === undefined) return failure(`unknown arrangement "${String(args.arrangementId)}"`);
@@ -41,16 +29,6 @@ export const ANALYSIS_TOOLS: ToolDefinition[] = [
     },
   },
   {
-    /**
-     * Recommendation 5 of the dev-branch report, as a closed loop rather than a suggestion: measure, compute, **render again**, measure again.
-     *
-     * Every render already answers with gated loudness and true peak, and the graph has always accepted an explicit master trim — the missing
-     * piece was that nothing on the MCP side could set it, so a caller measuring −17.31 LUFS against a −14 target had to hand-compute a gain and
-     * edit the pattern by hand. This uses the plumbing added for exactly that.
-     *
-     * The gain is bounded by the true-peak ceiling and **which bound won is reported**: that is the difference between "it reached the target"
-     * and "it reached the ceiling, so the target was not reachable" — the second being a real answer a caller can act on.
-     */
     name: "normalize_loudness",
     title: "Render an arrangement to a target loudness",
     description:
@@ -65,12 +43,7 @@ export const ANALYSIS_TOOLS: ToolDefinition[] = [
       format: z.enum(["wav", "mp3"]).optional().describe("default wav"),
       sampleRate: z.number().int().min(8000).max(96000).optional(),
       channels: z.number().int().min(1).max(2).optional(),
-      passes: z
-        .number()
-        .int()
-        .min(1)
-        .max(3)
-        .optional()
+      passes: z .number() .int() .min(1) .max(3) .optional()
         .describe(
           "how many measure-and-correct rounds to run inside this call; **default 1**, because each round is a full render and a client's 30-second RPC timeout is real. A second call continues from the trim this one reports"
         ),
@@ -89,36 +62,15 @@ export const ANALYSIS_TOOLS: ToolDefinition[] = [
           nameSlug: String(args.arrangementId),
           ...(args.sampleRate ? { sampleRate: args.sampleRate as number } : {}),
           ...(args.channels ? { channels: args.channels as 1 | 2 } : {}),
-          // ⭐ Every pass carries the engine choice, so one call cannot render its rounds on two hosts.
           ...(args.headless === true ? { headless: true } : {}),
         };
         const baseTrimSeed = () => Number(getGenreLoudnessTrimDb(flattened.pattern.genre_id).toFixed(3));
         const render = (trimDb?: number) =>
           renderAudio(flattened.pattern, { ...analysis, ...(trimDb !== undefined ? { loudnessTrimDb: trimDb } : {}) });
-        const reading = (result: Awaited<ReturnType<typeof renderAudio>>) => ({
-          integratedLufs: Number(result.integratedLufs.toFixed(3)),
-          truePeakDb: Number(result.truePeakDb.toFixed(3)),
-          path: result.path,
-        });
-
+        const reading = (result: Awaited<ReturnType<typeof renderAudio>>) => ({ integratedLufs: Number(result.integratedLufs.toFixed(3)), truePeakDb: Number(result.truePeakDb.toFixed(3)), path: result.path });
         const before = await runWithProgress(ctx?.progress, "measuring the arrangement", () => render());
-        /**
-         * **Iterate, because a limiter makes this a nonlinear problem.**
-         *
-         * Two measurements said so before any code did. Asking for −1.37 dB moved the mix by 0.04 dB; asking for −11.37 dB moved it by 4.97
-         * dB and the peak by only 1.6. Neither is proportional, and the two do not share a ratio or an offset — which rules out a wrong base
-         * and points at the master **true-peak limiter** sitting downstream of the trim: on this material it was already reducing by roughly
-         * 6.4 dB, so trimming the input partly *relieves* that reduction instead of lowering the output. A linear control law cannot converge
-         * against that, and no amount of reading the trim constants would have said so.
-         *
-         * So the trim is corrected per measurement: measure, adjust by the residual, measure again, up to three times. Each round is bounded
-         * by the true-peak ceiling, the readings are returned, and `converged` says whether the loop is what produced the answer — because
-         * "it took three passes" is information a caller should have.
-         */
         let best = { result: before, trimDb: baseTrimSeed(), lufs: before.integratedLufs };
-        const attempts: Array<{ trimDb: number; integratedLufs: number; truePeakDb: number }> = [
-          { trimDb: best.trimDb, integratedLufs: before.integratedLufs, truePeakDb: before.truePeakDb },
-        ];
+        const attempts: Array<{ trimDb: number; integratedLufs: number; truePeakDb: number }> = [{ trimDb: best.trimDb, integratedLufs: before.integratedLufs, truePeakDb: before.truePeakDb }];
         const maxPasses = Math.max(1, Math.min(3, (args.passes as number | undefined) ?? 1));
         for (let round = 1; round < maxPasses; round += 1) {
           const residual = target - best.lufs;
@@ -129,40 +81,19 @@ export const ANALYSIS_TOOLS: ToolDefinition[] = [
           best = { result: next, trimDb: Number(nextTrim.toFixed(3)), lufs: next.integratedLufs };
           attempts.push({ trimDb: best.trimDb, integratedLufs: next.integratedLufs, truePeakDb: next.truePeakDb });
         }
-        /** The seed: what a render with no explicit option would use, so the loop starts from the graph's own baseline. */
         const baseTrimDb = getGenreLoudnessTrimDb(flattened.pattern.genre_id);
-        // Which bound decided it, with a small tolerance so a target that is *exactly* peak-limited is reported as such rather than by noise.
-        // Which bound took the last step: the ceiling if it stopped the trim short of the residual, the target otherwise.
         const previous = attempts.length >= 2 ? attempts[attempts.length - 2]! : attempts[0]!;
         const residual = target - previous.integratedLufs;
         const headroom = ceiling - previous.truePeakDb;
-        /**
-         * Three outcomes, and the third was measured rather than assumed.
-         *
-         * The runs that produced this: a −1.37 dB request moved the mix 0.04 dB; −11.37 moved it 4.97; and the iterating version drove the
-         * trim to −3.916 dB and moved the reading from −12.674 to −13.122 while the **true peak did not move at all** (−1.3 dBTP every
-         * time). A trim upstream of a limiter cannot lower the output if the limiter restores what it removes, and a peak that never leaves the
-         * ceiling across three different trims is that behaviour seen directly. So the answer is not always "it reached the target": on this
-         * chain the loudness is the **limiter's**, and an upstream trim mostly buys nothing.
-         */
         const peakPinned =
           attempts.length >= 2 && attempts.every((attempt) => Math.abs(attempt.truePeakDb - attempts[0]!.truePeakDb) <= 0.05);
         const limitedBy = peakPinned && Math.abs(best.result.integratedLufs - target) > 0.2 ? "masterLimiter" : residual - headroom > 0.05 ? "truePeak" : "target";
         const after = best.result;
         return {
-          /**
-           * ⭐ **`null` when the reading is not a number, rather than `NaN`.**
-           *
-           * A blank arrangement is silent, and a silent render has no true peak to subtract from the ceiling -- so the arithmetic produces
-           * `NaN`, which JSON turns into `null` anyway on the way out. Saying `null` here means the reply reads the same before and after
-           * serialisation, and a caller can tell "there is no headroom to report" from a number. The criterion in `mcpHeadlessRender.test.ts`
-           * is what found this: it asserted the field meant what it said and got `NaN`.
-           */
           peakHeadroom: Number.isFinite(headroom) ? Number(headroom.toFixed(3)) : null,
           arrangementId: String(args.arrangementId),
           targetLufs: target,
           truePeakCeilingDb: ceiling,
-          /** Which host rendered every pass — read, not inferred, the same rule as the single-render tools. */
           engine: after.engine,
           before: reading(before),
           gainDb: Number((target - before.integratedLufs).toFixed(3)),
@@ -220,30 +151,10 @@ export const ANALYSIS_TOOLS: ToolDefinition[] = [
     readOnly: true,
     inputSchema: {
       path: z.string().describe("a .wav path this server produced; the analyser decodes the app's own 16-bit PCM — there is no MP3 decoder here, because a render already reports its loudness and true peak"),
-      /**
-       * ⭐ **Ask for loudness and colour without the per-sample scan** (the evaluation's F07 recommendation, and its
-       * section 6 ask for a light analysis). The scan is the one expensive metric — 287 s on five minutes before it was
-       * rolled, 10 s after, against well under a second for loudness, peaks and the spectral balance — and a caller
-       * checking a mix level should not pay for it. The three discontinuity fields are then **absent**, not zero, so
-       * "not measured" cannot be read as "none found".
-       */
       loudnessAndSpectrumOnly: z.boolean().optional().describe("skip the per-sample discontinuity scan: loudness, peaks, correlation and the 13-band shape only, with the three discontinuity fields absent rather than zero"),
     },
     handler: async (args, ctx) => {
       try {
-        /**
-         * ⭐ **One call, and one phase.** The analyser is synchronous, so a heartbeat could not fire between its start and its
-         * end — the event loop is inside it. The announcement is still worth making: a caller that asked to be told learns what
-         * the tool is doing, and if the analyser ever becomes asynchronous the heartbeat arrives without a second change.
-         *
-         * ⚡ **Performance fix (2026-10-13 audit): this tool now runs the analysis the way `spectral_balance` already
-         * does — in a child process (`analyseWavFileIsolated`).** Measured on a two-minute stereo WAV: the inline call
-         * held the server's event loop for **5.9 s with a 20 ms timer getting zero ticks (100 % freeze)** — every other
-         * request, progress notification and cancel check waited that long — while the isolated call keeps the loop
-         * free (the same file, `worker: "child"`). The child is the same bundle `spanHosts.ts` spawns, it can be
-         * killed (a real cancel), and a caller under a test runner or dev server still gets the inline fallback
-         * (`worker: "inline"`), so behaviour degrades to exactly what it was.
-         */
         return await runWithProgress(ctx?.progress, "analysing the rendered file", async () =>
           analyseWavFileIsolated(String(args.path), { discontinuities: args.loudnessAndSpectrumOnly !== true })
         );

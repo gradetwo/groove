@@ -1,22 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { captureMasterAudio, extensionForMimeType, pickRecorderMimeType } from "../platform/audioCapture";
-
-/**
- * "Record what I hear" — the diagnostic capture.
- *
- * The interesting parts are not the recording itself but its **edges**: which container a browser will accept, what
- * extension that container gets, and — most of all — that the tap is unhooked afterwards and that a page with no running
- * engine says so instead of doing nothing. Six rounds of checking a stem render that the owner was not listening to is
- * the reason this exists; a button that silently fails would be worse than none.
- */
 describe("the master capture", () => {
   it("picks the smallest container the browser supports, and falls back to letting it choose", () => {
     expect(pickRecorderMimeType((type) => type === "audio/webm;codecs=opus")).toBe("audio/webm;codecs=opus");
-    // Safari: no WebM at all, but MP4/AAC.
     expect(pickRecorderMimeType((type) => type.startsWith("audio/mp4"))).toBe("audio/mp4;codecs=mp4a.40.2");
-    // Nothing advertised: the recorder still gets a chance with its own default.
     expect(pickRecorderMimeType(() => false)).toBe("");
-    // A browser that throws on unknown types is not a reason to fail.
     expect(
       pickRecorderMimeType((type) => {
         if (type.includes("opus")) throw new Error("unknown type");
@@ -24,32 +12,20 @@ describe("the master capture", () => {
       })
     ).toBe("audio/mp4");
   });
-
   it("names the file after the container", () => {
     expect(extensionForMimeType("audio/webm;codecs=opus")).toBe("webm");
     expect(extensionForMimeType("audio/mp4")).toBe("m4a");
     expect(extensionForMimeType("audio/ogg")).toBe("ogg");
     expect(extensionForMimeType("")).toBe("webm");
   });
-
   it("tells the caller when there is no engine to record, rather than doing nothing", async () => {
     await expect(captureMasterAudio(1)).rejects.toThrow(/no running audio engine/i);
   });
 });
-
-/**
- * The happy path, with the browser APIs faked: the tap is connected, the recorder runs, the tap is disconnected, and the
- * file carries the mime type the recorder reported.
- */
 describe("the master capture, with a fake engine", () => {
   const chunks = [new Blob([new Uint8Array([1, 2, 3])], { type: "audio/webm" })];
-  const tap = {
-    context: {},
-    connect: vi.fn(),
-    disconnect: vi.fn(),
-  };
+  const tap = { context: {}, connect: vi.fn(), disconnect: vi.fn() };
   let engineModule: { getActiveAudioEngine: () => unknown };
-
   beforeEach(async () => {
     vi.resetModules();
     engineModule = await import("../audio/activeEngine");
@@ -80,11 +56,9 @@ describe("the master capture, with a fake engine", () => {
     }
     (globalThis as unknown as { MediaRecorder: unknown }).MediaRecorder = FakeRecorder;
   });
-
   afterEach(() => {
     vi.restoreAllMocks();
   });
-
   it("records, unhooks and returns the file", async () => {
     const capture = await import("../platform/audioCapture");
     vi.spyOn(capture, "captureMasterAudio");

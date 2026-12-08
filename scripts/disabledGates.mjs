@@ -1,62 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-
-/**
- * ⭐ **THE DISABLED-GATES LEDGER — the one place that says which gates are off, why, when they come
- * back, and who decided.**
- *
- * ## Why this file exists rather than four deleted steps
- *
- * Four measurement gates hold numbers that were recorded from a render that **cannot see the
- * sampling path**: they render (or check a baseline recorded) through `renderPatternOffline` /
- * `analyze_export_audio.mjs` **without** `RenderWavOptions.audioLaneCatalogue`, so every lane the
- * written table (`src/data/sampledInstruments.ts`) maps to a recording falls back to the built-in
- * synthesiser. They are not wrong about what they measure; they are blind to a whole class of sound,
- * and a green light from them is therefore a claim about a rendering the application no longer
- * produces for a user who has a library.
- *
- * That is harmless while nothing samples. It stopped being harmless with the owner's decision of
- * **2026-10-02**, in two parts:
- *
- *   1. **the release is wired** — `WavExporter`'s sampler sink now gives a note the recording
- *      outlasts an end through a ramp instead of a hard cut (`DEFAULT_SAMPLER_RELEASE_SECONDS`), so
- *      an exported sampled note's level and tail change by construction; and
- *   2. **these gates are disabled until the version is stable**, at which point the catalogue is
- *      passed into the render and the baselines are re-recorded.
- *
- * The owner's words are the ruling this file implements: *"暂时禁用这些门禁，等版本稳定后传
- * catalogue 并重录基线"* (rider 2, 2026-10-02). The fourth entry — the musical ratchet
- * (`check:groove`) — was ruled in by the owner's follow-up of the same day:
- * *"check:groove 一起禁"*.
- *
- * ## What "disabled" means here, exactly
- *
- * The gate **file and its logic are untouched**. What is switched off is the *entry point*: the npm
- * script (`npm run check:loudness` and friends) and the slow track route through
- * `scripts/disabled_gate_guard.mjs`, which reads this ledger and either prints the notice below or
- * runs the real command unchanged. So:
- *
- *   · `npm run check:disabled-gates` fails if the wiring and this ledger disagree **in either
- *     direction** — a listed gate that is still wired straight through, or a gate quietly wired
- *     around the guard without a ledger entry;
- *   · `DISABLED_GATES_IGNORE=1 npm run check:loudness` runs the real gate anyway, so the switch is
- *     reversible without an edit and a baseline re-record is never blocked;
- *   · `node scripts/measure_genre_loudness.mjs` / `npm run record:loudness` are **not** guarded:
- *     re-recording the baseline is the thing this ledger says has to happen next.
- *
- * `docs/DISABLED_GATES.md` is the long form: the survey of every gate, the reason each one is or is
- * not in this list, and the wiring measurements.
- */
-
-/** The one executable that decides whether a guarded entry point runs or skips. */
 export const DISABLED_GATE_GUARD = "scripts/disabled_gate_guard.mjs";
-
-/**
- * ⭐ **The set. Nothing outside this array may be disabled, and everything inside it must be wired.**
- *
- * Each entry carries the three facts the owner asked for: **why** it cannot see reality, **when** it
- * comes back, and **who** decided.
- */
 export const DISABLED_GATES = [
   {
     id: "check:loudness:fresh",
@@ -111,15 +55,6 @@ export const DISABLED_GATES = [
     decidedBy: "the owner, 2026-10-02 (rider 2, then the follow-up that names this gate: check:groove 一起禁)",
   },
 ];
-
-/**
- * ⭐ **Gates that must never appear in the list above.**
- *
- * Kept as data rather than as a comment so `npm run check:disabled-gates` can fail on a future change
- * that quietly wraps one of them: the ledger is the *only* thing that may disable a gate, and these
- * are the gates the owner's second rider explicitly does **not** cover (typecheck, lint, unit tests,
- * build, budget, red lines, schema, docs, the genre audit).
- */
 export const NEVER_DISABLED = [
   "check:actions",
   "check:budget",
@@ -139,13 +74,9 @@ export const NEVER_DISABLED = [
   "typecheck",
   "version:check",
 ];
-
-/** The entry for a gate id, or `null` — the guard's only question. */
 export function disabledGate(id) {
   return DISABLED_GATES.find((gate) => gate.id === id) ?? null;
 }
-
-/** The banner a guarded entry point prints instead of running its gate. */
 export function disabledGateNotice(entry) {
   return [
     "",
@@ -164,31 +95,11 @@ export function disabledGateNotice(entry) {
     "",
   ].join("\n");
 }
-
-/**
- * ⭐ **"The disabled set is exactly the ledger" — the criterion, in one place.**
- *
- * Both readers use this function, so the executable check (`npm run check:disabled-gates`, a CI
- * step) and the unit criterion (`src/test/disabledGates.test.ts`) cannot drift into two different
- * opinions:
- *
- *   · every listed gate is wired through the guard in **some** entry point (otherwise the list lies);
- *   · every guard wiring anywhere names a listed gate (otherwise a gate was disabled silently, which
- *     is what the owner's rider must never become);
- *   · `NEVER_DISABLED` is disjoint from the list and still present in the `verify:code` chain;
- *   · every listed gate still exists as a file, is still referenced by CI, and carries the three
- *     facts (why / when / who) in words that name the actual reason.
- *
- * `root` is a parameter so a test can point it at the repository and a future caller at a packed
- * source tree; it defaults to the working directory the gate scripts run from.
- */
 export function auditDisabledGates(root = process.cwd()) {
   const problems = [];
   const oks = [];
-  /** Entry points that must route every disabled gate through the guard. */
   const entryPoints = ["package.json", "scripts/track.mjs"];
-  const wrapped = new Map(); // gate id -> the entry point files that wrap it
-
+  const wrapped = new Map();
   for (const relative of entryPoints) {
     const file = path.join(root, relative);
     if (!fs.existsSync(file)) {
@@ -202,10 +113,8 @@ export function auditDisabledGates(root = process.cwd()) {
       if (!wrapped.get(id).includes(relative)) wrapped.get(id).push(relative);
     }
   }
-
   const listed = new Set(DISABLED_GATES.map((gate) => gate.id));
   if (listed.size !== DISABLED_GATES.length) problems.push("scripts/disabledGates.mjs lists a gate id twice");
-
   for (const entry of DISABLED_GATES) {
     for (const field of ["id", "entry", "what", "why", "todayRed", "returnsWhen", "decidedBy"]) {
       if (typeof entry[field] !== "string" || entry[field].trim() === "") {
@@ -227,29 +136,21 @@ export function auditDisabledGates(root = process.cwd()) {
     if (!where) problems.push(`${entry.id} is listed as disabled but no entry point routes it through ${DISABLED_GATE_GUARD}`);
     else oks.push(`${entry.id} → disabled through the guard in ${where.join(", ")}`);
   }
-
   for (const [id, where] of wrapped) {
     if (!listed.has(id)) {
       problems.push(`${id} is routed through the guard (${where.join(", ")}) but has no ledger entry — a gate may only be disabled by a ledger entry`);
     }
   }
-
   for (const id of NEVER_DISABLED) {
     if (listed.has(id)) problems.push(`${id} is in NEVER_DISABLED and must not be in the ledger`);
     if (wrapped.has(id)) problems.push(`${id} is in NEVER_DISABLED but is routed through the guard`);
   }
-
   const pkgPath = path.join(root, "package.json");
   if (fs.existsSync(pkgPath)) {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
     const scripts = pkg.scripts ?? {};
     const chain = `${scripts.verify ?? ""} ; ${scripts["verify:code"] ?? ""}`;
     const missing = NEVER_DISABLED.filter((id) => typeof scripts[id] !== "string");
-    /**
-     * "Still runs" is checked against the verify chain **and** the workflow steps: `data:lint` (the
-     * genre database audit) is a CI step rather than part of `npm run verify`, and a gate that is
-     * moved between the two is not the thing this ledger is about.
-     */
     const workflowTextForChain = ["ci.yml", "manual-verify.yml"]
       .map((file) => path.join(root, ".github", "workflows", file))
       .filter((file) => fs.existsSync(file))
@@ -267,7 +168,6 @@ export function auditDisabledGates(root = process.cwd()) {
       else if (!run.includes(DISABLED_GATE_GUARD)) problems.push(`npm script ${entry.id} does not go through ${DISABLED_GATE_GUARD}`);
     }
   }
-
   const workflowText = ["ci.yml", "manual-verify.yml"]
     .map((file) => path.join(root, ".github", "workflows", file))
     .filter((file) => fs.existsSync(file))
@@ -281,7 +181,5 @@ export function auditDisabledGates(root = process.cwd()) {
   const ledgerStep = /check:disabled-gates/.test(workflowText);
   if (!ledgerStep) problems.push("no workflow runs check:disabled-gates, so the ledger is not checked in CI");
   else oks.push("check:disabled-gates runs in CI, beside the steps it judges");
-
   return { problems, oks, wrapped: [...wrapped.keys()], listed: [...listed] };
 }
-

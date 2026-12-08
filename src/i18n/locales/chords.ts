@@ -1,5 +1,4 @@
 export const chordsMessages = {
-  // Visualizers
   guitar_fretboard_title: { en: "6-String Guitar Fretboard (E2 - E4 · 0-12 Frets)", zh: "标准吉他指板和弦图 (E2 - e4 · 0-12品)" },
   guitar_fretboard_sub: { en: "· Authentic chord voicing & fret positions", zh: "· 真实扫弦指法与按弦品位" },
   guitar_fretted: { en: "Fretted", zh: "按弦品位" },
@@ -9,8 +8,6 @@ export const chordsMessages = {
   piano_keyboard_sub: { en: "· Active chord tone lighting", zh: "· 点亮当前和弦发音键位" },
   piano_root_note: { en: "Root Note", zh: "根音 (Root)" },
   piano_chord_tone: { en: "Chord Tone", zh: "和弦组成音 (Chord Notes)" },
-
-  // Chords View
   chords_studio_title: { en: "Popular Chord Progressions", zh: "和弦走向与律动工坊" },
   chords_studio_sub: { en: "Acoustic Modeling & Chord Progression Engine", zh: "全功能和弦走向库与物理音色合成" },
   chords_hero_desc: {
@@ -40,19 +37,9 @@ export const chordsMessages = {
   chords_style_strum: { en: "Strum", zh: "扫弦 Strum" },
   chords_style_arp: { en: "Arpeggio", zh: "琶音 Arp" },
   chords_style_block: { en: "Block", zh: "柱式 Block" },
-  // Why the style row is shorter for some instruments (see `src/audio/chordStyles.ts`).
-  chords_style_note_piano: {
-    en: "A keyboard strikes notes; there is no plectrum and nothing to sweep, so strumming is not offered.",
-    zh: "键盘是击键发声：没有拨片、没有可扫的弦，所以不提供扫弦。",
-  },
-  chords_style_note_guitar: {
-    en: "A guitar can sweep its strings — that is what tells it apart from a keyboard.",
-    zh: "吉他能扫弦——这正是它与键盘的区别。",
-  },
-  chords_style_note_power: {
-    en: "Power chords are down-picked or muted: strum and block, not broken chords or arpeggios.",
-    zh: "强力和弦是下扫或闷击：只有扫弦与柱式，不做分解和弦或琶音。",
-  },
+  chords_style_note_piano: { en: "A keyboard strikes notes; there is no plectrum and nothing to sweep, so strumming is not offered.", zh: "键盘是击键发声：没有拨片、没有可扫的弦，所以不提供扫弦。" },
+  chords_style_note_guitar: { en: "A guitar can sweep its strings — that is what tells it apart from a keyboard.", zh: "吉他能扫弦——这正是它与键盘的区别。" },
+  chords_style_note_power: { en: "Power chords are down-picked or muted: strum and block, not broken chords or arpeggios.", zh: "强力和弦是下扫或闷击：只有扫弦与柱式，不做分解和弦或琶音。" },
   chords_voicing_mode: { en: "Live Voicing Visualizer", zh: "实时指板/琴键可视化模式 (Visualizer Display)" },
   chords_timeline_channel: { en: "Chord Timeline (Click block to edit parameters)", zh: "和弦音序通道 (点击和弦方块进行编辑调色)" },
   chords_add_chord: { en: "Add Chord", zh: "添加和弦" },
@@ -89,10 +76,7 @@ export const chordsMessages = {
   chords_dur_2: { en: "2 Beats (Half Bar)", zh: "2 拍 (半小节快速切换)" },
   chords_live_voicing_title: { en: "Live Instrument Voicing & Visualizer", zh: "当前和弦真实乐器指法与键盘映射" },
   chords_categorized_title: { en: "Popular Categorized Progressions (Hooktheory Curated)", zh: "常见分类和弦走向 (Hooktheory 经典分类)" },
-  chords_categorized_sub: {
-    en: "Audition classic chord progressions or load into the studio builder to customize and experiment with piano/guitar timbres",
-    zh: "点击试听或一键载入工作台进行自由拓展与乐器音色实验"
-  },
+  chords_categorized_sub: { en: "Audition classic chord progressions or load into the studio builder to customize and experiment with piano/guitar timbres", zh: "点击试听或一键载入工作台进行自由拓展与乐器音色实验" },
   chords_search_placeholder: { en: "Search progressions, songs or artists...", zh: "搜索走向、歌曲或艺术家..." },
   chords_stop_preview: { en: "Stop Preview", zh: "停止试听" },
   chords_preview: { en: "Preview", zh: "试听走向" },
@@ -139,8 +123,6 @@ export const chordsMessages = {
   chords_bake_to_lead: { en: "Bake to Lead Track", zh: "一键烘焙至 Lead 领奏轨" },
   chords_bake_to_chords: { en: "Bake to Chords Track", zh: "一键烘焙至 Chords 伴奏轨" },
   chords_bake_tooltip: { en: "Bake current arpeggiated melodic line into 16-step sequencer matrix", zh: "将当前走向按选定琶音模式转换为 16 步旋律并加载到工作台" },
-
-  // Chord Progressions View — Arp / Strum Controls
   chords_arp_label: { en: "{pattern} Arp", zh: "{pattern} 琶音" },
   chords_arp_short_up: { en: "Up", zh: "上行" },
   chords_arp_short_down: { en: "Down", zh: "下行" },
