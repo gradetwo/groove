@@ -96,60 +96,53 @@ export const FREQUENCY_BANDS: FrequencyBandInfo[] = [
     descriptionEn: "Hi-hat sizzle, reverb tail sheen and wide acoustic breath; brings modern sparkle and open air.",
   },
 ];
-export function calculatePhaseCorrelation(
-  leftData: Float32Array | Uint8Array,
-  rightData: Float32Array | Uint8Array
-): number {
-  const len = Math.min(leftData.length, rightData.length);
-  if (len === 0) return 1.0;
-  let sumLR = 0;
-  let sumL2 = 0;
-  let sumR2 = 0;
+function accumulateLR(leftData: Float32Array | Uint8Array, rightData: Float32Array | Uint8Array, len: number): [number, number, number] {
+  let sumLR = 0, sumL2 = 0, sumR2 = 0;
   const isByteL = leftData instanceof Uint8Array;
   const isByteR = rightData instanceof Uint8Array;
-  for (let i = 0; i < len; i++) {
-    const l = isByteL ? (leftData[i] - 128) / 128 : leftData[i];
-    const r = isByteR ? (rightData[i] - 128) / 128 : rightData[i];
-    sumLR += l * r;
-    sumL2 += l * l;
-    sumR2 += r * r;
+  if (!isByteL && !isByteR) {
+    for (let i = 0; i < len; i++) {
+      const l = leftData[i]!;
+      const r = rightData[i]!;
+      sumLR += l * r;
+      sumL2 += l * l;
+      sumR2 += r * r;
+    }
+  } else {
+    const inv128 = 1 / 128;
+    for (let i = 0; i < len; i++) {
+      const l = isByteL ? (leftData[i]! - 128) * inv128 : leftData[i]!;
+      const r = isByteR ? (rightData[i]! - 128) * inv128 : rightData[i]!;
+      sumLR += l * r;
+      sumL2 += l * l;
+      sumR2 += r * r;
+    }
   }
+  return [sumLR, sumL2, sumR2];
+}
+export function calculatePhaseCorrelation(leftData: Float32Array | Uint8Array, rightData: Float32Array | Uint8Array): number {
+  const len = Math.min(leftData.length, rightData.length);
+  if (len === 0) return 1.0;
+  const [sumLR, sumL2, sumR2] = accumulateLR(leftData, rightData, len);
   const denominator = Math.sqrt(sumL2 * sumR2);
-  if (denominator < 1e-6) {
-    return 1.0;
-  }
+  if (denominator < 1e-6) return 1.0;
   const r = sumLR / denominator;
-  return Math.max(-1.0, Math.min(1.0, r));
+  return r < -1.0 ? -1.0 : r > 1.0 ? 1.0 : r;
 }
 export function calculateStereoWidth(
   leftData: Float32Array | Uint8Array,
   rightData: Float32Array | Uint8Array
 ): { width: number; balance: number; rmsL: number; rmsR: number; midRms: number; sideRms: number; } {
   const len = Math.min(leftData.length, rightData.length);
-  if (len === 0) {
-    return { width: 0, balance: 0, rmsL: 0, rmsR: 0, midRms: 0, sideRms: 0 };
-  }
-  const isByteL = leftData instanceof Uint8Array;
-  const isByteR = rightData instanceof Uint8Array;
-  let sumL2 = 0;
-  let sumR2 = 0;
-  let sumMid2 = 0;
-  let sumSide2 = 0;
-  const sqrt2 = Math.SQRT2;
-  for (let i = 0; i < len; i++) {
-    const l = isByteL ? (leftData[i] - 128) / 128 : leftData[i];
-    const r = isByteR ? (rightData[i] - 128) / 128 : rightData[i];
-    sumL2 += l * l;
-    sumR2 += r * r;
-    const mid = (l + r) / sqrt2;
-    const side = (l - r) / sqrt2;
-    sumMid2 += mid * mid;
-    sumSide2 += side * side;
-  }
-  const rmsL = Math.sqrt(sumL2 / len);
-  const rmsR = Math.sqrt(sumR2 / len);
-  const midRms = Math.sqrt(sumMid2 / len);
-  const sideRms = Math.sqrt(sumSide2 / len);
+  if (len === 0) return { width: 0, balance: 0, rmsL: 0, rmsR: 0, midRms: 0, sideRms: 0 };
+  const [sumLR, sumL2, sumR2] = accumulateLR(leftData, rightData, len);
+  const invLen = 1 / len;
+  const sumMid2 = Math.max(0, 0.5 * (sumL2 + sumR2) + sumLR);
+  const sumSide2 = Math.max(0, 0.5 * (sumL2 + sumR2) - sumLR);
+  const rmsL = Math.sqrt(sumL2 * invLen);
+  const rmsR = Math.sqrt(sumR2 * invLen);
+  const midRms = Math.sqrt(sumMid2 * invLen);
+  const sideRms = Math.sqrt(sumSide2 * invLen);
   const total = midRms + sideRms;
   const width = total > 1e-5 ? (sideRms / total) * 100 : 0;
   const totalLR = rmsL + rmsR;

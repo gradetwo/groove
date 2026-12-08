@@ -56,11 +56,13 @@ export function compileArrangementToLanes(arrangement: ArrangementV2, notes: Not
     const role = laneRoleForTrack(track);
     if (role === undefined) continue;
     const trackId = role;
+    const instrument = laneInstrumentForTrack(track);
     const notesForTrack = notes[track.id] ?? [];
     const stepCount = stepCountFor(notesForTrack, arrangement.bars, stepsPerBarFor(arrangement.timeSignature));
     const { steps, pitches } = stepsFromNotes(notesForTrack, stepCount);
     const stack = stackFromNotes(notesForTrack, stepCount);
     const laneGate = gateFromNotes(notesForTrack, stepCount);
+    const sampledAsset = sampledAssetForLane({ track_id: trackId, instrument, sample: track.sample });
     compiled.push({
       sourceTrackId: track.id,
       steps,
@@ -68,14 +70,12 @@ export function compileArrangementToLanes(arrangement: ArrangementV2, notes: Not
       track: {
         track_id: trackId,
         name: track.name,
-        instrument: laneInstrumentForTrack(track),
+        instrument,
         steps,
         ...(pitches.some((value) => value !== 0) ? { pitch: pitches } : {}),
         ...(stack.some((column) => column !== null) ? { pitches: stack } : {}),
-        ...(laneGate.some((steps) => steps > 0) ? { gate: laneGate } : {}),
-        ...(sampledAssetForLane({ track_id: trackId, instrument: laneInstrumentForTrack(track), sample: track.sample })
-          ? { sample: { assetId: sampledAssetForLane({ track_id: trackId, instrument: laneInstrumentForTrack(track), sample: track.sample })! } }
-          : {}),
+        ...(laneGate.some((s) => s > 0) ? { gate: laneGate } : {}),
+        ...(sampledAsset ? { sample: { assetId: sampledAsset } } : {}),
         ...(track.fromLaneId ? { laneId: track.fromLaneId } : {}),
         ...(track.gs1Patch ? { gs1Patch: track.gs1Patch } : {}),
         ...(track.gs1PatchOverrides ? { gs1PatchOverrides: track.gs1PatchOverrides } : {}),

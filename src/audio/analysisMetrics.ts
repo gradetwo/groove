@@ -236,6 +236,38 @@ class OrderedWindow {
       this.count -= 1;
     }
   }
+  replace(oldVal: number, newVal: number): void {
+    if (oldVal === newVal) return;
+    const arr = this.values;
+    const n = this.count;
+    const rmAt = this.lowerBound(oldVal);
+    if (rmAt >= n || arr[rmAt] !== oldVal) {
+      this.insert(newVal);
+      return;
+    }
+    if (newVal > oldVal) {
+      let lo = rmAt + 1;
+      let hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (arr[mid]! < newVal) lo = mid + 1;
+        else hi = mid;
+      }
+      const dst = lo - 1;
+      if (dst > rmAt) arr.copyWithin(rmAt, rmAt + 1, dst + 1);
+      arr[dst] = newVal;
+    } else {
+      let lo = 0;
+      let hi = rmAt;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (arr[mid]! < newVal) lo = mid + 1;
+        else hi = mid;
+      }
+      if (rmAt > lo) arr.copyWithin(lo + 1, lo, rmAt);
+      arr[lo] = newVal;
+    }
+  }
   reset(sorted: Float32Array, len: number): void {
     this.ensure(len);
     this.values.set(sorted.subarray(0, len));
@@ -295,9 +327,13 @@ export function clickAnalysis(
         prevFrom[cursor] = from;
         prevTo[cursor] = to;
       } else {
-        for (let j = pFrom; j < from; j += stride) window.remove(steps[j]!);
         const startAdd = pTo + (((from - pTo) & 3));
-        for (let j = startAdd; j < to; j += stride) window.insert(steps[j]!);
+        if (pFrom + stride === from && startAdd + stride === to) {
+          window.replace(steps[pFrom]!, steps[startAdd]!);
+        } else {
+          for (let j = pFrom; j < from; j += stride) window.remove(steps[j]!);
+          for (let j = startAdd; j < to; j += stride) window.insert(steps[j]!);
+        }
         prevFrom[cursor] = from;
         prevTo[cursor] = to;
       }

@@ -322,16 +322,39 @@ export function expandGenrePattern(
   const tracks = pattern.tracks.map((track) => {
     const role = track.track_id as ExpressionRole;
     const authoredStepCount = track.steps.length || authored;
-    const steps = Array.from({ length: total }, (_, i) => (authoredStepCount > 0 ? track.steps[i % authoredStepCount] : 0));
-    const pitch = Array.from({ length: total }, (_, i) => (track.pitch && track.pitch.length > 0 ? track.pitch[i % track.pitch.length] : null));
-    const pitches = Array.from(
-      { length: total },
-      (_, i) => (track.pitches && track.pitches.length > 0 ? track.pitches[i % track.pitches.length] : null)
-    );
-    const gate = Array.from({ length: total }, (_, i) => (track.gate && track.gate.length > 0 ? track.gate[i % track.gate.length] : 0.8));
-    const velocity = Array.from({ length: total }, (_, i) => (track.velocity && track.velocity.length > 0 ? track.velocity[i % track.velocity.length] : 100));
-    const ratchet = Array.from({ length: total }, (_, i) => (track.ratchet && track.ratchet.length > 0 ? track.ratchet[i % track.ratchet.length] : 1));
-    const probability = Array.from({ length: total }, (_, i) => (track.probability && track.probability.length > 0 ? track.probability[i % track.probability.length] : 100));
+    const steps = new Array<number>(total);
+    const pitch = new Array<number | null>(total);
+    const pitches = new Array<number[] | null>(total);
+    const gate = new Array<number>(total);
+    const velocity = new Array<number>(total);
+    const srcSteps = track.steps;
+    const srcPitch = track.pitch && track.pitch.length > 0 ? track.pitch : null;
+    const srcPitches = track.pitches && track.pitches.length > 0 ? track.pitches : null;
+    const srcGate = track.gate && track.gate.length > 0 ? track.gate : null;
+    const srcVel = track.velocity && track.velocity.length > 0 ? track.velocity : null;
+    const pLen = srcPitch ? srcPitch.length : 0;
+    const psLen = srcPitches ? srcPitches.length : 0;
+    const gLen = srcGate ? srcGate.length : 0;
+    const vLen = srcVel ? srcVel.length : 0;
+    for (let i = 0; i < total; i++) {
+      steps[i] = authoredStepCount > 0 ? srcSteps[i % authoredStepCount]! : 0;
+      pitch[i] = srcPitch ? srcPitch[i % pLen]! : null;
+      pitches[i] = srcPitches ? srcPitches[i % psLen]! : null;
+      gate[i] = srcGate ? srcGate[i % gLen]! : 0.8;
+      velocity[i] = srcVel ? srcVel[i % vLen]! : 100;
+    }
+    let ratchet: number[] | undefined;
+    if (track.ratchet) {
+      ratchet = new Array<number>(total);
+      const rLen = track.ratchet.length;
+      for (let i = 0; i < total; i++) ratchet[i] = rLen > 0 ? track.ratchet[i % rLen]! : 1;
+    }
+    let probability: number[] | undefined;
+    if (track.probability) {
+      probability = new Array<number>(total);
+      const prLen = track.probability.length;
+      for (let i = 0; i < total; i++) probability[i] = prLen > 0 ? track.probability[i % prLen]! : 100;
+    }
     const trackLength = total > authored && (role === "kick" || role === "snare" || role === "hihat" || role === "percussion" || role === "bass")
       ? authored
       : track.trackLength;
