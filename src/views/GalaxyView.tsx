@@ -1794,7 +1794,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       {/* Right Drawer: Genre Dossier Card (`#card`) */}
       {selectedNode && isCardOpen && (
         <aside
-          className="fixed top-[var(--app-header-h,0px)] right-0 bottom-0 z-40 w-full sm:w-[420px] bg-gradient-to-l from-[#06080e]/95 to-[#06080e]/85 backdrop-blur-2xl border-l border-[#242732] shadow-2xl p-6 sm:p-7 overflow-y-auto custom-scroll animate-slide-left flex flex-col justify-between"
+          className="fixed top-[var(--app-header-h,0px)] right-0 bottom-0 z-40 w-full sm:w-[420px] bg-gradient-to-l from-[#06080e]/95 to-[#06080e]/85 backdrop-blur-2xl border-l border-[#242732] shadow-2xl p-6 sm:p-7 overflow-y-auto overscroll-contain custom-scroll animate-slide-left flex flex-col justify-between"
         >
           <div>
             {/* Close Button */}

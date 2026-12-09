@@ -388,7 +388,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         {/* Main Body: Category Sidebar (or horizontal wrap) + Content Pane */}
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
           {/* Category Tabs Sidebar */}
-          <nav aria-label={t("help_quick_nav")} className="w-full md:w-56 p-2 md:p-3 border-b md:border-b-0 md:border-r border-line/60 bg-[#0b0c13] flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto shrink-0">
+          <nav aria-label={t("help_quick_nav")} className="w-full md:w-56 p-2 md:p-3 border-b md:border-b-0 md:border-r border-line/60 bg-[#0b0c13] flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto overscroll-contain shrink-0">
             {categories.map((cat) => {
               const isActive = activeCategory === cat.id && !searchQuery.trim();
               return (
@@ -412,7 +412,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
             })}
           </nav>
           {/* Content Pane */}
-          <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6 bg-[#090a0f]" data-testid="help-center-content-pane">
+          <div className="flex-1 p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-6 bg-[#090a0f]" data-testid="help-center-content-pane">
             {/* Search results view if searching */}
             {searchQuery.trim() ? (
               <div className="space-y-6">

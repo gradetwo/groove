@@ -125,8 +125,10 @@ export const GravitationalSequencer: React.FC<GravitationalSequencerProps> = ({
       }
       return;
     }
+    const pendingDelays = new Set<number>();
     const interval = (60 / bpmRef.current) / 4 * 1000;
     timerRef.current = window.setInterval(() => {
+      if (document.hidden) return;
       const stepIdx = (currentStepRef.current + 1) % 16;
       currentStepRef.current = stepIdx;
       setCurrentStep(stepIdx);
@@ -137,10 +139,12 @@ export const GravitationalSequencer: React.FC<GravitationalSequencerProps> = ({
           engine.trigger(undefined, step.velocity);
           triggerRipple(stepIdx, step.velocity);
         } else {
-          setTimeout(() => {
+          const tid = window.setTimeout(() => {
+            pendingDelays.delete(tid);
             engine.trigger(undefined, step.velocity);
             triggerRipple(stepIdx, step.velocity);
           }, delay);
+          pendingDelays.add(tid);
         }
       }
       ecosystemBus.publishClockSync(bpmRef.current, true, stepIdx, Math.floor(stepIdx / 16) + 1);
@@ -150,6 +154,8 @@ export const GravitationalSequencer: React.FC<GravitationalSequencerProps> = ({
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+      pendingDelays.forEach((tid) => window.clearTimeout(tid));
+      pendingDelays.clear();
     };
   }, [isPlaying, bpm, engine, triggerRipple]);
   const handleTogglePlay = () => {

@@ -36,8 +36,9 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const timer = window.setTimeout(() => inputRef.current?.focus(), 50);
       setSelectedIndex(0);
+      return () => window.clearTimeout(timer);
     } else {
       setQuery("");
     }

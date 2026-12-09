@@ -105,6 +105,14 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
   const [shareUrl, setShareUrl] = useState<string>("");
   const [copied, setCopied] = useState(false);
   const posterCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const posterTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (posterTimerRef.current !== null) window.clearTimeout(posterTimerRef.current);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
   const [isPosterRendering, setIsPosterRendering] = useState(false);
   const [pendingImportGenre, setPendingImportGenre] = useState<CustomGenre | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; notify: boolean } | null>(null);
@@ -262,7 +270,9 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
     setShareModalOpen(true);
     setCopied(false);
     setIsPosterRendering(true);
-    setTimeout(async () => {
+    if (posterTimerRef.current !== null) window.clearTimeout(posterTimerRef.current);
+    posterTimerRef.current = window.setTimeout(async () => {
+      posterTimerRef.current = null;
       if (posterCanvasRef.current) {
         await renderGenrePoster(posterCanvasRef.current, { genre: activeGenre, shareUrl: fullUrl, isZh });
         setIsPosterRendering(false);
@@ -274,7 +284,11 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       toast.success(t("maker_share_url_copied"));
-      setTimeout(() => setCopied(false), 2500);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2500);
     } catch {
       toast.error(t("maker_copy_failed"));
     }

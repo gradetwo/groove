@@ -111,6 +111,19 @@ export const CompareView: React.FC<CompareViewProps> = ({
   }, [initialGenres]);
   const [addDropdownOpen, setAddDropdownOpen] = useState(false);
   const [addGenreQuery, setAddGenreQuery] = useState("");
+  const addGenreCandidates = useMemo(() => {
+    const selectedIds = new Set(genres.map((sel) => sel.id));
+    const q = addGenreQuery.trim().toLowerCase();
+    return ALL_GENRES.filter((g) => {
+      if (selectedIds.has(g.id)) return false;
+      if (!q) return true;
+      return (
+        g.name.toLowerCase().includes(q) ||
+        g.category.toLowerCase().includes(q) ||
+        (g.aliases && g.aliases.some((a) => a.toLowerCase().includes(q)))
+      );
+    });
+  }, [genres, addGenreQuery]);
   const addDropdownRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!addDropdownOpen) {
@@ -612,18 +625,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   <span className="truncate max-w-[120px] whitespace-nowrap">{t("compare_add")}</span>
                   <span className="ml-1 text-xs text-text-sub font-mono shrink-0">({genres.length}/4)</span>
                 </button>
-                {addDropdownOpen && (() => {
-                  const q = addGenreQuery.trim().toLowerCase();
-                  const candidates = ALL_GENRES.filter((g) => {
-                    if (genres.some((sel) => sel.id === g.id)) return false;
-                    if (!q) return true;
-                    return (
-                      g.name.toLowerCase().includes(q) ||
-                      g.category.toLowerCase().includes(q) ||
-                      (g.aliases && g.aliases.some((a) => a.toLowerCase().includes(q)))
-                    );
-                  });
-                  return (
+                {addDropdownOpen && (
                     <div className="absolute right-0 top-12 z-50 w-72 max-w-[calc(100vw-2rem)] bg-panel border border-[#2b2e38] rounded-2xl shadow-2xl p-2 space-y-1 animate-slide-up">
                       <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-text-dim">{t("compare_select_genre")}</div>
                       <div className="px-1 pb-1">
@@ -636,13 +638,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
                           className="w-full rounded-xl border border-line bg-panel2 px-3 py-1.5 text-xs text-text placeholder:text-text-dim focus:border-accent focus:outline-none"
                         />
                       </div>
-                      <div className="max-h-60 overflow-y-auto space-y-1">
-                        {candidates.length === 0 ? (
+                      <div className="max-h-60 overflow-y-auto overscroll-contain space-y-1">
+                        {addGenreCandidates.length === 0 ? (
                           <div className="px-3 py-3 text-center text-xs text-text-dim">
                             {isZh ? "无匹配曲风" : "No matching genres"}
                           </div>
                         ) : (
-                          candidates.map((g) => (
+                          addGenreCandidates.map((g) => (
                             <button key={g.id} onClick={() => handleAddGenre(g)} className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#1a1b20] text-sm text-text hover:text-accent flex items-center justify-between transition-colors">
                               <span className="font-semibold truncate">{g.name}</span>
                               <span className="text-xs text-text-sub ml-2 px-1.5 py-0.5 rounded bg-panel2 shrink-0">{g.category}</span>
@@ -651,8 +653,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                         )}
                       </div>
                     </div>
-                  );
-                })()}
+                )}
               </div>
             )}
           </div>

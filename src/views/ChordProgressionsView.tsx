@@ -231,11 +231,21 @@ export const ChordProgressionsView: React.FC<ChordProgressionsViewProps> = ({
       return next;
     });
   }, []);
+  const copyTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
   const handleCopyText = useCallback(() => {
     const text = customChords.map(c => formatChordName(c.root, c.quality, c.inversion)).join(" - ");
     navigator.clipboard.writeText(text);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 2000);
   }, [customChords]);
   const handleExportMidi = useCallback(() => {
     const chordNames = customChords.map(c => formatChordName(c.root, c.quality));

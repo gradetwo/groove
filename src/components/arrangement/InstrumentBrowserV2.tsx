@@ -89,7 +89,7 @@ export function InstrumentBrowserV2({
             role="dialog"
             aria-label={`${trackName} instrument`}
             style={{ left: anchor.left, top: anchor.top, width: anchor.width, maxHeight: anchor.maxHeight }}
-            className="fixed z-[60] flex flex-col overflow-y-auto rounded-lg border border-line bg-panel shadow-2xl"
+            className="fixed z-[60] flex flex-col overflow-y-auto overscroll-contain rounded-lg border border-line bg-panel shadow-2xl"
           >
             <div className="flex items-center justify-between gap-2 border-b border-line px-2 py-1">
               <span className="min-w-0 truncate text-[10px] uppercase tracking-[0.12em] text-text-dim">{trackName}</span>
