@@ -145,7 +145,7 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`bg-[#12141a] border border-line rounded-2xl w-full ${MAX_WIDTH_MAP[maxWidth]} shadow-[0_20px_50px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col focus:outline-none animate-slide-up ${className}`}
+        className={`bg-[#12141a] border border-line rounded-2xl w-full max-h-[92vh] ${MAX_WIDTH_MAP[maxWidth]} shadow-[0_20px_50px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col focus:outline-none animate-slide-up ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
         {(title || showCloseButton) && (
