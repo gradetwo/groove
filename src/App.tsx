@@ -295,7 +295,6 @@ const MainApp: React.FC = () => {
               The new-project route renders the arrangement instead of the studio. Its audio engine is created by that view, because the studio-owned lifecycle is not rendered here — see `NewProjectView`.
             */}
             {currentTab === "studio" && (
-              <React.Suspense fallback={null}>
                 <NewProjectView
                   onProjectNameChange={setProjectName}
                   initialAutoPlay={initialAutoPlay}
@@ -312,7 +311,6 @@ const MainApp: React.FC = () => {
                   }}
                 onOpenHelp={() => setHelpOpen(true)}
                 />
-              </React.Suspense>
             )}
             {currentTab === "chords" && (
               <ErrorBoundary fallbackTitle={t("error_chord_title")} fallbackDescription={t("error_chord_desc")} onNavigateHome={() => handleSelectTab("studio")} homeLabel={t("btn_return_studio")}>

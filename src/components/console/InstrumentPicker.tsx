@@ -98,7 +98,7 @@ export const InstrumentPicker: React.FC<InstrumentPickerProps> = ({
         ))}
       </div>
       {/* Results */}
-      <div role="listbox" aria-label={label} className="max-h-56 overflow-y-auto rounded-lg border border-line bg-panel2/60 p-1">
+      <div role="listbox" aria-label={label} className="max-h-56 overflow-y-auto overscroll-contain rounded-lg border border-line bg-panel2/60 p-1">
         {filtered.length === 0 && (
           <div className="px-2 py-3 text-center text-[11px] text-text-dim" data-testid={`${idPrefix}-instrument-empty`}>
             {t("instrument_no_match", { query })}

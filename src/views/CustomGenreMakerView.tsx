@@ -115,6 +115,16 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
   }, []);
   const [isPosterRendering, setIsPosterRendering] = useState(false);
   const [pendingImportGenre, setPendingImportGenre] = useState<CustomGenre | null>(null);
+  useEffect(() => {
+    if (!shareModalOpen && !pendingImportGenre) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (pendingImportGenre) setPendingImportGenre(null);
+      else if (shareModalOpen) setShareModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shareModalOpen, pendingImportGenre]);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; notify: boolean } | null>(null);
   const [selectedForkBaseId, setSelectedForkBaseId] = useState<string>("chicago-house");
   useEffect(() => {
@@ -730,9 +740,8 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
           onClick={() => setShareModalOpen(false)}
-          onKeyDown={(e) => { if (e.key === "Escape") setShareModalOpen(false); }}
         >
-          <div className="relative w-full max-w-4xl bg-[#0e1017] border border-line rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="relative w-full max-w-4xl bg-[#0e1017] border border-line rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 max-h-[92vh] overflow-y-auto overscroll-contain" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-line pb-4">
               <div className="flex items-center gap-2.5">
@@ -777,7 +786,7 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
               </div>
               {/* Canvas Container with smooth scaling */}
               <div className="flex justify-center bg-black/50 p-4 rounded-2xl border border-line overflow-hidden">
-                <canvas ref={posterCanvasRef} role="img" aria-label={t("genre_maker_poster_label")} className="max-h-[500px] w-auto rounded-xl shadow-2xl border border-line" />
+                <canvas ref={posterCanvasRef} role="img" aria-label={t("genre_maker_poster_label")} className="max-h-[46vh] w-auto rounded-xl shadow-2xl border border-line" />
               </div>
             </div>
           </div>
@@ -790,9 +799,8 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
           onClick={() => setPendingImportGenre(null)}
-          onKeyDown={(e) => { if (e.key === "Escape") setPendingImportGenre(null); }}
         >
-          <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#10121a] border border-line rounded-3xl p-6 shadow-2xl space-y-5" onClick={(e) => e.stopPropagation()}>
+          <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain bg-[#10121a] border border-line rounded-3xl p-6 shadow-2xl space-y-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-2xl bg-accent/20 text-accent border border-accent/40">
                 <Sparkles className="w-6 h-6" />

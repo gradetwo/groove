@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import type { DrumKitType } from "../../audio/DrumKitModels";
@@ -19,6 +19,14 @@ export interface MobileStudioSheetProps { open: boolean; onClose: () => void; gr
 const MobileStudioSheet: React.FC<MobileStudioSheetProps> = ({ open, onClose, groups }) => {
   const { t } = useLanguage();
   const dragStartYRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[85] flex items-end" data-testid="mobile-studio-sheet">

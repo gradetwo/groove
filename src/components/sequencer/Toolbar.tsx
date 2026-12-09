@@ -983,7 +983,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               {isMoreMenuOpen && (
                 <div
                   data-testid="toolbar-more-menu"
-                  className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 w-72 max-w-[calc(100vw-2rem)] p-2.5 bg-[#0f1118] border border-line-strong rounded-xl shadow-[0_16px_36px_rgba(0,0,0,0.95)] z-50 text-xs font-['JetBrains_Mono'] flex flex-col gap-2.5 max-h-[80vh] overflow-y-auto"
+                  className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 w-72 max-w-[calc(100vw-2rem)] p-2.5 bg-[#0f1118] border border-line-strong rounded-xl shadow-[0_16px_36px_rgba(0,0,0,0.95)] z-50 text-xs font-['JetBrains_Mono'] flex flex-col gap-2.5 max-h-[80vh] overflow-y-auto overscroll-contain"
                 >
                   {/* Section 1: 编辑操作 */}
                   <div className="flex flex-col gap-1 pb-2 border-b border-line/40">

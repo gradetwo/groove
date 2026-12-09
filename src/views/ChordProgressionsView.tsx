@@ -549,7 +549,7 @@ export const ChordProgressionsView: React.FC<ChordProgressionsViewProps> = ({
             </label>
             <div
               className={`grid ${
-                { 4: "grid-cols-4", 3: "grid-cols-3", 2: "grid-cols-2" }[stylesForTimbre(timbre).length] ?? "grid-cols-3"
+                { 4: "grid-cols-2 sm:grid-cols-4", 3: "grid-cols-3", 2: "grid-cols-2" }[stylesForTimbre(timbre).length] ?? "grid-cols-3"
               } gap-1 bg-[#0a0d14] p-1 rounded-lg border border-[#232a3b]`}
             >
               {stylesForTimbre(timbre).map((candidate) => (
@@ -632,7 +632,7 @@ export const ChordProgressionsView: React.FC<ChordProgressionsViewProps> = ({
               {/* Pattern Type */}
               <div className="flex flex-col gap-1.5">
                 <span className="text-[11px] font-semibold text-text">{t("chords_arp_pattern")}</span>
-                <div className="grid grid-cols-5 gap-1 bg-[#090d14] p-1 rounded-lg border border-[#20293d]">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1 bg-[#090d14] p-1 rounded-lg border border-[#20293d]">
                   {(["up", "down", "up_down", "converge", "random"] as ArpPatternType[]).map((pat) => (
                     <button
                       key={pat}

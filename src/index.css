@@ -121,6 +121,7 @@
     /* The document itself must never scroll horizontally: a stray overflow is what lets a phone
        pan the whole UI sideways and makes the page feel like a website. */
     overflow-x: hidden;
+    overflow-x: clip;
     /* Same axis split as `body` above, and for the same measured reason: the shorthand's vertical
        half is what stopped the page responding to a trackpad two-finger scroll. */
     overscroll-behavior-x: none;
@@ -654,7 +655,7 @@ html.reduced-motion .animate-orbit {
 .gate-overlay {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 88;
   display: grid;
   place-items: center;
   background: rgba(5, 6, 9, 0.72);

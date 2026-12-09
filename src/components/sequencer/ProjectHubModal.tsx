@@ -763,7 +763,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
       {/* Sub-Dialog: Save As New Project */}
       {saveAsOpen && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#121520] border border-line-strong rounded-2xl p-5 shadow-2xl space-y-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain bg-[#121520] border border-line-strong rounded-2xl p-5 shadow-2xl space-y-4">
             <h3 className="text-base font-bold font-['JetBrains_Mono'] text-text">{t("project_save_as_modal_title")}</h3>
             <input
               type="text"
@@ -791,7 +791,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
       {/* Sub-Dialog: Rename Project — one dialog for both kinds of project (G1: an arrangement row renames here too). */}
       {renameTarget && (
         <div data-testid="project-hub-rename-dialog" className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#121520] border border-line-strong rounded-2xl p-5 shadow-2xl space-y-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain bg-[#121520] border border-line-strong rounded-2xl p-5 shadow-2xl space-y-4">
             <h3 className="text-base font-bold font-['JetBrains_Mono'] text-text">{t("project_rename_modal_title")}</h3>
             <input
               type="text"

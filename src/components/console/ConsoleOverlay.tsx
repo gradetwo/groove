@@ -36,7 +36,7 @@ export const ConsoleOverlay: React.FC<ConsoleOverlayProps> = ({
     <div data-testid="console-overlay" role="dialog" aria-modal="true" aria-label={t("console_title")} className="fixed inset-0 z-[85] flex items-end justify-center">
       {/* Backdrop: clicking anywhere outside the desk dismisses it. */}
       <div data-testid="console-overlay-backdrop" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div data-testid="console-overlay-panel" aria-label={t("console_title")} className="relative max-h-[88vh] w-full overflow-y-auto border-t border-accent/40 bg-bg shadow-[0_-12px_48px_rgba(0,0,0,0.6)]">
+      <div data-testid="console-overlay-panel" aria-label={t("console_title")} className="relative max-h-[88vh] w-full overflow-y-auto overscroll-contain border-t border-accent/40 bg-bg shadow-[0_-12px_48px_rgba(0,0,0,0.6)]">
         <ConsolePanel engine={engine} store={store} drumKit={drumKit} isPlaying={isPlaying} onToggleTransport={onToggleTransport} onOpenStudio={onOpenStudio} onClose={onClose} variant="overlay" />
       </div>
     </div>

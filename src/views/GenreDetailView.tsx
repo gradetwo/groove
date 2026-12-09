@@ -994,17 +994,17 @@ export const GenreDetailView: React.FC<GenreDetailViewProps> = ({
             {Object.keys(relatedRelations.descriptions).length > 0 && (
               <div className="space-y-2 pt-2 border-t border-line-subtle">
                 <span className="text-[11px] font-bold text-[#8d92a0] uppercase tracking-wider block">{language === "zh" ? "渊源脉络考证" : "Historical Lineage Context"}</span>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                <div className="space-y-1.5 max-h-48 overflow-y-auto overscroll-contain pr-1">
                   {Object.entries(relatedRelations.descriptions).slice(0, 5).map(([targetId, info]) => {
                     const match = GENRES_MAP[targetId];
                     return (
-                      <div key={targetId} onClick={() => match && onSelectGenre(match)} className="p-2 rounded-xl bg-[#111218] border border-[#232632] hover:border-accent/40 text-xs transition-colors cursor-pointer">
-                        <div className="flex items-center justify-between">
+                      <button type="button" key={targetId} onClick={() => match && onSelectGenre(match)} className="w-full text-left p-2 rounded-xl bg-[#111218] border border-[#232632] hover:border-accent/40 text-xs transition-colors cursor-pointer">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-text hover:text-accent">{match ? match.name : targetId}</span>
-                          <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-panel border border-line text-text-dim">{info.type}</span>
+                          <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-panel border border-line text-text-dim shrink-0">{info.type}</span>
                         </div>
                         <p className="text-[11px] text-[#9ca1af] mt-1 leading-snug">{info.desc}</p>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
