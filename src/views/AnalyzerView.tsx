@@ -330,7 +330,7 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
           </div>
           <p className="text-xs text-text-sub leading-relaxed">{t("analyzer_card_lissajous_desc")}</p>
           <div className="bg-[#0f1118] p-3 rounded-lg border border-white/5 text-[11px] font-['JetBrains_Mono'] text-text-dim">
-            <code>Mid = (L + R) / √2 (垂直轴) | Side = (L - R) / √2 (水平轴)</code>
+            <code>{isZh ? "Mid = (L + R) / √2 (垂直轴) | Side = (L - R) / √2 (水平轴)" : "Mid = (L + R) / √2 (Vertical) | Side = (L - R) / √2 (Horizontal)"}</code>
           </div>
         </div>
         {/* Card 3: Phase Correlation & Mono Compatibility */}
@@ -341,9 +341,9 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
           </div>
           <p className="text-xs text-text-sub leading-relaxed">{t("analyzer_card_phase_desc")}</p>
           <div className="flex items-center gap-2 text-[11px] font-['JetBrains_Mono']">
-            <span className="text-red-400 font-bold">r &lt; 0: 严重抵消</span>
-            <span className="text-cyan-400 font-bold">0 ≤ r &lt; 0.5: 宽成立体声</span>
-            <span className="text-emerald-400 font-bold">r ≥ 0.5: 安全单声道</span>
+            <span className="text-red-400 font-bold">{isZh ? "r < 0: 严重抵消" : "r < 0: Out of Phase"}</span>
+            <span className="text-cyan-400 font-bold">{isZh ? "0 ≤ r < 0.5: 宽广立体声" : "0 ≤ r < 0.5: Wide Stereo"}</span>
+            <span className="text-emerald-400 font-bold">{isZh ? "r ≥ 0.5: 安全单声道" : "r ≥ 0.5: Mono Safe"}</span>
           </div>
         </div>
         {/* Card 4: 7 Frequency Bands */}

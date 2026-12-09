@@ -413,7 +413,7 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
   onExportMp3,
   onExportStems,
 }) {
-  const { t } = useLanguage();
+  const { t, isZh } = useLanguage();
   const [exportOpen, setExportOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -423,8 +423,15 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
         setExportOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExportOpen(false);
+    };
     window.addEventListener("pointerdown", handleClickOutside);
-    return () => window.removeEventListener("pointerdown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [exportOpen]);
   return (
     <div className="relative shrink-0" ref={exportMenuRef}>
@@ -461,7 +468,7 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
               <Download className="w-3.5 h-3.5 text-accent shrink-0" />
               <div className="flex flex-col">
                 <span className="font-medium text-text">{t("toolbar_export_midi")}</span>
-                <span className="text-[10px] text-text-dim">.mid (8 轨完整伴奏)</span>
+                <span className="text-[10px] text-text-dim">{isZh ? ".mid (8 轨完整伴奏)" : ".mid (8-Track Full Arrangement)"}</span>
               </div>
             </button>
             <button
@@ -474,7 +481,7 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
               <Layers className="w-3.5 h-3.5 text-[#fbbf24] shrink-0" />
               <div className="flex flex-col">
                 <span className="font-medium text-text">{t("toolbar_export_als")}</span>
-                <span className="text-[10px] text-text-dim">.als (8 轨独立 MIDI Clip)</span>
+                <span className="text-[10px] text-text-dim">{isZh ? ".als (8 轨独立 MIDI Clip)" : ".als (8 Separate MIDI Clips)"}</span>
               </div>
             </button>
             <button
@@ -487,7 +494,7 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
               <FolderKanban className="w-3.5 h-3.5 text-accent shrink-0" />
               <div className="flex flex-col">
                 <span className="font-medium text-text">{t("toolbar_export_groove")}</span>
-                <span className="text-[10px] text-text-dim">.groove (离线全工程数据)</span>
+                <span className="text-[10px] text-text-dim">{isZh ? ".groove (离线全工程数据)" : ".groove (Offline Project Bundle)"}</span>
               </div>
             </button>
           </div>
@@ -531,7 +538,7 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
               <Package className="w-3.5 h-3.5 text-[#a78bfa] shrink-0" />
               <div className="flex flex-col">
                 <span className="font-medium text-text">{t("toolbar_export_stems")}</span>
-                <span className="text-[10px] text-text-dim">8 轨独立 WAV 打包 (.zip)</span>
+                <span className="text-[10px] text-text-dim">{isZh ? "8 轨独立 WAV 打包 (.zip)" : "8 Track WAV Stems (.zip)"}</span>
               </div>
             </button>
           </div>

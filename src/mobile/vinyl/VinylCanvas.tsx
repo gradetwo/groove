@@ -187,8 +187,24 @@ export function VinylCanvas({
         ? null
         : new MutationObserver(() => resize());
     skinObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
+    const touchFloorMs =
+      typeof window !== "undefined" &&
+      ((window.matchMedia?.("(pointer: coarse)").matches ?? false) || (navigator.maxTouchPoints ?? 0) > 0)
+        ? 25
+        : 16;
     const onVisibility = () => {
-      dirty = true;
+      if (document.hidden) {
+        if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      } else {
+        dirty = true;
+        if (!frame) {
+          lastFrame = performance.now();
+          frame = requestAnimationFrame(draw);
+        }
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
     const spriteFor = (geometry: VinylGeometry) => {
@@ -523,6 +539,10 @@ export function VinylCanvas({
       drawTonearm(geometry, theta, tonearmHeadHop(energy.headKick, arm.position), energy);
     };
     const draw = (now: number) => {
+      if (typeof document !== "undefined" && document.hidden) {
+        frame = 0;
+        return;
+      }
       frame = requestAnimationFrame(draw);
       const state = liveRef.current;
       const dtMs = Math.min(50, Math.max(0, now - lastFrame)) || 16.7;
@@ -635,11 +655,6 @@ export function VinylCanvas({
       if (lite && !dirty) return;
       if (idle && paintedIdle && !dirty) return;
       const gapMs = lastPaintedAt ? now - lastPaintedAt : 16.7;
-      const touchFloorMs =
-        typeof window !== "undefined" &&
-        ((window.matchMedia?.("(pointer: coarse)").matches ?? false) || (navigator.maxTouchPoints ?? 0) > 0)
-          ? 25
-          : 16;
       const effectiveFloorMs = Math.max(minFrameMs, touchFloorMs);
       if (!dirty && lastPaintedAt && gapMs < effectiveFloorMs) return;
       const paintStart = now;

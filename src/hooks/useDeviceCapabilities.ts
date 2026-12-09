@@ -42,20 +42,30 @@ function readCapabilities(): DeviceCapabilities {
 export function useDeviceCapabilities(): DeviceCapabilities {
   const [caps, setCaps] = useState<DeviceCapabilities>(() => readCapabilities());
   useEffect(() => {
+    const update = () =>
+      setCaps((prev) => {
+        const next = readCapabilities();
+        return prev.isTouch === next.isTouch &&
+          prev.isPhone === next.isPhone &&
+          prev.isMobile === next.isMobile &&
+          prev.isLandscape === next.isLandscape &&
+          prev.isShortLandscape === next.isShortLandscape &&
+          prev.prefersReducedMotion === next.prefersReducedMotion
+          ? prev
+          : next;
+      });
     if (typeof window.matchMedia !== "function") {
-      const update = () => setCaps(readCapabilities());
-      window.addEventListener("resize", update);
-      window.addEventListener("orientationchange", update);
+      window.addEventListener("resize", update, { passive: true });
+      window.addEventListener("orientationchange", update, { passive: true });
       return () => {
         window.removeEventListener("resize", update);
         window.removeEventListener("orientationchange", update);
       };
     }
     const queries = [QUERY_TOUCH, "(hover: none)", QUERY_PHONE_WIDTH, QUERY_SHORT, QUERY_LANDSCAPE, QUERY_REDUCED_MOTION].map((q) => window.matchMedia(q));
-    const update = () => setCaps(readCapabilities());
     queries.forEach((q) => q.addEventListener?.("change", update));
-    window.addEventListener("resize", update);
-    window.addEventListener("orientationchange", update);
+    window.addEventListener("resize", update, { passive: true });
+    window.addEventListener("orientationchange", update, { passive: true });
     update();
     return () => {
       queries.forEach((q) => q.removeEventListener?.("change", update));

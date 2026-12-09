@@ -15,7 +15,7 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
   onBpmChange,
   onTapResult,
 }) => {
-  const { t } = useLanguage();
+  const { t, isZh } = useLanguage();
   const [kickShiftMs, setKickShiftMs] = useState(-20);
   const [snareShiftMs, setSnareShiftMs] = useState(35);
   const [swingAmount, setSwingAmount] = useState(58);
@@ -195,9 +195,9 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
             </div>
             <input type="range" min={50} max={75} step={1} value={swingAmount} onChange={(e) => setSwingAmount(Number(e.target.value))} className="w-full accent-accent" />
             <div className="flex justify-between text-[10px] font-mono text-text-dim">
-              <span>50% 直拍</span>
+              <span>{isZh ? "50% 直拍" : "50% Straight"}</span>
               <span>62% BoomBap</span>
-              <span>75% 三连音</span>
+              <span>{isZh ? "75% 三连音" : "75% Triplet"}</span>
             </div>
           </div>
         </div>

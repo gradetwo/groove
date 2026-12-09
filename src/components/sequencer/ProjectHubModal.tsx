@@ -379,7 +379,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
   if (!isOpen) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-hub-title"
@@ -762,7 +762,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
       </div>
       {/* Sub-Dialog: Save As New Project */}
       {saveAsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-md bg-[#121520] border border-line-strong rounded-2xl p-5 shadow-2xl space-y-4">
             <h3 className="text-base font-bold font-['JetBrains_Mono'] text-text">{t("project_save_as_modal_title")}</h3>
             <input
@@ -790,7 +790,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
       )}
       {/* Sub-Dialog: Rename Project — one dialog for both kinds of project (G1: an arrangement row renames here too). */}
       {renameTarget && (
-        <div data-testid="project-hub-rename-dialog" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+        <div data-testid="project-hub-rename-dialog" className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-md bg-[#121520] border border-line-strong rounded-2xl p-5 shadow-2xl space-y-4">
             <h3 className="text-base font-bold font-['JetBrains_Mono'] text-text">{t("project_rename_modal_title")}</h3>
             <input
@@ -817,7 +817,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
       )}
       {/* Sub-Dialog: Delete Confirmation */}
       {shareTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-md bg-[#12141a] border border-line rounded-2xl p-5 shadow-2xl space-y-4">
             <div className="flex items-center gap-2.5 text-accent">
               <QrCode className="w-5 h-5 shrink-0" />
@@ -878,7 +878,7 @@ export const ProjectHubModal: React.FC<ProjectHubModalProps> = ({
         </div>
       )}
       {deleteTarget && (
-        <div data-testid="project-hub-delete-dialog" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+        <div data-testid="project-hub-delete-dialog" className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-md bg-[#141014] border border-[#ff5964]/40 rounded-2xl p-5 shadow-2xl space-y-4">
             <div className="flex items-center gap-2.5 text-[#ff5964]">
               <AlertCircle className="w-5 h-5 shrink-0" />

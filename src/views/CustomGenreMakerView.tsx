@@ -711,8 +711,14 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
       </div>
       {/* Share & Poster Modal */}
       {shareModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-4xl bg-[#0e1017] border border-line rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 max-h-[92vh] overflow-y-auto">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+          onClick={() => setShareModalOpen(false)}
+          onKeyDown={(e) => { if (e.key === "Escape") setShareModalOpen(false); }}
+        >
+          <div className="relative w-full max-w-4xl bg-[#0e1017] border border-line rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-line pb-4">
               <div className="flex items-center gap-2.5">
@@ -765,8 +771,14 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
       )}
       {/* Pending External Shared Genre Import Prompt */}
       {pendingImportGenre && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-md bg-[#10121a] border border-line rounded-3xl p-6 shadow-2xl space-y-5">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+          onClick={() => setPendingImportGenre(null)}
+          onKeyDown={(e) => { if (e.key === "Escape") setPendingImportGenre(null); }}
+        >
+          <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#10121a] border border-line rounded-3xl p-6 shadow-2xl space-y-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-2xl bg-accent/20 text-accent border border-accent/40">
                 <Sparkles className="w-6 h-6" />

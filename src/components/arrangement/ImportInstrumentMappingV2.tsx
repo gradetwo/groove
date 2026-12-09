@@ -65,7 +65,7 @@ export function ImportInstrumentMappingV2({ filename, parts, catalogue = [], onC
           onSkip();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-4"
     >
       <div className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-2xl">
         <header className="flex items-start gap-2 border-b border-line px-4 py-3">

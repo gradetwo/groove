@@ -135,7 +135,7 @@ export const Modal: React.FC<ModalProps> = ({
       aria-modal={isTopmost}
       aria-label={ariaLabel || (typeof title === "string" ? title : undefined)}
       aria-labelledby={!ariaLabel && title ? titleId : undefined}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in ${overlayClassName}`}
+      className={`fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in ${overlayClassName}`}
       onClick={(e) => {
         if (closeOnBackdropClick && e.target === e.currentTarget) {
           onClose();

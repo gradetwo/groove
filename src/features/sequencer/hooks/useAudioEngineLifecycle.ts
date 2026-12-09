@@ -135,7 +135,7 @@ export function useAudioEngineLifecycle({
       rulerCellsCacheRef.current.clear();
       trackMetersCacheRef.current.clear();
     };
-    window.addEventListener("resize", onResize);
+    window.addEventListener("resize", onResize, { passive: true });
     return () => window.removeEventListener("resize", onResize);
   }, [seqState.stepCount]);
   const updatePlayhead = useCallback((step: number) => {

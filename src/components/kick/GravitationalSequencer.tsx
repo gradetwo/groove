@@ -64,6 +64,7 @@ export const GravitationalSequencer: React.FC<GravitationalSequencerProps> = ({
     if (!ctx) return;
     const render = () => {
       rippleLoopRef.current = null;
+      if (typeof document !== "undefined" && document.hidden) return;
       const width = canvas.width;
       const height = canvas.height;
       ctx.clearRect(0, 0, width, height);
@@ -92,7 +93,16 @@ export const GravitationalSequencer: React.FC<GravitationalSequencerProps> = ({
         rippleLoopRef.current = requestAnimationFrame(render);
       }
     };
+    if (typeof document !== "undefined" && document.hidden) return;
     rippleLoopRef.current = requestAnimationFrame(render);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (rippleLoopRef.current !== null) {
+        cancelAnimationFrame(rippleLoopRef.current);
+        rippleLoopRef.current = null;
+      }
+    };
   }, []);
   const triggerRipple = useCallback((stepIdx: number, vel: number) => {
     const canvas = rippleCanvasRef.current;

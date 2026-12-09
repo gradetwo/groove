@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, Award, Trophy, Sparkles, Copy, Check, ShieldCheck, Flame, Zap, Target } from "lucide-react";
 import { RankTier, SM2GenreMemory } from "../utils/challengeAlgorithm";
 import { useLanguage } from "../i18n/LanguageContext";
@@ -22,6 +22,14 @@ export const ChallengeCertificateModal: React.FC<ChallengeCertificateModalProps>
 }) => {
   const [copied, setCopied] = useState(false);
   const { t } = useLanguage();
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
   if (!isOpen) return null;
   const { tier } = tierInfo;
   const accuracy = stats.totalAnswered > 0 ? Math.round((stats.correctCount / stats.totalAnswered) * 100) : 0;
@@ -43,8 +51,8 @@ export const ChallengeCertificateModal: React.FC<ChallengeCertificateModalProps>
     }
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="cert-title">
-      <div className="relative w-full max-w-lg bg-[#0d0e14] border border-amber-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-amber-500/10 text-text overflow-hidden" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="cert-title">
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#0d0e14] border border-amber-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-amber-500/10 text-text" onClick={(e) => e.stopPropagation()}>
         {/* Subtle holographic glow elements */}
         <div className="absolute -top-24 -right-24 w-60 h-60 bg-gradient-to-br from-amber-500/10 to-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-60 h-60 bg-gradient-to-tr from-cyan-500/10 to-purple-500/10 rounded-full blur-3xl pointer-events-none" />
