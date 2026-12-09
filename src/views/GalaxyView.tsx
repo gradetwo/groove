@@ -1423,7 +1423,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       {/* Radial Vignette Veil */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_50%_48%,transparent_62%,rgba(2,3,6,0.35)_100%)]" />
       {/* Top Left: Masthead */}
-      <div className="absolute top-5 left-6 z-20 pointer-events-auto flex items-start gap-4">
+      <div className="absolute top-4 left-3 sm:top-5 sm:left-6 z-20 pointer-events-auto flex items-start gap-4 max-w-[calc(100vw-11rem)] sm:max-w-none">
         <div className="hidden sm:flex flex-col gap-1 border-r border-[#eae6dc]/15 pr-3 text-[10px] font-light tracking-[0.35em] text-[#eae6dc]/55 uppercase">
           <span>{t("galaxy_genesis")}</span>
           <span className="font-mono text-[9px] tracking-[0.2em] text-[#d8b988]/80">GENESIS ATLAS OF SOUND</span>
@@ -1483,7 +1483,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         </div>
       </div>
       {/* Top Center: Major Nebula Quick Switcher Chips */}
-      <div className="absolute top-[4.85rem] left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[92vw] overflow-x-auto no-scrollbar flex items-center gap-1.5 bg-[#080b12]/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+      <div className="absolute top-[7.5rem] md:top-[4.85rem] left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[92vw] overflow-x-auto no-scrollbar flex items-center gap-1.5 bg-[#080b12]/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
         <button
           type="button"
           onClick={() => selectMajorCluster(null)}
@@ -1529,12 +1529,12 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         </button>
       </div>
       {/* Top Right: Era Timeline (纪元 1850 - 2025) (P2-07: ref-based DOM updates) */}
-      <div className="absolute top-6 right-6 z-20 pointer-events-auto flex flex-col items-end text-right">
+      <div className="absolute top-4 right-3 sm:top-6 sm:right-6 z-20 pointer-events-auto flex flex-col items-end text-right">
         <div ref={yearBadgeRef} className="text-3xl sm:text-4xl font-bold font-[Space_Grotesk] tabular-nums text-[#eae6dc] drop-shadow-[0_0_24px_rgba(216,185,136,0.35)] leading-none">
           {Y_MAX}
         </div>
         <div className="text-[10px] tracking-[0.4em] text-[#eae6dc]/50 mt-1 uppercase">{t("galaxy_era_timeline")}</div>
-        <div className="w-48 sm:w-56 mt-2 relative py-1 cursor-pointer">
+        <div className="w-32 sm:w-56 mt-1.5 sm:mt-2 relative py-1 cursor-pointer">
           <input
             ref={yearSliderRef}
             type="range"
@@ -1547,7 +1547,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           />
         </div>
         <div className="flex items-center gap-3 mt-1 text-xs text-[#eae6dc]/50">
-          <span className="text-[9.5px] tracking-wider">{t("galaxy_drag_era")}</span>
+          <span className="hidden sm:inline text-[9.5px] tracking-wider">{t("galaxy_drag_era")}</span>
           <button
             onClick={handleToggleReplay}
             className={`${isMobile ? "w-11 h-11" : "w-7 h-7"} rounded-full border border-[#eae6dc]/20 flex items-center justify-center transition-colors ${
@@ -1592,7 +1592,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       )}
       {/* Bottom Floating Trigger: Expand Subgenre Branch Panel (默认隐藏状态，可点击展开) */}
       {selectedCluster && !isSubgenresPanelOpen && (
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 pointer-events-auto animate-fade-in">
+        <div className="absolute bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-8 left-1/2 -translate-x-1/2 z-20 pointer-events-auto animate-fade-in">
           <button
             onClick={() => setIsSubgenresPanelOpen(true)}
             className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#0a0d16]/90 hover:bg-[#141926] border border-white/[0.15] hover:border-[#d8b988] text-xs text-zinc-200 hover:text-white backdrop-blur-xl shadow-2xl transition-all hover:scale-105 group"
@@ -1607,7 +1607,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       )}
       {/* Selected Major Cluster: Subgenre Constellation Showcase Panel (清晰美观呈现大曲风下的各种子曲风) */}
       {selectedCluster && isSubgenresPanelOpen && (
-        <div className="absolute bottom-6 inset-x-4 sm:inset-x-6 z-30 pointer-events-auto bg-[#080c16]/95 backdrop-blur-2xl border border-white/[0.1] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] p-4 sm:p-5 flex flex-col gap-3.5 max-h-[48vh] overflow-hidden animate-slide-up">
+        <div className="absolute bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-4 sm:inset-x-6 z-30 pointer-events-auto bg-[#080c16]/95 backdrop-blur-2xl border border-white/[0.1] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] p-4 sm:p-5 flex flex-col gap-3.5 max-h-[48vh] overflow-hidden animate-slide-up">
           {/* Panel Header */}
           <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-3 min-w-0">

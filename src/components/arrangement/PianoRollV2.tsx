@@ -274,7 +274,7 @@ export const PianoRollV2 = memo(function PianoRollV2({ notes, onAddNote, onRemov
                         }}
                         style={{ position: "absolute", left: step * CELL, width: CELL, height: ROW_HEIGHT }}
                         className={`border-r border-b border-[rgb(var(--d-line))] ${
-                          isBlackKey(pitch) ? "bg-[var(--d-panel2,rgba(255,255,255,0.06))]" : "bg-transparent"
+                          isBlackKey(pitch) ? "bg-panel2/60" : "bg-transparent"
                         } ${step % STEPS_PER_BEAT === 0 ? "border-l border-l-[rgb(var(--d-line))]" : ""}`}
                       />
                     ))}
@@ -334,7 +334,7 @@ export const PianoRollV2 = memo(function PianoRollV2({ notes, onAddNote, onRemov
                               onResizeNote(note, Math.round((started.to.startBeats - note.startBeats) / STEP_BEATS) * STEP_BEATS);
                             }}
                             style={{ width: 4, height: ROW_HEIGHT }}
-                            className="absolute right-0 top-0 cursor-col-resize bg-[var(--d-ink,rgba(0,0,0,0.4))]"
+                            className="absolute right-0 top-0 cursor-col-resize bg-black/40"
                           />
                         )}
                       </div>

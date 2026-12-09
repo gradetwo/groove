@@ -49,8 +49,15 @@ onImportFile,
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) setExportOpen(false);
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExportOpen(false);
+    };
     window.addEventListener("pointerdown", handleClickOutside);
-    return () => window.removeEventListener("pointerdown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [exportOpen]);
   const run = (action: () => void) => () => {
     action();
@@ -99,7 +106,7 @@ onImportFile,
         {exportOpen && (
           <div
             data-testid="arrangement-export-items"
-            className="absolute right-0 top-full z-50 mt-1.5 w-56 divide-y divide-line/40 rounded-xl border border-line-strong bg-panel py-1 font-['JetBrains_Mono'] text-xs shadow-[0_16px_36px_rgba(0,0,0,0.9)]"
+            className="absolute right-0 top-full z-50 mt-1.5 w-56 max-w-[calc(100vw-2rem)] divide-y divide-line/40 rounded-xl border border-line-strong bg-panel py-1 font-['JetBrains_Mono'] text-xs shadow-[0_16px_36px_rgba(0,0,0,0.9)]"
           >
             <div className="space-y-0.5 p-1">
               <button type="button" data-testid="arrangement-export-midi" onClick={run(onExportMidi)} className={ITEM}>

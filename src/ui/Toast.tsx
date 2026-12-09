@@ -91,7 +91,7 @@ export const ToastContainer: React.FC<{ position?: "bottom" | "top" }> = ({
       aria-atomic="true"
       className={`fixed z-[100] left-1/2 -translate-x-1/2 flex flex-col gap-2 w-full max-w-sm px-4 pointer-events-none ${
         position === "bottom"
-          ? "bottom-6 pb-safe"
+          ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6"
           : "top-6 pt-safe"
       }`}
     >
@@ -102,7 +102,7 @@ export const ToastContainer: React.FC<{ position?: "bottom" | "top" }> = ({
         >
           <div className="flex items-center gap-2.5 min-w-0">
             {ICON_MAP[t.type]}
-            <span className="truncate">{t.message}</span>
+            <span className="line-clamp-2 break-words">{t.message}</span>
           </div>
           <button onClick={() => toast.dismiss(t.id)} aria-label="Dismiss notification" className="p-1 rounded hover:bg-white/10 opacity-70 hover:opacity-100 transition-opacity ml-auto shrink-0">
             <X className="w-3.5 h-3.5" />

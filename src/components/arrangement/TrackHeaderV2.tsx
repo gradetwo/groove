@@ -324,7 +324,7 @@ export function TrackHeaderV2({
           <summary aria-label={t("track_msr_label", { name: track.name })} className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded border border-[rgb(var(--d-line))] text-[10px] text-text">
             M/S/R
           </summary>
-          <div className="absolute right-0 top-full z-30 flex flex-col gap-1 rounded border border-[rgb(var(--d-line))] bg-[var(--d-panel,rgba(20,20,24,0.98))] p-1">
+          <div className="absolute right-0 top-full z-40 flex flex-col gap-1 rounded border border-[rgb(var(--d-line))] bg-panel p-1 shadow-xl">
             {onToggleArm && (
               <button
                 type="button"

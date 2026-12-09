@@ -199,5 +199,5 @@ export function InstrumentLibraryV2({ instruments, currentAssetId, onChoose, onA
   );
 }
 function rowClass(active: boolean): string {
-  return `w-full min-h-11 sm:min-h-0 text-left px-2 py-1 rounded ${active ? "bg-[rgb(var(--d-accent))] text-black" : "hover:bg-[var(--d-panel2,rgba(255,255,255,0.06))] text-text"}`;
+  return `w-full min-h-11 sm:min-h-0 text-left px-2 py-1 rounded ${active ? "bg-[rgb(var(--d-accent))] text-black" : "hover:bg-panel2 text-text"}`;
 }

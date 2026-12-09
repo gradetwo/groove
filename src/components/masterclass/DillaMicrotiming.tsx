@@ -29,66 +29,43 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
   const snareSteps = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0];
   const hatSteps =   [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0];
   const handleTogglePlay = useCallback(() => {
-    if (isPlaying) {
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = null;
-      setIsPlaying(false);
-      setCurrentStep(null);
-    } else {
-      setIsPlaying(true);
-      stepIndexRef.current = 0;
-      const stepDurationMs = ((60 / bpm) / 4) * 1000;
-      timerRef.current = window.setInterval(() => {
-        const step = stepIndexRef.current;
-        setCurrentStep(step);
-        const isSwingStep = step % 2 === 1;
-        const swingOffsetMs = isSwingStep ? ((swingAmount - 50) / 100) * (stepDurationMs * 0.5) : 0;
-        if (kickSteps[step]) {
-          const delay = Math.max(0, (kickShiftMs + swingOffsetMs) / 1000);
-          engine.triggerSound("kick", engine.getCurrentTime() + delay, 0.95);
-          engine.registerPulseTimestamp(engine.getCurrentTime() + delay);
-        }
-        if (snareSteps[step]) {
-          const delay = Math.max(0, (snareShiftMs + swingOffsetMs) / 1000);
-          engine.triggerSound("snare", engine.getCurrentTime() + delay, 0.9);
-          engine.registerPulseTimestamp(engine.getCurrentTime() + delay);
-        }
-        if (hatSteps[step]) {
-          const delay = Math.max(0, swingOffsetMs / 1000);
-          engine.triggerSound("hihat", engine.getCurrentTime() + delay, 0.65);
-        }
-        stepIndexRef.current = (stepIndexRef.current + 1) % 16;
-      }, stepDurationMs);
-    }
-  }, [isPlaying, bpm, kickShiftMs, snareShiftMs, swingAmount, engine]);
+    setIsPlaying((prev) => {
+      if (prev) {
+        setCurrentStep(null);
+      } else {
+        stepIndexRef.current = 0;
+      }
+      return !prev;
+    });
+  }, []);
   useEffect(() => {
-    if (isPlaying) {
-      if (timerRef.current) clearInterval(timerRef.current);
-      const stepDurationMs = ((60 / bpm) / 4) * 1000;
-      timerRef.current = window.setInterval(() => {
-        const step = stepIndexRef.current;
-        setCurrentStep(step);
-        const isSwingStep = step % 2 === 1;
-        const swingOffsetMs = isSwingStep ? ((swingAmount - 50) / 100) * (stepDurationMs * 0.5) : 0;
-        if (kickSteps[step]) {
-          const delay = Math.max(0, (kickShiftMs + swingOffsetMs) / 1000);
-          engine.triggerSound("kick", engine.getCurrentTime() + delay, 0.95);
-          engine.registerPulseTimestamp(engine.getCurrentTime() + delay);
-        }
-        if (snareSteps[step]) {
-          const delay = Math.max(0, (snareShiftMs + swingOffsetMs) / 1000);
-          engine.triggerSound("snare", engine.getCurrentTime() + delay, 0.9);
-          engine.registerPulseTimestamp(engine.getCurrentTime() + delay);
-        }
-        if (hatSteps[step]) {
-          const delay = Math.max(0, swingOffsetMs / 1000);
-          engine.triggerSound("hihat", engine.getCurrentTime() + delay, 0.65);
-        }
-        stepIndexRef.current = (stepIndexRef.current + 1) % 16;
-      }, stepDurationMs);
-    }
+    if (!isPlaying) return;
+    const stepDurationMs = ((60 / bpm) / 4) * 1000;
+    timerRef.current = window.setInterval(() => {
+      if (document.hidden) return;
+      const step = stepIndexRef.current;
+      setCurrentStep(step);
+      const isSwingStep = step % 2 === 1;
+      const swingOffsetMs = isSwingStep ? ((swingAmount - 50) / 100) * (stepDurationMs * 0.5) : 0;
+      if (kickSteps[step]) {
+        const delay = Math.max(0, (kickShiftMs + swingOffsetMs) / 1000);
+        engine.triggerSound("kick", engine.getCurrentTime() + delay, 0.95);
+        engine.registerPulseTimestamp(engine.getCurrentTime() + delay);
+      }
+      if (snareSteps[step]) {
+        const delay = Math.max(0, (snareShiftMs + swingOffsetMs) / 1000);
+        engine.triggerSound("snare", engine.getCurrentTime() + delay, 0.9);
+        engine.registerPulseTimestamp(engine.getCurrentTime() + delay);
+      }
+      if (hatSteps[step]) {
+        const delay = Math.max(0, swingOffsetMs / 1000);
+        engine.triggerSound("hihat", engine.getCurrentTime() + delay, 0.65);
+      }
+      stepIndexRef.current = (stepIndexRef.current + 1) % 16;
+    }, stepDurationMs);
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = null;
     };
   }, [isPlaying, bpm, kickShiftMs, snareShiftMs, swingAmount, engine]);
   const handleTap = useCallback(() => {

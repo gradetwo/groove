@@ -75,52 +75,33 @@ export const DownbeatOmissionLab: React.FC<DownbeatOmissionLabProps> = ({
   const stepIndexRef = useRef(0);
   const preset = DOWNBEAT_PRESETS.find((p) => p.id === selectedPresetId) || DOWNBEAT_PRESETS[0];
   const handleTogglePlay = useCallback(() => {
-    if (isPlaying) {
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = null;
-      setIsPlaying(false);
-      setCurrentStep(null);
-    } else {
-      setIsPlaying(true);
-      stepIndexRef.current = 0;
-      const stepDurationMs = ((60 / bpm) / 4) * 1000;
-      timerRef.current = window.setInterval(() => {
-        const step = stepIndexRef.current;
-        setCurrentStep(step);
-        if (preset.kickSteps[step]) {
-          engine.triggerSound("kick", undefined, 0.95);
-        }
-        if (preset.snareSteps[step]) {
-          engine.triggerSound("snare", undefined, 0.85);
-        }
-        if (preset.hatSteps[step]) {
-          engine.triggerSound("hihat", undefined, 0.6);
-        }
-        if (preset.kickSteps[step] || preset.snareSteps[step]) {
-          engine.registerPulseTimestamp(engine.getCurrentTime());
-        }
-        stepIndexRef.current = (stepIndexRef.current + 1) % 16;
-      }, stepDurationMs);
-    }
-  }, [isPlaying, bpm, preset, engine]);
+    setIsPlaying((prev) => {
+      if (prev) {
+        setCurrentStep(null);
+      } else {
+        stepIndexRef.current = 0;
+      }
+      return !prev;
+    });
+  }, []);
   useEffect(() => {
-    if (isPlaying) {
-      if (timerRef.current) clearInterval(timerRef.current);
-      const stepDurationMs = ((60 / bpm) / 4) * 1000;
-      timerRef.current = window.setInterval(() => {
-        const step = stepIndexRef.current;
-        setCurrentStep(step);
-        if (preset.kickSteps[step]) engine.triggerSound("kick", undefined, 0.95);
-        if (preset.snareSteps[step]) engine.triggerSound("snare", undefined, 0.85);
-        if (preset.hatSteps[step]) engine.triggerSound("hihat", undefined, 0.6);
-        if (preset.kickSteps[step] || preset.snareSteps[step]) {
-          engine.registerPulseTimestamp(engine.getCurrentTime());
-        }
-        stepIndexRef.current = (stepIndexRef.current + 1) % 16;
-      }, stepDurationMs);
-    }
+    if (!isPlaying) return;
+    const stepDurationMs = ((60 / bpm) / 4) * 1000;
+    timerRef.current = window.setInterval(() => {
+      if (document.hidden) return;
+      const step = stepIndexRef.current;
+      setCurrentStep(step);
+      if (preset.kickSteps[step]) engine.triggerSound("kick", undefined, 0.95);
+      if (preset.snareSteps[step]) engine.triggerSound("snare", undefined, 0.85);
+      if (preset.hatSteps[step]) engine.triggerSound("hihat", undefined, 0.6);
+      if (preset.kickSteps[step] || preset.snareSteps[step]) {
+        engine.registerPulseTimestamp(engine.getCurrentTime());
+      }
+      stepIndexRef.current = (stepIndexRef.current + 1) % 16;
+    }, stepDurationMs);
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = null;
     };
   }, [isPlaying, bpm, preset, engine]);
   const handleTap = useCallback(() => {

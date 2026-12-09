@@ -66,6 +66,14 @@ export function CatalogueRecordingPicker({
     // `assets` is a dependency because the catalogue arrives asynchronously: a request answered "not in this catalogue"
     // while it was still loading must be asked again once it is here, or the panel would stay failed for the session.
   }, [coverageLookup, reportAssetId, assets]);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
   if (!laneAcceptsCatalogueRecording(role)) return null;
   const offered = instruments.length > 0;
   const current = assetId === undefined ? undefined : instruments.find((instrument) => instrument.assetId === assetId);
@@ -77,7 +85,7 @@ export function CatalogueRecordingPicker({
       data-role={role}
       data-has-recording={assetId === undefined ? "false" : "true"}
       aria-label={`${trackName} ${label}`}
-      className="fixed inset-x-0 top-0 z-[60] max-h-[70vh] overflow-y-auto rounded-b-2xl border-b border-line bg-panel p-2 shadow-2xl lg:inset-x-auto lg:top-[var(--app-header-h,0px)] lg:right-0 lg:w-[360px] lg:max-h-[calc(100dvh-var(--app-header-h,0px))] lg:rounded-b-none lg:rounded-bl-2xl lg:border-b-0 lg:border-l lg:z-40"
+      className="fixed inset-x-0 top-[var(--app-header-h,0px)] z-[60] max-h-[calc(70dvh-var(--app-header-h,0px))] overflow-y-auto rounded-b-2xl border-b border-line bg-panel p-2 shadow-2xl lg:inset-x-auto lg:right-0 lg:w-[360px] lg:max-h-[calc(100dvh-var(--app-header-h,0px))] lg:rounded-b-none lg:rounded-bl-2xl lg:border-b-0 lg:border-l lg:z-40"
     >
       <div className="flex items-center gap-2">
         <span className="shrink-0 font-['JetBrains_Mono'] text-[9px] uppercase tracking-[0.12em] text-text-dim">{label}</span>
