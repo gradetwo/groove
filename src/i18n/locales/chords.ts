@@ -111,6 +111,7 @@ export const chordsMessages = {
   chords_arp_octave_1: { en: "1 Octave", zh: "1 个八度" },
   chords_arp_octave_2: { en: "2 Octaves", zh: "2 个八度" },
   chords_arp_octave_3: { en: "3 Octaves", zh: "3 个八度" },
+  chords_arp_swing: { en: "Swing", zh: "摇摆 (Swing)" },
   chords_arp_gate: { en: "Gate Length", zh: "音长 (Gate)" },
   chords_arp_gate_staccato: { en: "Staccato", zh: "顿音 Staccato" },
   chords_arp_gate_natural: { en: "Natural", zh: "自然 Natural" },

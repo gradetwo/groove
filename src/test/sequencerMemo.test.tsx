@@ -13,7 +13,7 @@ vi.mock("lucide-react", () => ({
     React.createElement("svg", { "data-testid": "probe-sliders-horizontal" }),
   Wand2: () => React.createElement("svg", { "data-testid": "probe-wand" }),
 }));
-vi.mock("../components/sequencer/PitchPickerModal", () => ({ midiToNoteName: noteName }));
+vi.mock("../utils/scaleTheory", async (importOriginal) => ({ ...(await importOriginal<object>()), midiToNoteName: noteName }));
 import { StepCell, type StepCellProps } from "../components/sequencer/StepCell";
 import { TrackRow, type TrackMetaConfig } from "../components/sequencer/TrackRow";
 import type { SequencerTrack } from "../types/genre";

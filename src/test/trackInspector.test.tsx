@@ -370,7 +370,8 @@ describe("TrackInspector · placement", () => {
     expect(panel.className).toContain("inset-x-0");
     expect(panel.className).toContain("bottom-0");
     expect(panel.className).toContain("pb-[max(0.75rem,env(safe-area-inset-bottom))]");
-    expect(panel.className).toContain("lg:inset-y-0");
+    expect(panel.className).toContain("lg:top-[var(--app-header-h,0px)]");
+    expect(panel.className).toContain("lg:bottom-0");
     expect(panel.className).toContain("lg:left-0");
     expect(panel.className).toContain("lg:w-[400px]");
     expect(panel.className).toContain("overflow-y-auto");
