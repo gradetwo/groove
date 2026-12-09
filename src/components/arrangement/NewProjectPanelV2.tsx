@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { TEMPLATES } from "../../data/arrangementEdits";
 import { GENRE_INDEX } from "../../data/index/genresIndex";
 import type { TrackKindV2 } from "../../types/arrangementV2";
@@ -19,10 +19,12 @@ export function NewProjectPanelV2({ onCreate }: NewProjectPanelV2Props) {
   const [genreFilter, setGenreFilter] = useState("");
   const [nameWasEdited, setNameWasEdited] = useState(false);
   const [genreId, setGenreId] = useState<string | undefined>(undefined);
-  const genreQuery = genreFilter.trim().toLowerCase();
-  const filteredGenres = genreQuery
-    ? GENRE_INDEX.filter((genre) => genre.name.toLowerCase().includes(genreQuery) || genre.id.toLowerCase().includes(genreQuery))
-    : GENRE_INDEX;
+  const filteredGenres = useMemo(() => {
+    const genreQuery = genreFilter.trim().toLowerCase();
+    return genreQuery
+      ? GENRE_INDEX.filter((genre) => genre.name.toLowerCase().includes(genreQuery) || genre.id.toLowerCase().includes(genreQuery))
+      : GENRE_INDEX;
+  }, [genreFilter]);
   const cards = [...TEMPLATES.map((template) => ({ id: template.id, name: template.name })), { id: "blank", name: "Blank" }];
   const chooseCard = (id: string) => {
     setSelected(id);

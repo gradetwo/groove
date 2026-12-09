@@ -42,6 +42,7 @@ export function MobilePlayerBar({
   useEffect(() => {
     if (!isPlaying || !readClock) return;
     const write = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       const clock = readClock();
       if (clock && progressRef.current) {
         progressRef.current.style.width = `${(loopProgress(clock.step, clock.fraction, totalSteps) * 100).toFixed(2)}%`;

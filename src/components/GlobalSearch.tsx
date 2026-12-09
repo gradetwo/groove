@@ -22,7 +22,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
   onClose,
   onSelectGenre,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, isZh } = useLanguage();
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
@@ -200,7 +200,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
         {filteredGenres.length === 0 ? (
           <div className="py-12 text-center text-neutral-500">
             <p className="text-base">{t("search_no_results")}</p>
-            <p className="text-xs text-neutral-600 mt-1">Try searching "128", "House", "贝斯", "London", or "1994"</p>
+            <p className="text-xs text-neutral-600 mt-1">{isZh ? "试试搜索 “128”、“House”、“贝斯”、“London” 或 “1994”" : "Try searching \"128\", \"House\", \"Bass\", \"London\", or \"1994\""}</p>
           </div>
         ) : (
           filteredGenres.map((genre, idx) => {

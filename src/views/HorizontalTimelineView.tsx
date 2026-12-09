@@ -443,6 +443,7 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
     let timer: any = null;
     if (animationPlaying) {
       timer = setInterval(() => {
+        if (typeof document !== "undefined" && document.hidden) return;
         setCurrentYear((prev) => {
           if (prev >= 2024) {
             setAnimationPlaying(false);
@@ -547,12 +548,12 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
               className="bg-transparent text-[#c4c7cf] text-xs font-semibold focus:outline-none cursor-pointer"
             >
               <option value="ALL" className="bg-[#12131a]">{t("all_categories_six")}</option>
-              <option value="Electronic" className="bg-[#12131a]">Electronic 电子</option>
-              <option value="Hip Hop" className="bg-[#12131a]">Hip Hop 嘻哈</option>
-              <option value="Rock/Metal" className="bg-[#12131a]">Rock & Metal 摇滚</option>
-              <option value="Jazz/Blues" className="bg-[#12131a]">Jazz & Blues 爵士</option>
-              <option value="Pop/R&B" className="bg-[#12131a]">Pop & R&B 流行</option>
-              <option value="Latin/World" className="bg-[#12131a]">Latin & World 拉丁</option>
+              <option value="Electronic" className="bg-[#12131a]">{isZh ? "Electronic 电子" : "Electronic"}</option>
+              <option value="Hip Hop" className="bg-[#12131a]">{isZh ? "Hip Hop 嘻哈" : "Hip Hop"}</option>
+              <option value="Rock/Metal" className="bg-[#12131a]">{isZh ? "Rock & Metal 摇滚" : "Rock & Metal"}</option>
+              <option value="Jazz/Blues" className="bg-[#12131a]">{isZh ? "Jazz & Blues 爵士" : "Jazz & Blues"}</option>
+              <option value="Pop/R&B" className="bg-[#12131a]">{isZh ? "Pop & R&B 流行" : "Pop & R&B"}</option>
+              <option value="Latin/World" className="bg-[#12131a]">{isZh ? "Latin & World 拉丁" : "Latin & World"}</option>
             </select>
           </div>
           {/* Lane Selector */}

@@ -178,6 +178,7 @@ const MainApp: React.FC = () => {
     setEngineInstance(engine);
     setAnalyser(engine.getAnalyser());
     const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setIsPlaying(engine.getIsPlaying());
     }, 100);
     return () => {

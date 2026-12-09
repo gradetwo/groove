@@ -137,7 +137,7 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
   }, [engine, masterVolume]);
   useEffect(() => {
     if (isPlayingProp !== undefined || typeof setInterval === "undefined") return;
-    const id = setInterval(() => setLocalIsPlaying(engine.getIsPlaying()), 200);
+    const id = setInterval(() => { if (typeof document !== "undefined" && document.hidden) return; setLocalIsPlaying(engine.getIsPlaying()); }, 200);
     return () => clearInterval(id);
   }, [engine, isPlayingProp]);
   useEffect(() => {

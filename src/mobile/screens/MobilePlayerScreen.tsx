@@ -122,7 +122,7 @@ function PlayerForGenre({
     if (!isPlaying) return;
     const started = performance.now();
     setElapsed(0);
-    const id = window.setInterval(() => setElapsed((performance.now() - started) / 1000), 400);
+    const id = window.setInterval(() => { if (typeof document !== "undefined" && document.hidden) return; setElapsed((performance.now() - started) / 1000); }, 400);
     return () => window.clearInterval(id);
   }, [isPlaying, genre.id]);
   const lanes = useMemo(() => {

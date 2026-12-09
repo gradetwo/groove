@@ -253,13 +253,13 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
        * Scrim, phones only. On a desktop the panel is docked to the left and must not dim the
        * studio — the whole point of an inspector is to watch the track while you change it.
        */}
-      <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={onClose} aria-hidden="true" data-testid="track-inspector-scrim" />
+      <div className="fixed inset-0 z-[80] bg-black/60 lg:hidden" onClick={onClose} aria-hidden="true" data-testid="track-inspector-scrim" />
       <aside
         data-testid="track-inspector"
         data-inspector-role={role}
         data-insert-bypassed={bypassed ? "true" : "false"}
         aria-label={`${trackName} ${t("track_inspector_title")}`}
-        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[82vh] flex-col gap-3 overflow-y-auto rounded-t-2xl border border-line bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_32px_rgba(0,0,0,0.5)] lg:top-[var(--app-header-h,0px)] lg:bottom-0 lg:left-0 lg:right-auto lg:h-[calc(100%-var(--app-header-h,0px))] lg:max-h-none lg:w-[400px] lg:rounded-none lg:rounded-r-2xl lg:border-r lg:pb-3 lg:shadow-[8px_0_32px_rgba(0,0,0,0.45)]"
+        className="fixed inset-x-0 bottom-0 z-[85] flex max-h-[82vh] flex-col gap-3 overflow-y-auto rounded-t-2xl border border-line bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_32px_rgba(0,0,0,0.5)] lg:z-40 lg:top-[var(--app-header-h,0px)] lg:bottom-0 lg:left-0 lg:right-auto lg:h-[calc(100%-var(--app-header-h,0px))] lg:max-h-none lg:w-[400px] lg:rounded-none lg:rounded-r-2xl lg:border-r lg:pb-3 lg:shadow-[8px_0_32px_rgba(0,0,0,0.45)]"
       >
       {/* Phone affordance: a grab handle says "this sheet is dismissible" without a label. */}
       <div className="mx-auto h-1 w-10 shrink-0 rounded-full bg-line lg:hidden" aria-hidden="true" />

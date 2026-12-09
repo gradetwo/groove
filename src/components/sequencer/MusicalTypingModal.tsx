@@ -146,8 +146,7 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
       aria-modal="true"
       aria-label={t("virtual_keyboard_title")}
       data-testid="musical-typing-modal"
-      className="fixed inset-x-0 bottom-0 z-[9999] w-full flex justify-center p-0 pointer-events-none select-none"
-      style={{ zIndex: 9999 }}
+      className="fixed inset-x-0 bottom-0 z-[85] w-full flex justify-center p-0 pointer-events-none select-none"
     >
       <div className="w-full sm:max-w-[760px] md:max-w-[820px] mx-auto rounded-t-2xl sm:border-x sm:border-line border-t border-line bg-[#101217]/98 backdrop-blur-2xl px-3 py-2 sm:px-5 sm:py-2 shadow-[0_-12px_36px_rgba(0,0,0,0.9)] pointer-events-auto ring-1 ring-white/10 animate-in fade-in slide-in-from-bottom-4 duration-200">
         {/* Header HUD */}

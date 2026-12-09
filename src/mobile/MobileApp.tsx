@@ -86,7 +86,7 @@ export function MobileApp({
     useGenreAudition({
       onPatternEnd: () => advanceRef.current?.(),
       arrangement: auditionArrangementFor(
-        genreId ? GENRE_INDEX.find((item) => item.id === genreId)?.category : undefined
+        genreId ? GENRE_INDEX_MAP[genreId]?.category : undefined
       ),
       clips: false,
     });

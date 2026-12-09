@@ -249,12 +249,12 @@ export const ExploreListView: React.FC<ExploreListViewProps> = ({
             <label className="text-[11px] font-bold text-text-sub uppercase tracking-wider block">{t("filter_category")}</label>
             <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="w-full bg-panel2 border border-line rounded-xl px-3 py-2 text-xs text-text focus:outline-none focus:border-accent">
               <option value="all">{t("filter_all")} ({t("explore_list_all_categories")})</option>
-              <option value="Electronic">Electronic (电子舞曲)</option>
-              <option value="Rock/Metal">Rock/Metal (摇滚与金属)</option>
-              <option value="Hip Hop">Hip Hop (嘻哈与说唱)</option>
-              <option value="Jazz/Blues">Jazz/Blues (爵士与蓝调)</option>
-              <option value="Pop/R&B">Pop/R&B (流行与节奏蓝调)</option>
-              <option value="Latin/World">Latin/World (拉丁与世界节拍)</option>
+              <option value="Electronic">{isZh ? "Electronic (电子舞曲)" : "Electronic"}</option>
+              <option value="Rock/Metal">{isZh ? "Rock/Metal (摇滚与金属)" : "Rock / Metal"}</option>
+              <option value="Hip Hop">{isZh ? "Hip Hop (嘻哈与说唱)" : "Hip Hop"}</option>
+              <option value="Jazz/Blues">{isZh ? "Jazz/Blues (爵士与蓝调)" : "Jazz / Blues"}</option>
+              <option value="Pop/R&B">{isZh ? "Pop/R&B (流行与节奏蓝调)" : "Pop / R&B"}</option>
+              <option value="Latin/World">{isZh ? "Latin/World (拉丁与世界节拍)" : "Latin / World"}</option>
             </select>
           </div>
           {/* 2. Decade Filter */}

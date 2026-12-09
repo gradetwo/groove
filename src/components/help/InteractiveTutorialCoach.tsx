@@ -148,7 +148,7 @@ export const InteractiveTutorialCoach: React.FC<InteractiveTutorialCoachProps> =
         />
       )}
     <div
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[95%] max-w-4xl z-50 transition-all duration-300 pointer-events-auto select-none"
+      className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] lg:bottom-4 left-1/2 -translate-x-1/2 w-[95%] max-w-4xl z-[85] transition-all duration-300 pointer-events-auto select-none"
       data-testid="interactive-tutorial-coach"
       role="region"
       aria-label={t("tutorial_coach_badge")}

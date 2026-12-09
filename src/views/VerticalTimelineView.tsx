@@ -277,12 +277,12 @@ export const VerticalTimelineView: React.FC<VerticalTimelineViewProps> = ({
             <Filter className="w-3.5 h-3.5 text-text-dim" />
             <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="bg-[rgb(var(--d-panel))] text-xs font-semibold text-[#b9b7b0] focus:outline-none cursor-pointer">
               <option value="ALL" className="bg-[#12131a]">{t("timeline_all_categories_genres")}</option>
-              <option value="Electronic" className="bg-[#12131a]">Electronic 电子</option>
-              <option value="Hip Hop" className="bg-[#12131a]">Hip Hop 嘻哈</option>
-              <option value="Rock/Metal" className="bg-[#12131a]">Rock/Metal 摇滚金属</option>
-              <option value="Jazz/Blues" className="bg-[#12131a]">Jazz/Blues 爵士蓝调</option>
-              <option value="Pop/R&B" className="bg-[#12131a]">Pop/R&B 流行布鲁斯</option>
-              <option value="Latin/World" className="bg-[#12131a]">Latin/World 拉丁世界</option>
+              <option value="Electronic" className="bg-[#12131a]">{isZh ? "Electronic 电子" : "Electronic"}</option>
+              <option value="Hip Hop" className="bg-[#12131a]">{isZh ? "Hip Hop 嘻哈" : "Hip Hop"}</option>
+              <option value="Rock/Metal" className="bg-[#12131a]">{isZh ? "Rock/Metal 摇滚金属" : "Rock / Metal"}</option>
+              <option value="Jazz/Blues" className="bg-[#12131a]">{isZh ? "Jazz/Blues 爵士蓝调" : "Jazz / Blues"}</option>
+              <option value="Pop/R&B" className="bg-[#12131a]">{isZh ? "Pop/R&B 流行布鲁斯" : "Pop / R&B"}</option>
+              <option value="Latin/World" className="bg-[#12131a]">{isZh ? "Latin/World 拉丁世界" : "Latin / World"}</option>
             </select>
           </div>
         </div>

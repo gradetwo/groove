@@ -162,6 +162,7 @@ function JamForGenre({
   useEffect(() => {
     if (!isPlaying) return;
     const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       const clock = readClock();
       if (clock) setPlayhead(clock.step % STEPS);
     }, 80);
