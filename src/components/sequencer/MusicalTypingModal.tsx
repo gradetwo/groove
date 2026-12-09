@@ -239,7 +239,7 @@ export const MusicalTypingModal: React.FC<MusicalTypingModalProps> = ({
             {/* Velocity Controls */}
             <div className="flex items-center gap-1.5">
               <span className="text-text-dim">{t("virtual_keyboard_velocity")}:</span>
-              <input type="range" min={1} max={127} value={velocity} onChange={(e) => setVelocity(Number(e.target.value))} className="h-1.5 w-20 accent-accent bg-line-subtle rounded cursor-pointer" />
+              <input type="range" aria-label={isZh ? "力度" : "Velocity"} min={1} max={127} value={velocity} onChange={(e) => setVelocity(Number(e.target.value))} className="h-1.5 w-20 accent-accent bg-line-subtle rounded cursor-pointer" />
               <span data-testid="musical-typing-velocity-display" className="w-7 text-right font-bold text-text">{velocity}</span>
               <span className="text-[9px] text-text-dim">(C / V)</span>
             </div>

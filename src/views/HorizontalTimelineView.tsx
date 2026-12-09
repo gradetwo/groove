@@ -595,7 +595,7 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
             <span className="text-[9px] text-text-dim font-mono font-bold">YEAR:</span>
             <span className="text-sm font-mono font-extrabold text-accent w-10 text-center">{currentYear}</span>
           </div>
-          <input type="range" min="1920" max="2024" value={currentYear} onChange={(e) => setCurrentYear(Number(e.target.value))} className="w-20 sm:w-28 accent-accent cursor-pointer" />
+          <input type="range" aria-label={isZh ? "年代时间轴" : "Era timeline year"} min="1920" max="2024" value={currentYear} onChange={(e) => setCurrentYear(Number(e.target.value))} className="w-20 sm:w-28 accent-accent cursor-pointer" />
           {/* Speed */}
           <div className="flex items-center gap-0.5 border-l border-white/[0.08] pl-1.5">
             {[1, 2].map((spd) => (

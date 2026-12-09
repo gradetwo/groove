@@ -126,7 +126,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
                 <Check className="w-3 h-3" />
                 <span>{t("somatic_save")}</span>
               </button>
-              <button type="button" onClick={() => setIsSavingCustom(false)} className="p-1 rounded text-text-dim hover:text-text hover:bg-white/10">
+              <button type="button" onClick={() => setIsSavingCustom(false)} aria-label={t("cancel")} className="p-1 rounded text-text-dim hover:text-text hover:bg-white/10">
                 <X className="w-4 h-4" />
               </button>
             </div>

@@ -14,7 +14,7 @@ export const PolyrhythmCollider: React.FC<PolyrhythmColliderProps> = ({
   onBpmChange,
   onTapResult,
 }) => {
-  const { t } = useLanguage();
+  const { t, isZh } = useLanguage();
   const [ratioA, setRatioA] = useState(4);
   const [ratioB, setRatioB] = useState(3);
   const [soundA] = useState<"kick" | "davul">("kick");
@@ -205,6 +205,7 @@ export const PolyrhythmCollider: React.FC<PolyrhythmColliderProps> = ({
             <span>BPM</span>
             <input
               type="range"
+              aria-label="BPM"
               min={60}
               max={180}
               value={bpm}
@@ -338,13 +339,13 @@ export const PolyrhythmCollider: React.FC<PolyrhythmColliderProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-accent inline-block" />
               <span className="text-text-sub">{t("poly_voice_a", { ratioA })}</span>
               <Volume2 className="w-3.5 h-3.5 text-text-dim" />
-              <input type="range" min={0} max={1} step={0.05} value={volA} onChange={(e) => setVolA(Number(e.target.value))} className="w-16 accent-accent" />
+              <input type="range" aria-label={isZh ? "声部 A 音量" : "Voice A volume"} min={0} max={1} step={0.05} value={volA} onChange={(e) => setVolA(Number(e.target.value))} className="w-16 accent-accent" />
             </div>
             <div className="flex items-center gap-2 text-xs font-mono">
               <span className="w-2.5 h-2.5 rounded-full bg-[#45e0c9] inline-block" />
               <span className="text-text-sub">{t("poly_voice_b", { ratioB })}</span>
               <Volume2 className="w-3.5 h-3.5 text-text-dim" />
-              <input type="range" min={0} max={1} step={0.05} value={volB} onChange={(e) => setVolB(Number(e.target.value))} className="w-16 accent-[#45e0c9]" />
+              <input type="range" aria-label={isZh ? "声部 B 音量" : "Voice B volume"} min={0} max={1} step={0.05} value={volB} onChange={(e) => setVolB(Number(e.target.value))} className="w-16 accent-[#45e0c9]" />
             </div>
           </div>
         </div>

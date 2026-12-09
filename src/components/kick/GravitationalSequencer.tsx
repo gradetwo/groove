@@ -333,13 +333,13 @@ export const GravitationalSequencer: React.FC<GravitationalSequencerProps> = ({
             {/* Velocity */}
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-text-dim">VELOCITY:</span>
-              <input type="range" min={0.1} max={1.0} step={0.05} value={steps[selectedStepIdx].velocity} onChange={(e) => handleVelocityChange(selectedStepIdx, parseFloat(e.target.value))} className="w-20 accent-[#f5b73d]" />
+              <input type="range" aria-label="Step velocity" min={0.1} max={1.0} step={0.05} value={steps[selectedStepIdx].velocity} onChange={(e) => handleVelocityChange(selectedStepIdx, parseFloat(e.target.value))} className="w-20 accent-[#f5b73d]" />
               <span className="text-[10px] text-text font-bold w-7">{Math.round(steps[selectedStepIdx].velocity * 100)}% </span>
             </div>
             {/* Microtiming Push/Drag (Time Bending) */}
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-text-dim">TIME BENDING (PUSH/DRAG):</span>
-              <input type="range" min={-30} max={30} step={2} value={steps[selectedStepIdx].microtiming} onChange={(e) => handleMicrotimingChange(selectedStepIdx, parseInt(e.target.value, 10))} className="w-24 accent-[#f5b73d]" />
+              <input type="range" aria-label="Microtiming offset" min={-30} max={30} step={2} value={steps[selectedStepIdx].microtiming} onChange={(e) => handleMicrotimingChange(selectedStepIdx, parseInt(e.target.value, 10))} className="w-24 accent-[#f5b73d]" />
               <span className="text-[10px] text-[#f5b73d] font-mono font-bold w-12">
                 {steps[selectedStepIdx].microtiming > 0 ? `+${steps[selectedStepIdx].microtiming}` : steps[selectedStepIdx].microtiming}ms
               </span>

@@ -745,7 +745,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   <button onClick={() => handleSetSyncBpm(syncBpm - 2)} className="p-1.5 rounded-lg bg-panel2 hover:bg-[#1f2229] border border-line text-[#c4c7cf] hover:text-white transition-colors shrink-0" title="-2 BPM">
                     <Minus className="w-3.5 h-3.5" />
                   </button>
-                  <input type="range" min={60} max={180} value={syncBpm} onChange={(e) => handleSetSyncBpm(Number(e.target.value))} className="flex-1 accent-amber-400 cursor-pointer h-1.5 bg-panel2 rounded-lg" />
+                  <input type="range" aria-label="Sync BPM" min={60} max={180} value={syncBpm} onChange={(e) => handleSetSyncBpm(Number(e.target.value))} className="flex-1 accent-amber-400 cursor-pointer h-1.5 bg-panel2 rounded-lg" />
                   <button onClick={() => handleSetSyncBpm(syncBpm + 2)} className="p-1.5 rounded-lg bg-panel2 hover:bg-[#1f2229] border border-line text-[#c4c7cf] hover:text-white transition-colors shrink-0" title="+2 BPM">
                     <Plus className="w-3.5 h-3.5" />
                   </button>

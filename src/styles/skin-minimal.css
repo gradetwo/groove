@@ -1,7 +1,7 @@
 :root[data-skin="minimal"] [data-surface="desktop"] * { box-shadow: none; }
 :root[data-skin="minimal"] [data-surface="desktop"] [class*="bg-gradient-to-"] { background-image: none; background-color: var(--tw-gradient-from, transparent); }
-:root[data-skin="minimal"] [data-surface="desktop"] :is([role="dialog"], [role="menu"], [role="listbox"]) { border: 1px solid var(--d-line-strong); background-color: rgb(var(--d-panel)); }
-:root[data-skin="minimal"] [data-surface="desktop"] [class*="border-line"] { border-color: var(--d-line); }
+:root[data-skin="minimal"] [data-surface="desktop"] :is([role="dialog"], [role="menu"], [role="listbox"]) { border: 1px solid rgb(var(--d-line-strong)); background-color: rgb(var(--d-panel)); }
+:root[data-skin="minimal"] [data-surface="desktop"] [class*="border-line"] { border-color: rgb(var(--d-line)); }
 :root[data-skin="minimal"] [data-surface="desktop"] { font-family: "Inter", "Space Grotesk", system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; }
 :root[data-skin="minimal"] [data-surface="desktop"] :is(h1, h2, h3) { font-family: "Inter", "Space Grotesk", system-ui, sans-serif; letter-spacing: -0.01em; }
 :root[data-skin="minimal"] [data-surface="desktop"] [class*="font-['Space_Grotesk']"] { font-family: "Inter", system-ui, sans-serif; }

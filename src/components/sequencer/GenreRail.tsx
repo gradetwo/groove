@@ -59,7 +59,7 @@ export const GenreRail = memo<GenreRailProps>(function GenreRail({
               }`}
               style={{
                 ["--g" as any]: accent,
-                ["--g-ink" as any]: `color-mix(in srgb, ${accent} 38%, var(--d-ink))`,
+                ["--g-ink" as any]: `color-mix(in srgb, ${accent} 38%, rgb(var(--d-ink)))`,
               }}
             >
               <span

@@ -144,7 +144,7 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
               <span className="font-bold text-rose-400">{t("masterclass_dilla_kick_shift")}</span>
               <span className="text-text font-bold">{kickShiftMs > 0 ? `+${kickShiftMs}` : kickShiftMs} ms</span>
             </div>
-            <input type="range" min={-50} max={50} step={1} value={kickShiftMs} onChange={(e) => setKickShiftMs(Number(e.target.value))} className="w-full accent-rose-400" />
+            <input type="range" aria-label={isZh ? "底鼓微时值偏移" : "Kick microtiming shift"} min={-50} max={50} step={1} value={kickShiftMs} onChange={(e) => setKickShiftMs(Number(e.target.value))} className="w-full accent-rose-400" />
             <div className="flex justify-between text-[10px] font-mono text-text-dim">
               <span>{t("dilla_kick_minus50")}</span>
               <span>0ms</span>
@@ -157,7 +157,7 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
               <span className="font-bold text-amber-400">{t("dilla_snare_title")}</span>
               <span className="text-text font-bold">{snareShiftMs > 0 ? `+${snareShiftMs}` : snareShiftMs} ms</span>
             </div>
-            <input type="range" min={-50} max={50} step={1} value={snareShiftMs} onChange={(e) => setSnareShiftMs(Number(e.target.value))} className="w-full accent-amber-400" />
+            <input type="range" aria-label={isZh ? "军鼓微时值偏移" : "Snare microtiming shift"} min={-50} max={50} step={1} value={snareShiftMs} onChange={(e) => setSnareShiftMs(Number(e.target.value))} className="w-full accent-amber-400" />
             <div className="flex justify-between text-[10px] font-mono text-text-dim">
               <span>-50ms</span>
               <span>0ms</span>
@@ -170,7 +170,7 @@ export const DillaMicrotiming: React.FC<DillaMicrotimingProps> = ({
               <span className="font-bold text-accent">{t("dilla_swing_label")}</span>
               <span className="text-text font-bold">{swingAmount}%</span>
             </div>
-            <input type="range" min={50} max={75} step={1} value={swingAmount} onChange={(e) => setSwingAmount(Number(e.target.value))} className="w-full accent-accent" />
+            <input type="range" aria-label={isZh ? "摇摆幅度" : "Swing amount"} min={50} max={75} step={1} value={swingAmount} onChange={(e) => setSwingAmount(Number(e.target.value))} className="w-full accent-accent" />
             <div className="flex justify-between text-[10px] font-mono text-text-dim">
               <span>{isZh ? "50% 直拍" : "50% Straight"}</span>
               <span>62% BoomBap</span>

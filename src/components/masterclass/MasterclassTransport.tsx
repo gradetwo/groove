@@ -25,6 +25,7 @@ export function MasterclassTransport({
         <span>BPM</span>
         <input
           type="range"
+          aria-label="BPM"
           min={min}
           max={max}
           value={bpm}

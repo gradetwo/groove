@@ -151,7 +151,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           ))}
         </div>
-        <div className="overflow-y-auto pr-1">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
           {/* ⭐ **The panel reads the engine that is actually running.**
               Its controls write through an engine setter and then re-read what the engine clamped to, so with `null` they look inert while
               the rest of the panel (GS-1, which the view owns) keeps working. The arrangement surface creates its engine inside the view and

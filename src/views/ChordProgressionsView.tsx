@@ -391,7 +391,7 @@ export const ChordProgressionsView: React.FC<ChordProgressionsViewProps> = ({
             {/* BPM Slider */}
             <div className="flex items-center gap-2 bg-[#141824] px-3 py-1.5 rounded-xl border border-[#232a3b] shrink-0">
               <span className="text-[10px] text-text-sub">BPM</span>
-              <input type="range" min={40} max={220} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} className="w-20 accent-accent h-1.5 bg-[#232a3b] rounded cursor-pointer" />
+              <input type="range" min={40} max={220} value={bpm} aria-label="BPM" onChange={(e) => setBpm(Number(e.target.value))} className="w-20 accent-accent h-1.5 bg-[#232a3b] rounded cursor-pointer" />
               <span className="text-xs font-mono font-bold text-text w-8 text-right">{bpm}</span>
             </div>
             {/* Copy Progression Text */}
@@ -757,6 +757,7 @@ export const ChordProgressionsView: React.FC<ChordProgressionsViewProps> = ({
                   <span className="text-[10px] text-text-sub shrink-0">{t("chords_strum_fast")}</span>
                   <input
                     type="range"
+                    aria-label={t("chords_arp_swing")}
                     min={15}
                     max={75}
                     step={5}
