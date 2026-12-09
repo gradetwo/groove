@@ -263,7 +263,7 @@ const MainApp: React.FC = () => {
     );
   }
   return (
-    <div data-surface="desktop" className="min-h-screen bg-bg text-text flex flex-col font-sans selection:bg-accent/25 selection:text-accent">
+    <div data-surface="desktop" className="min-h-[100dvh] bg-bg text-text flex flex-col font-sans selection:bg-accent/25 selection:text-accent">
       {/* Header */}
       <Header
         currentTab={currentTab}

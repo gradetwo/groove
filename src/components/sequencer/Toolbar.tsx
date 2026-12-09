@@ -1479,7 +1479,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
             <span className="font-['JetBrains_Mono'] text-[10px] text-text-dim tracking-wider uppercase whitespace-nowrap">
               {t("swing")}: <b className="text-text font-normal">{swing}%</b>
             </span>
-            <input type="range" min="0" max="75" value={swing} onChange={(e) => onChangeSwing(+e.target.value)} className="w-20 sm:w-28 accent-accent cursor-pointer" />
+            <input type="range" aria-label={t("swing")} min="0" max="75" value={swing} onChange={(e) => onChangeSwing(+e.target.value)} className="w-20 sm:w-28 accent-accent cursor-pointer" />
           </div>
           {/* Fine-grained Step adjustments */}
           <div className="flex items-center gap-1 bg-panel px-2 py-1 rounded-lg border border-line-subtle">
@@ -1764,6 +1764,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
             {hapticOn && (
               <input
                 type="range"
+                aria-label={t("toolbar_haptic_title")}
                 min="10"
                 max="100"
                 value={Math.round(hapticLevel * 100)}

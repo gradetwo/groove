@@ -487,6 +487,7 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
                 </div>
                 <input
                   type="range"
+                  aria-label={t("maker_bpm_label")}
                   min="40"
                   max="240"
                   step="1"
@@ -581,7 +582,7 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
                       <span className="text-text-sub">{t(labelKey)}</span>
                       <span className="text-accent font-bold">{val} / 10</span>
                     </div>
-                    <input type="range" min="1" max="10" step="1" value={val} onChange={(e) => updateRadarMetric(key, parseInt(e.target.value, 10))} className="w-full accent-accent cursor-pointer" />
+                    <input type="range" aria-label={t(labelKey)} min="1" max="10" step="1" value={val} onChange={(e) => updateRadarMetric(key, parseInt(e.target.value, 10))} className="w-full accent-accent cursor-pointer" />
                   </div>
                 );
               })}

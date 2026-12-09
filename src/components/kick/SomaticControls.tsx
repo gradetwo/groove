@@ -235,7 +235,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
           {/* Base Pitch Slider */}
           <div className="flex-1 flex items-center gap-2">
             <span className="text-[10px] text-text-dim w-10">PITCH:</span>
-            <input type="range" min={32} max={65} value={params.basePitch} onChange={(e) => onParamsChange({ basePitch: parseInt(e.target.value, 10) })} className="flex-1 accent-[#f5b73d] h-1" />
+            <input type="range" aria-label="Base Pitch (Hz)" min={32} max={65} value={params.basePitch} onChange={(e) => onParamsChange({ basePitch: parseInt(e.target.value, 10) })} className="flex-1 accent-[#f5b73d] h-1" />
             <span className="text-[10px] text-[#f5b73d] font-bold w-12 text-right">{params.basePitch} Hz </span>
           </div>
 
@@ -279,7 +279,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
           {/* Hit Skin Slider */}
           <div className="flex-1 flex items-center gap-2">
             <span className="text-[10px] text-text-dim w-10">BODY:</span>
-            <input type="range" min={0} max={1} step={0.02} value={params.hitSkin} onChange={(e) => onParamsChange({ hitSkin: parseFloat(e.target.value) })} className="flex-1 accent-white h-1" />
+            <input type="range" aria-label="Body / Hit Skin" min={0} max={1} step={0.02} value={params.hitSkin} onChange={(e) => onParamsChange({ hitSkin: parseFloat(e.target.value) })} className="flex-1 accent-white h-1" />
             <span className="text-[10px] text-white font-bold w-12 text-right">{Math.round(params.hitSkin * 100)}% </span>
           </div>
 
@@ -323,7 +323,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
           {/* Click Amount Slider */}
           <div className="flex-1 flex items-center gap-2">
             <span className="text-[10px] text-text-dim w-10">SPIKE:</span>
-            <input type="range" min={0} max={1} step={0.02} value={params.clickAmount} onChange={(e) => onParamsChange({ clickAmount: parseFloat(e.target.value) })} className="flex-1 accent-[#f5b73d] h-1" />
+            <input type="range" aria-label="Click Spike" min={0} max={1} step={0.02} value={params.clickAmount} onChange={(e) => onParamsChange({ clickAmount: parseFloat(e.target.value) })} className="flex-1 accent-[#f5b73d] h-1" />
             <span className="text-[10px] text-[#f5b73d] font-bold w-12 text-right">{Math.round(params.clickAmount * 100)}% </span>
           </div>
 
@@ -370,7 +370,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
               <span className="font-semibold text-text">{t("somatic_softness")}</span>
               <span className="text-[#f5b73d] font-bold">{Math.round(params.softness * 100)}%</span>
             </div>
-            <input type="range" min={0} max={1} step={0.01} value={params.softness} onChange={(e) => onParamsChange({ softness: parseFloat(e.target.value) })} className="accent-[#f5b73d] h-1" />
+            <input type="range" aria-label={t("somatic_softness")} min={0} max={1} step={0.01} value={params.softness} onChange={(e) => onParamsChange({ softness: parseFloat(e.target.value) })} className="accent-[#f5b73d] h-1" />
             <span className="text-[8px] text-text-dim">{t("somatic_softness_desc")}</span>
           </div>
 
@@ -380,7 +380,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
               <span className="font-semibold text-text">{t("somatic_grit")}</span>
               <span className="text-red-400 font-bold">{Math.round(params.grit * 100)}%</span>
             </div>
-            <input type="range" min={0} max={1} step={0.01} value={params.grit} onChange={(e) => onParamsChange({ grit: parseFloat(e.target.value) })} className="accent-red-400 h-1" />
+            <input type="range" aria-label={t("somatic_grit")} min={0} max={1} step={0.01} value={params.grit} onChange={(e) => onParamsChange({ grit: parseFloat(e.target.value) })} className="accent-red-400 h-1" />
             <span className="text-[8px] text-text-dim">{t("somatic_grit_desc")}</span>
           </div>
 
@@ -390,7 +390,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
               <span className="font-semibold text-text">{t("somatic_boom_to_where")}</span>
               <span className="text-[#f5b73d] font-bold">{Math.round(params.boomToWhere * 100)}%</span>
             </div>
-            <input type="range" min={0} max={1} step={0.01} value={params.boomToWhere} onChange={(e) => onParamsChange({ boomToWhere: parseFloat(e.target.value) })} className="accent-[#f5b73d] h-1" />
+            <input type="range" aria-label={t("somatic_boom_to_where")} min={0} max={1} step={0.01} value={params.boomToWhere} onChange={(e) => onParamsChange({ boomToWhere: parseFloat(e.target.value) })} className="accent-[#f5b73d] h-1" />
             <span className="text-[8px] text-text-dim">{t("somatic_boom_to_where_desc")}</span>
           </div>
 
@@ -400,7 +400,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
               <span className="font-semibold text-text">{t("somatic_tame_highs")}</span>
               <span className="text-blue-400 font-bold">{Math.round(params.tameHighs * 100)}%</span>
             </div>
-            <input type="range" min={0} max={1} step={0.01} value={params.tameHighs} onChange={(e) => onParamsChange({ tameHighs: parseFloat(e.target.value) })} className="accent-blue-400 h-1" />
+            <input type="range" aria-label={t("somatic_tame_highs")} min={0} max={1} step={0.01} value={params.tameHighs} onChange={(e) => onParamsChange({ tameHighs: parseFloat(e.target.value) })} className="accent-blue-400 h-1" />
             <span className="text-[8px] text-text-dim">{t("somatic_tame_highs_desc")}</span>
           </div>
 
@@ -410,7 +410,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
               <span className="font-semibold text-text">{t("somatic_rumble")}</span>
               <span className="text-purple-400 font-bold">{Math.round(params.rumble * 100)}%</span>
             </div>
-            <input type="range" min={0} max={1} step={0.01} value={params.rumble} onChange={(e) => onParamsChange({ rumble: parseFloat(e.target.value) })} className="accent-purple-400 h-1" />
+            <input type="range" aria-label={t("somatic_rumble")} min={0} max={1} step={0.01} value={params.rumble} onChange={(e) => onParamsChange({ rumble: parseFloat(e.target.value) })} className="accent-purple-400 h-1" />
             <span className="text-[8px] text-text-dim">{t("somatic_rumble_desc")}</span>
           </div>
 
@@ -420,7 +420,7 @@ export const SomaticControls: React.FC<SomaticControlsProps> = ({
               <span className="font-semibold text-text">{t("somatic_master_level")}</span>
               <span className="text-emerald-400 font-bold">{Math.round(params.volume * 100)}%</span>
             </div>
-            <input type="range" min={0.2} max={1.5} step={0.05} value={params.volume} onChange={(e) => onParamsChange({ volume: parseFloat(e.target.value) })} className="accent-emerald-400 h-1" />
+            <input type="range" aria-label={t("somatic_master_level")} min={0.2} max={1.5} step={0.05} value={params.volume} onChange={(e) => onParamsChange({ volume: parseFloat(e.target.value) })} className="accent-emerald-400 h-1" />
             <span className="text-[8px] text-text-dim">{t("somatic_master_level_desc")}</span>
           </div>
         </div>

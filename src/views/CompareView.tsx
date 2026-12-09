@@ -1484,7 +1484,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                               <span className="text-text-dim ml-1.5">· {track.artist}</span>
                             </div>
                             {track.link ? (
-                              <a href={track.link} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline flex items-center space-x-1 flex-shrink-0 font-bold">
+                              <a href={track.link} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline flex items-center space-x-1 flex-shrink-0 font-bold">
                                 <span>{t("listen_link")}</span>
                                 <ExternalLink className="w-3 h-3" />
                               </a>
