@@ -2,7 +2,8 @@ import React, { useState, useMemo, useEffect } from "react";
 import { X, Check, Volume2, Lock, Unlock, Sparkles } from "lucide-react";
 import { Modal } from "../../ui";
 import { useLanguage } from "../../i18n/LanguageContext";
-import { SCALES, NOTE_NAMES, NoteName, parseScaleString, isNoteInScale, getScaleDegree, quantizePitchToScale, quantizeTrackPitches } from "../../utils/scaleTheory";
+import { SCALES, NOTE_NAMES, NoteName, parseScaleString, isNoteInScale, getScaleDegree, quantizePitchToScale, quantizeTrackPitches, midiToNoteName } from "../../utils/scaleTheory";
+export { midiToNoteName };
 export interface PitchPickerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -17,12 +18,6 @@ export interface PitchPickerModalProps {
   trackPitches?: (number | null)[];
   onQuantizeTrack?: (quantizedPitches: (number | null)[]) => void;
   onScaleChange?: (scaleString: string) => void;
-}
-export function midiToNoteName(midi: number): string {
-  if (!midi || midi <= 0) return "--";
-  const noteIdx = midi % 12;
-  const octave = Math.floor(midi / 12) - 1;
-  return `${NOTE_NAMES[noteIdx]}${octave}`;
 }
 export const PitchPickerModal: React.FC<PitchPickerModalProps> = ({
   isOpen,

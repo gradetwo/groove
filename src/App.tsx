@@ -1,5 +1,4 @@
-import { captureWithBrowser } from "./audio/captureBrowser";
-import { createOpfsRecordingStore } from "./audio/opfsRecordingStore";
+
 import type { MobileModule } from "./mobile/mobileModules";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { LanguageProvider, useLanguage } from "./i18n/LanguageContext";
@@ -11,11 +10,11 @@ import { Genre, SequencerPattern } from "./types/genre";
 import { GENRE_INDEX_MAP } from "./data/index/genresIndex";
 import "./app/installCustomGenreResolver";
 import { loadGenre } from "./data/index/loader";
-import { AudioEngine } from "./audio/AudioEngine";
+import type { AudioEngine } from "./audio/AudioEngine";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AudioStartGate } from "./components/AudioStartGate";
-import { ChordDefinition } from "./utils/chordTheory";
-import { BakedArpeggioResult } from "./utils/arpeggiatorTheory";
+import type { ChordDefinition } from "./utils/chordTheory";
+import type { BakedArpeggioResult } from "./utils/arpeggiatorTheory";
 import type { ShortcutScope } from "./components/ShortcutsModal";
 import type { HelpCategory } from "./components/help/HelpCenterModal";
 import { shouldAutoLaunchTour } from "./components/help/onboardingAutoLaunch";
@@ -305,6 +304,10 @@ const MainApp: React.FC = () => {
                   capture={async () => {
                     const root = await navigator.storage?.getDirectory?.();
                     if (!root) return { ok: false, refusal: "unsupported", summary: "This browser cannot store recordings" };
+                    const [{ captureWithBrowser }, { createOpfsRecordingStore }] = await Promise.all([
+                      import("./audio/captureBrowser"),
+                      import("./audio/opfsRecordingStore"),
+                    ]);
                     return captureWithBrowser(createOpfsRecordingStore(root as never), { source: "audio" });
                   }}
                 onOpenHelp={() => setHelpOpen(true)}

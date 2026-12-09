@@ -22,7 +22,7 @@ export const GuitarFretboardVisualizer: React.FC<GuitarFretboardVisualizerProps>
   };
   return (
     <div className="w-full bg-[#0e1117] rounded-xl p-3 border border-line shadow-inner select-none overflow-x-auto overscroll-contain-all">
-      <div className="flex items-center justify-between mb-2 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
         <div className="flex items-center gap-2 text-xs text-text-sub">
           <span className="w-2 h-2 rounded-full bg-[#e5a93c] shadow-[0_0_6px_#e5a93c]" />
           <span className="font-semibold text-[#eae6dc]">{t("guitar_fretboard_title")}</span>

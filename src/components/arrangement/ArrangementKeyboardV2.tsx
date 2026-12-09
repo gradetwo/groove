@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BLACK_KEYS, WHITE_KEYS } from "../sequencer/musicalTypingKeys";
-import { midiToNoteName } from "../sequencer/PitchPickerModal";
+import { midiToNoteName } from "../../utils/scaleTheory";
 import { useLanguage } from "../../i18n/LanguageContext";
 export interface ArrangementKeyboardV2Props {
   baseMidi?: number;

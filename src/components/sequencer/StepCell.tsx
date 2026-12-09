@@ -1,5 +1,5 @@
 import React, { memo } from "react";
-import { midiToNoteName } from "./PitchPickerModal";
+import { midiToNoteName } from "../../utils/scaleTheory";
 import { CHORD_BASE_GATE } from "../../audio/chordVoicing";
 export interface StepCellProps {
   trackIdx: number;

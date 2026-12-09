@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Keyboard, X, Volume2, Music, Layers, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { type SequencerPattern } from "../../types/genre";
-import { midiToNoteName } from "./PitchPickerModal";
+import { midiToNoteName } from "../../utils/scaleTheory";
 import { BLACK_KEYS, WHITE_KEYS } from "./musicalTypingKeys";
 import { chordVoicingForStep } from "../../audio/chordVoicing";
 export interface MusicalTypingModalProps {
