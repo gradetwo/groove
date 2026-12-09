@@ -830,7 +830,7 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
       {/* Floating Singleton Tooltip Popover (P2-12: Uncropped by overflow-y-hidden) */}
       {hoveredTooltip && (
         <div
-          className="fixed z-50 w-72 p-3 rounded-2xl bg-[#12141c]/95 backdrop-blur-xl border border-white/20 shadow-[0_12px_32px_rgba(0,0,0,0.85)] pointer-events-none text-left animate-in fade-in zoom-in-95 duration-150"
+          className="fixed z-50 w-72 max-w-[calc(100vw-2rem)] p-3 rounded-2xl bg-[#12141c]/95 backdrop-blur-xl border border-white/20 shadow-[0_12px_32px_rgba(0,0,0,0.85)] pointer-events-none text-left animate-in fade-in zoom-in-95 duration-150"
           style={{
             left: `${Math.max(16, Math.min(window.innerWidth - 304, hoveredTooltip.rect.left + hoveredTooltip.rect.width / 2 - 144))}px`,
             ...(hoveredTooltip.rect.top >= 220

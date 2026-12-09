@@ -175,7 +175,7 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
           data-toolbar-id="meter" data-toolbar-tier="2"
           value={timeSignature}
           onChange={(e) => onChangeTimeSignature(e.target.value)}
-          className="bg-transparent text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
+          className="bg-[rgb(var(--d-panel))] text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
           aria-label={t("toolbar_meter_aria")}
         >
           <option value="4/4" className="bg-panel text-text">4/4 {t("toolbar_meter_44")}</option>
@@ -197,7 +197,7 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
           data-toolbar-id="grid" data-toolbar-tier="2"
           value={resolution}
           onChange={(e) => onChangeResolution(e.target.value as "1/8" | "1/16" | "1/32")}
-          className="bg-transparent text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
+          className="bg-[rgb(var(--d-panel))] text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
           aria-label={t("toolbar_grid_aria")}
         >
           <option value="1/16" className="bg-panel text-text">1/16 {t("toolbar_grid_116")}</option>
@@ -212,7 +212,7 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
           data-toolbar-id="length" data-toolbar-tier="2"
           value={stepCount}
           onChange={(e) => onChangeStepCount(Number(e.target.value))}
-          className="bg-transparent text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
+          className="bg-[rgb(var(--d-panel))] text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
           aria-label={t("toolbar_length_aria")}
         >
           <option value={16} className="bg-panel text-text">16 {t("toolbar_steps_1_bar")}</option>
@@ -245,7 +245,7 @@ const MeterControls = memo<MeterControlsProps>(function MeterControls({
           data-toolbar-id="tool-mode" data-toolbar-tier="2"
           value={mobileEditMode}
           onChange={(e) => onChangeMobileEditMode(e.target.value as MobileEditMode)}
-          className="bg-transparent text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
+          className="bg-[rgb(var(--d-panel))] text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
           aria-label={t("toolbar_tool_aria")}
         >
           <option value="step" className="bg-panel text-text">● {t("toolbar_tool_step")}</option>
@@ -449,7 +449,7 @@ const ExportMenu = memo<ExportMenuProps>(function ExportMenu({
         <ChevronDown className={`w-3 h-3 transition-transform ${exportOpen ? "rotate-180" : ""}`} />
       </button>
       {exportOpen && (
-        <div className="absolute right-0 top-full mt-1.5 w-52 py-1 bg-[#0f1118] border border-line-strong rounded-xl shadow-[0_16px_36px_rgba(0,0,0,0.9)] z-50 text-xs font-['JetBrains_Mono'] divide-y divide-line/40">
+        <div className="absolute right-0 top-full mt-1.5 w-52 max-w-[calc(100vw-2rem)] py-1 bg-[#0f1118] border border-line-strong rounded-xl shadow-[0_16px_36px_rgba(0,0,0,0.9)] z-50 text-xs font-['JetBrains_Mono'] divide-y divide-line/40">
           <div className="p-1 space-y-0.5">
             <button
               onClick={() => {
@@ -856,7 +856,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   data-toolbar-id="drum-kit" data-toolbar-tier="2"
                   value={drumKit}
                   onChange={(e) => onChangeDrumKit(e.target.value as DrumKitType)}
-                  className="bg-transparent text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
+                  className="bg-[rgb(var(--d-panel))] text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
                   aria-label={t("toolbar_drum_kit_aria")}
                 >
                   <optgroup label={t("toolbar_drum_kit_hardware_group")}>
@@ -976,7 +976,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
               {isMoreMenuOpen && (
                 <div
                   data-testid="toolbar-more-menu"
-                  className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 w-72 p-2.5 bg-[#0f1118] border border-line-strong rounded-xl shadow-[0_16px_36px_rgba(0,0,0,0.95)] z-50 text-xs font-['JetBrains_Mono'] flex flex-col gap-2.5 max-h-[80vh] overflow-y-auto"
+                  className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 w-72 max-w-[calc(100vw-2rem)] p-2.5 bg-[#0f1118] border border-line-strong rounded-xl shadow-[0_16px_36px_rgba(0,0,0,0.95)] z-50 text-xs font-['JetBrains_Mono'] flex flex-col gap-2.5 max-h-[80vh] overflow-y-auto"
                 >
                   {/* Section 1: 编辑操作 */}
                   <div className="flex flex-col gap-1 pb-2 border-b border-line/40">
@@ -1185,7 +1185,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   data-toolbar-id="quick-tools" data-toolbar-tier="3"
                   value=""
                   onChange={(e) => onQuickAction(e.target.value as any)}
-                  className="bg-transparent text-text-sub hover:text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
+                  className="bg-[rgb(var(--d-panel))] text-text-sub hover:text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
                   aria-label={t("toolbar_quick_actions_aria")}
                 >
                   <option value="" disabled className="bg-panel text-text-sub"> ⚡ {t("toolbar_quick_tools_placeholder")}</option>
@@ -1217,7 +1217,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                     data-toolbar-id="bar-nav" data-toolbar-tier="1"
                     value={viewedBar}
                     onChange={(e) => onSelectBar(Number(e.target.value))}
-                    className="bg-transparent text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
+                    className="bg-[rgb(var(--d-panel))] text-text font-['JetBrains_Mono'] text-xs font-semibold focus:outline-none cursor-pointer"
                     aria-label={t("toolbar_bar_aria")}
                   >
                     {Array.from({ length: barCount }, (_, bIdx) => {
@@ -1545,7 +1545,7 @@ export const Toolbar = memo<ToolbarProps>(function Toolbar({
                   onChange={(e) =>
                     onChangeEffectsRack({ filterType: e.target.value as BiquadFilterType })
                   }
-                  className="bg-transparent text-text font-['JetBrains_Mono'] text-[10px] focus:outline-none cursor-pointer"
+                  className="bg-[rgb(var(--d-panel))] text-text font-['JetBrains_Mono'] text-[10px] focus:outline-none cursor-pointer"
                   aria-label={t("toolbar_fx_filter_type")}
                   title={t("toolbar_fx_filter_type")}
                   data-fx-param="filterType"

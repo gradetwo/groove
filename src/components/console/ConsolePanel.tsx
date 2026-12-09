@@ -168,6 +168,10 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
     let lastNow = 0;
     const frame = (now: number) => {
       if (stopped) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        rafId = 0;
+        return;
+      }
       if (now - lastNow < 26) {
         rafId = requestAnimationFrame(frame);
         return;
@@ -220,9 +224,22 @@ export const ConsolePanel: React.FC<ConsolePanelProps> = ({
         rafId = requestAnimationFrame(frame);
       }
     };
+    const handleVisibility = () => {
+      if (stopped) return;
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (isPlayingRef.current && !rafId) {
+        rafId = requestAnimationFrame(frame);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     rafId = requestAnimationFrame(frame);
     return () => {
       stopped = true;
+      document.removeEventListener("visibilitychange", handleVisibility);
       cancelAnimationFrame(rafId);
     };
   }, [engine, channelMeterRefs, isPlaying]);

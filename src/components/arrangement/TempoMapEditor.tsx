@@ -38,7 +38,7 @@ export const TempoMapEditor: React.FC<TempoMapEditorProps> = ({ points, fallback
           <span data-testid="arrangement-tempo-map-count" className="text-accent">{points.length}</span>
         )}
       </summary>
-      <div className="absolute right-0 z-20 mt-1 flex w-64 flex-col gap-1 rounded border border-[rgb(var(--d-line))] bg-panel p-2 shadow-lg">
+      <div className="absolute right-0 z-50 mt-1 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded border border-[rgb(var(--d-line))] bg-panel p-2 shadow-lg">
         {points.length === 0 ? (
           <p className="text-[10px] text-text-dim" data-testid="tempo-map-empty">{t("arrangement_tempo_map_empty")}</p>
         ) : (

@@ -41,7 +41,7 @@ export function useCanvasPalette(
     const skinObserver =
       typeof MutationObserver === "undefined" ? null : new MutationObserver(resolve);
     skinObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
-    window.addEventListener("resize", resolve);
+    window.addEventListener("resize", resolve, { passive: true });
     return () => {
       skinObserver?.disconnect();
       window.removeEventListener("resize", resolve);

@@ -45,14 +45,19 @@ export function InstrumentBrowserV2({
       const maxHeight = Math.max(minimumPanel, Math.min(560, window.innerHeight - top - 8));
       setAnchor({ left, top, width, maxHeight });
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onOpenChange(false);
+    };
     place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place, { passive: true });
+    window.addEventListener("scroll", place, { capture: true, passive: true });
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, onOpenChange]);
   return (
     <div
       data-testid={`instrument-slot-${trackId}${suffix}`}

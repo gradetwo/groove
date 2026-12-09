@@ -75,6 +75,10 @@ export const LissajousPhaseScope: React.FC<LissajousPhaseScopeProps> = ({
     let lastRender = 0;
     const render = (now: number) => {
       if (!active) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        animFrameRef.current = null;
+        return;
+      }
       if (!isPlaying) {
         drawIdleSpot();
         return;
@@ -197,9 +201,22 @@ export const LissajousPhaseScope: React.FC<LissajousPhaseScopeProps> = ({
         setBalance(currentBal);
       }
     };
+    const handleVisibility = () => {
+      if (!active) return;
+      if (document.hidden) {
+        if (animFrameRef.current) {
+          cancelAnimationFrame(animFrameRef.current);
+          animFrameRef.current = null;
+        }
+      } else if (isPlaying && !animFrameRef.current) {
+        animFrameRef.current = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     render(performance.now());
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
   }, [analyserL, analyserR, isPlaying, theme]);
@@ -284,9 +301,9 @@ export const LissajousPhaseScope: React.FC<LissajousPhaseScopeProps> = ({
             )}
           </div>
           <div className="flex justify-between text-[8px] font-['JetBrains_Mono'] text-text-dim px-0.5">
-            <span className="text-red-400/80">-1 (反相)</span>
+            <span className="text-red-400/80">{isZh ? "-1 (反相)" : "-1 (Anti-Phase)"}</span>
             <span>0</span>
-            <span className="text-accent">+1 (单声道)</span>
+            <span className="text-accent">{isZh ? "+1 (单声道)" : "+1 (Mono)"}</span>
           </div>
         </div>
         {/* Stereo Width & Balance Readout */}

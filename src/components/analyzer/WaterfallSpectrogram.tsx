@@ -170,8 +170,13 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
   }, [updateCanvasSize]);
   useEffect(() => {
     let active = true;
+    let lastBandUpdate = 0;
     const render = () => {
       if (!active) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        animFrameRef.current = null;
+        return;
+      }
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
@@ -376,8 +381,12 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
         }
       }
       if (nextBands) {
-        bandEnergiesRef.current = nextBands;
-        setBandEnergies(nextBands);
+        const nowTs = performance.now();
+        if (nowTs - lastBandUpdate >= 100) {
+          lastBandUpdate = nowTs;
+          bandEnergiesRef.current = nextBands;
+          setBandEnergies(nextBands);
+        }
       }
       ctx.strokeStyle = "rgba(245, 183, 61, 0.35)";
       ctx.lineWidth = 1;
@@ -390,9 +399,22 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
         animFrameRef.current = requestAnimationFrame(render);
       }
     };
+    const handleVisibility = () => {
+      if (!active) return;
+      if (document.hidden) {
+        if (animFrameRef.current) {
+          cancelAnimationFrame(animFrameRef.current);
+          animFrameRef.current = null;
+        }
+      } else if (isPlaying && !isFrozen && !animFrameRef.current) {
+        animFrameRef.current = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     render();
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
   }, [analyser, isPlaying, theme, isFrozen, showPeaks]);
@@ -410,7 +432,11 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
     const bin = Math.min(binCount - 1, Math.max(0, Math.round((freq / (sampleRate / 2)) * binCount)));
     let db = -90;
     if (analyser) {
-      const data = new Uint8Array(binCount);
+      let data = freqDataRef.current;
+      if (!data || data.length !== binCount) {
+        data = new Uint8Array(binCount);
+        freqDataRef.current = data;
+      }
       analyser.getByteFrequencyData(data);
       const val = data[bin] || 0;
       db = Math.round(((val / 255) * 90 - 90) * 10) / 10;

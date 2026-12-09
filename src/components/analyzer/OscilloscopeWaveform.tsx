@@ -52,6 +52,10 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
     let lastRender = 0;
     const render = (now: number) => {
       if (!active) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        animFrameRef.current = null;
+        return;
+      }
       if (analyserL && analyserR && isPlaying) {
         animFrameRef.current = requestAnimationFrame(render);
       }
@@ -159,9 +163,22 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
       }
       ctx.restore();
     };
+    const handleVisibility = () => {
+      if (!active) return;
+      if (document.hidden) {
+        if (animFrameRef.current) {
+          cancelAnimationFrame(animFrameRef.current);
+          animFrameRef.current = null;
+        }
+      } else if (analyserL && analyserR && isPlaying && !animFrameRef.current) {
+        animFrameRef.current = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     render(performance.now());
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
   }, [analyserL, analyserR, isPlaying, timebaseZoom, triggerLocked, theme]);

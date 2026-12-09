@@ -33,6 +33,11 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
     const binCount = analyser ? analyser.frequencyBinCount : 512;
     const freqData = new Uint8Array(binCount);
     const draw = (now: number) => {
+      if (typeof document !== "undefined" && document.hidden) {
+        running = false;
+        animationFrameId = null;
+        return;
+      }
       if (now - lastFrame < 33) {
         animationFrameId = requestAnimationFrame(draw);
         return;
@@ -157,10 +162,23 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
       lastFrame = 0;
       animationFrameId = requestAnimationFrame(draw);
     };
+    const handleVisibility = () => {
+      if (document.hidden) {
+        running = false;
+        if (animationFrameId !== null) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+      } else {
+        kickStart();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     kickStartRef.current = kickStart;
     kickStart();
     return () => {
       running = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
       if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
       kickStartRef.current = null;
     };

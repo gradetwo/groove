@@ -99,7 +99,7 @@ export const PianoRollV2 = memo(function PianoRollV2({ notes, onAddNote, onRemov
     };
     measure();
     element?.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
+    window.addEventListener("resize", measure, { passive: true });
     return () => {
       element?.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);

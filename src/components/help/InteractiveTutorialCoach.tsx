@@ -69,12 +69,20 @@ export const InteractiveTutorialCoach: React.FC<InteractiveTutorialCoachProps> =
         return;
       }
       const rect = el.getBoundingClientRect();
-      setAnchorRect({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+      setAnchorRect((prev) =>
+        prev &&
+        prev.top === rect.top &&
+        prev.left === rect.left &&
+        prev.width === rect.width &&
+        prev.height === rect.height
+          ? prev
+          : { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+      );
     };
     measure();
     const frames = [requestAnimationFrame(measure), requestAnimationFrame(() => requestAnimationFrame(measure))];
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
+    window.addEventListener("resize", measure, { passive: true });
+    window.addEventListener("scroll", measure, { capture: true, passive: true });
     return () => {
       for (const frame of frames) cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);

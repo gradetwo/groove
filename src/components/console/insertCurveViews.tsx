@@ -168,19 +168,49 @@ export const CompressorCurveView: React.FC<CompressorCurveViewProps> = ({
   const { t } = useLanguage();
   const [gainReductionDb, setGainReductionDb] = useState(0);
   useEffect(() => {
-    if (!getGainReductionDb) return;
+    if (!getGainReductionDb || !isPlaying) {
+      setGainReductionDb(0);
+      return;
+    }
     let frame = 0;
     let last = 0;
+    let lastVal = Number.NaN;
+    let stopped = false;
     const tick = (now: number) => {
+      if (stopped) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        frame = 0;
+        return;
+      }
       if (now - last > 50) {
         last = now;
-        setGainReductionDb(getGainReductionDb());
+        const next = getGainReductionDb();
+        if (Number.isNaN(lastVal) || Math.abs(next - lastVal) >= 0.05) {
+          lastVal = next;
+          setGainReductionDb(next);
+        }
       }
       frame = requestAnimationFrame(tick);
     };
+    const handleVisibility = () => {
+      if (stopped) return;
+      if (document.hidden) {
+        if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      } else if (!frame) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [getGainReductionDb]);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", handleVisibility);
+      cancelAnimationFrame(frame);
+    };
+  }, [getGainReductionDb, isPlaying]);
   const W = 240;
   const H = 132;
   const PAD = 6;

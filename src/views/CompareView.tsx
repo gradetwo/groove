@@ -110,6 +110,28 @@ export const CompareView: React.FC<CompareViewProps> = ({
     }
   }, [initialGenres]);
   const [addDropdownOpen, setAddDropdownOpen] = useState(false);
+  const [addGenreQuery, setAddGenreQuery] = useState("");
+  const addDropdownRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!addDropdownOpen) {
+      setAddGenreQuery("");
+      return;
+    }
+    const handlePointerDown = (e: MouseEvent) => {
+      if (addDropdownRef.current && !addDropdownRef.current.contains(e.target as Node)) {
+        setAddDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAddDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [addDropdownOpen]);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [playingMode, setPlayingMode] = useState<"drums" | "full">("full");
   const [clipGenreId, setClipGenreId] = useState<string | null>(null);
@@ -580,26 +602,57 @@ export const CompareView: React.FC<CompareViewProps> = ({
             )}
             {/* Add genre dropdown */}
             {genres.length < 4 && (
-              <div className="relative">
+              <div ref={addDropdownRef} className="relative">
                 <button
                   onClick={() => setAddDropdownOpen(!addDropdownOpen)}
+                  aria-expanded={addDropdownOpen}
                   className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-[#1c1e24] hover:bg-[#252830] border border-[#2b2e38] text-text font-bold text-sm transition-colors shadow-sm"
                 >
                   <Plus className="w-4 h-4 text-accent shrink-0" />
                   <span className="truncate max-w-[120px] whitespace-nowrap">{t("compare_add")}</span>
                   <span className="ml-1 text-xs text-text-sub font-mono shrink-0">({genres.length}/4)</span>
                 </button>
-                {addDropdownOpen && (
-                  <div className="absolute right-0 top-12 z-40 w-72 bg-panel border border-[#2b2e38] rounded-2xl shadow-2xl p-2 max-h-72 overflow-y-auto space-y-1 animate-slide-up">
-                    <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-text-dim">{t("compare_select_genre")}</div>
-                    {ALL_GENRES.filter((g) => !genres.some((sel) => sel.id === g.id)).map((g) => (
-                      <button key={g.id} onClick={() => handleAddGenre(g)} className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#1a1b20] text-sm text-text hover:text-accent flex items-center justify-between transition-colors">
-                        <span className="font-semibold truncate">{g.name}</span>
-                        <span className="text-xs text-text-sub ml-2 px-1.5 py-0.5 rounded bg-panel2">{g.category}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {addDropdownOpen && (() => {
+                  const q = addGenreQuery.trim().toLowerCase();
+                  const candidates = ALL_GENRES.filter((g) => {
+                    if (genres.some((sel) => sel.id === g.id)) return false;
+                    if (!q) return true;
+                    return (
+                      g.name.toLowerCase().includes(q) ||
+                      g.category.toLowerCase().includes(q) ||
+                      (g.aliases && g.aliases.some((a) => a.toLowerCase().includes(q)))
+                    );
+                  });
+                  return (
+                    <div className="absolute right-0 top-12 z-50 w-72 max-w-[calc(100vw-2rem)] bg-panel border border-[#2b2e38] rounded-2xl shadow-2xl p-2 space-y-1 animate-slide-up">
+                      <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-text-dim">{t("compare_select_genre")}</div>
+                      <div className="px-1 pb-1">
+                        <input
+                          type="search"
+                          value={addGenreQuery}
+                          onChange={(e) => setAddGenreQuery(e.target.value)}
+                          placeholder={isZh ? "搜索曲风名称或分类..." : "Filter genres..."}
+                          aria-label={isZh ? "筛选曲风" : "Filter genres"}
+                          className="w-full rounded-xl border border-line bg-panel2 px-3 py-1.5 text-xs text-text placeholder:text-text-dim focus:border-accent focus:outline-none"
+                        />
+                      </div>
+                      <div className="max-h-60 overflow-y-auto space-y-1">
+                        {candidates.length === 0 ? (
+                          <div className="px-3 py-3 text-center text-xs text-text-dim">
+                            {isZh ? "无匹配曲风" : "No matching genres"}
+                          </div>
+                        ) : (
+                          candidates.map((g) => (
+                            <button key={g.id} onClick={() => handleAddGenre(g)} className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#1a1b20] text-sm text-text hover:text-accent flex items-center justify-between transition-colors">
+                              <span className="font-semibold truncate">{g.name}</span>
+                              <span className="text-xs text-text-sub ml-2 px-1.5 py-0.5 rounded bg-panel2 shrink-0">{g.category}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

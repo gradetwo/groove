@@ -275,7 +275,7 @@ export const VerticalTimelineView: React.FC<VerticalTimelineViewProps> = ({
           {/* Category Filter */}
           <div className="flex items-center gap-2 bg-[#0c0d12] border border-white/[0.08] rounded-2xl px-3 py-1.5 shrink-0">
             <Filter className="w-3.5 h-3.5 text-text-dim" />
-            <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="bg-transparent text-xs font-semibold text-[#b9b7b0] focus:outline-none cursor-pointer">
+            <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="bg-[rgb(var(--d-panel))] text-xs font-semibold text-[#b9b7b0] focus:outline-none cursor-pointer">
               <option value="ALL" className="bg-[#12131a]">{t("timeline_all_categories_genres")}</option>
               <option value="Electronic" className="bg-[#12131a]">Electronic 电子</option>
               <option value="Hip Hop" className="bg-[#12131a]">Hip Hop 嘻哈</option>

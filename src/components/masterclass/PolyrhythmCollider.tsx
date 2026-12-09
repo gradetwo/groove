@@ -51,8 +51,20 @@ export const PolyrhythmCollider: React.FC<PolyrhythmColliderProps> = ({
     if (!isPlaying) return;
     let lastHitTimeA = -1;
     let lastHitTimeB = -1;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const scheduleTimeout = (fn: () => void, ms: number) => {
+      const id = setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+    };
     const loop = () => {
       if (!isPlaying) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        animFrameRef.current = null;
+        return;
+      }
       const now = performance.now() / 1000;
       if (startTimeRef.current === null) startTimeRef.current = now;
       const elapsed = now - startTimeRef.current;
@@ -81,12 +93,12 @@ export const PolyrhythmCollider: React.FC<PolyrhythmColliderProps> = ({
         if (isCollision) {
           engine.triggerSound("collision", undefined, Math.max(volA, volB));
           setCollisionFlash(true);
-          setTimeout(() => setCollisionFlash(false), 200);
+          scheduleTimeout(() => setCollisionFlash(false), 200);
           engine.registerPulseTimestamp(engine.getCurrentTime());
         } else {
           engine.triggerSound(soundA, undefined, volA);
         }
-        setTimeout(() => setActiveNodeA(null), 120);
+        scheduleTimeout(() => setActiveNodeA(null), 120);
       }
       const stepIndexB = Math.floor(progress * ratioB);
       if (stepIndexB !== lastHitTimeB) {
@@ -96,13 +108,28 @@ export const PolyrhythmCollider: React.FC<PolyrhythmColliderProps> = ({
         if (!isCollision) {
           engine.triggerSound(soundB, undefined, volB);
         }
-        setTimeout(() => setActiveNodeB(null), 120);
+        scheduleTimeout(() => setActiveNodeB(null), 120);
       }
       animFrameRef.current = requestAnimationFrame(loop);
     };
+    const handleVisibility = () => {
+      if (document.hidden) {
+        if (animFrameRef.current) {
+          cancelAnimationFrame(animFrameRef.current);
+          animFrameRef.current = null;
+        }
+      } else if (isPlaying && !animFrameRef.current) {
+        startTimeRef.current = null;
+        animFrameRef.current = requestAnimationFrame(loop);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     animFrameRef.current = requestAnimationFrame(loop);
     return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      for (const id of timers) clearTimeout(id);
+      timers.clear();
     };
   }, [isPlaying, cycleDuration, ratioA, ratioB, soundA, soundB, volA, volB, engine]);
   const handleTap = useCallback(() => {

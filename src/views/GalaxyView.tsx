@@ -836,7 +836,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       renderer.setSize(w, h);
       uniforms.uScale.value = (h * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(30)));
     };
-    window.addEventListener("resize", handleResize);
+    window.addEventListener("resize", handleResize, { passive: true });
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined" && containerRef.current) {
       resizeObserver = new ResizeObserver(() => {
