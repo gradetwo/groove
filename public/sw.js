@@ -1,4 +1,4 @@
-const CACHE_VERSION = "groove-v2.48.2";
+const CACHE_VERSION = "groove-v2.48.3";
 const CACHE_NAME = `groove-app-shell-${CACHE_VERSION}`;
 const PRECACHE_ASSETS = [
   "/",

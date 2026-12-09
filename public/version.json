@@ -1,27 +1,27 @@
 {
-  "version": "2.48.2",
-  "releaseDate": "2026-12-08",
+  "version": "2.48.3",
+  "releaseDate": "2026-12-09",
   "changelogCount": 10,
   "latest": {
-    "version": "2.48.2",
+    "version": "2.48.3",
     "date": "2026-12-09",
-    "category": "audio",
+    "category": "ui",
     "title": {
-      "zh": "合成器核心升级到 GS-1 v2.1.10",
-      "en": "Synth core upgraded to GS-1 v2.1.10"
+      "zh": "界面与性能修复",
+      "en": "UI and performance fixes"
     },
     "highlights": [
       {
-        "zh": "内嵌的 GS-1 合成器核心从 synth v2.1.9 升级到 v2.1.10，接口（ABI 9）不变，预置音色表已按新版重新生成核对。",
-        "en": "The embedded GS-1 synth core moves from synth v2.1.9 to v2.1.10 with the same ABI 9 interface; the factory preset table was regenerated and re-verified against the new release."
+        "zh": "修复多处界面遮挡、滚动与层级问题，移动端与皮肤显示更稳定。",
+        "en": "Fixed multiple UI occlusion, scrolling and layering issues for a more stable mobile and skin experience."
       },
       {
-        "zh": "清理了移动端砍除后遗留的失效 CI 配置，覆盖率门禁按精简后的代码基线重新校准。",
-        "en": "Dead CI configuration left by the mobile cut was removed, and the coverage gate was re-anchored to the post-compaction baseline."
+        "zh": "懒加载辅助弹窗与捕获模块，减小首屏体积并提升渲染性能。",
+        "en": "Lazy-loaded auxiliary modals and capture modules to shrink the initial bundle and improve rendering performance."
       },
       {
-        "zh": "曲风试听片段由旧版引擎渲染，已暂时下线，待用新版 GS-1 核心重新渲染后恢复。",
-        "en": "Genre preview clips were rendered by the previous engine and are temporarily offline until they are re-rendered with the new GS-1 core."
+        "zh": "补齐无障碍标签与外部链接安全属性。",
+        "en": "Completed accessibility labels and external-link safety attributes."
       }
     ],
     "truncated": false
