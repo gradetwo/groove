@@ -28,7 +28,7 @@ import {
 import { useLanguage } from "../i18n/LanguageContext";
 import { collectWebDebugArchive, downloadArchive, webDebugBundleFileName } from "../features/debug/webDebugBundle";
 import { GENRE_INDEX } from "../data/index/genresIndex";
-import { CURRENT_CLIENT_VERSION } from "./UpdatesModal";
+import { APP_VERSION as CURRENT_CLIENT_VERSION } from "../version";
 import type { NavTab } from "../app/navigation";
 export type { NavTab };
 interface HeaderProps {

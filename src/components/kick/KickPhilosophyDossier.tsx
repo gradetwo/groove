@@ -5,6 +5,7 @@ import { useLanguage } from "../../i18n/LanguageContext";
 interface KickPhilosophyDossierProps { isZh: boolean; className?: string; }
 
 export const KickPhilosophyDossier: React.FC<KickPhilosophyDossierProps> = ({
+  isZh,
   className = "",
 }) => {
   const { t } = useLanguage();
@@ -69,17 +70,17 @@ export const KickPhilosophyDossier: React.FC<KickPhilosophyDossierProps> = ({
           {openSection === 1 && (
             <div className="mt-3 text-xs leading-relaxed space-y-3 pl-6 border-l border-[#f5b73d]/40">
               <div className="p-2.5 rounded bg-black/40 border border-line/40">
-                <span className="text-[#f5b73d] font-bold">1. Sub (超低频 30–60 Hz) — 躯体与内脏 (Viscera / Gravity)</span>
+                <span className="text-[#f5b73d] font-bold">{isZh ? "1. Sub (超低频 30–60 Hz) — 躯体与内脏 (Viscera / Gravity)" : "1. Sub (30–60 Hz) — Viscera & Gravity"}</span>
                 <p className="mt-1">{t("kick_dossier_ch1_sub_body")}</p>
               </div>
 
               <div className="p-2.5 rounded bg-black/40 border border-line/40">
-                <span className="text-white font-bold">2. Thump (击打感 100–200 Hz) — 肌肉与质量 (Muscular / Impact)</span>
+                <span className="text-white font-bold">{isZh ? "2. Thump (击打感 100–200 Hz) — 肌肉与质量 (Muscular / Impact)" : "2. Thump (100–200 Hz) — Muscular Impact"}</span>
                 <p className="mt-1">{t("kick_dossier_ch1_thump_body")}</p>
               </div>
 
               <div className="p-2.5 rounded bg-black/40 border border-line/40">
-                <span className="text-[#f5b73d] font-bold">3. Click (高频瞬态 1–2.5 kHz) — 神经元与锁相 (Neural / PLV)</span>
+                <span className="text-[#f5b73d] font-bold">{isZh ? "3. Click (高频瞬态 1–2.5 kHz) — 神经元与锁相 (Neural / PLV)" : "3. Click (1–2.5 kHz) — Neural Transient & Phase Lock"}</span>
                 <p className="mt-1">{t("kick_dossier_ch1_click_body")}</p>
               </div>
             </div>

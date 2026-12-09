@@ -6,7 +6,7 @@ import { LanguageProvider, useLanguage } from "./i18n/LanguageContext";
 import { useReducedMotion } from "./hooks/useReducedMotion";
 import { Header, NavTab } from "./components/Header";
 import { useGs1Setting } from "./features/sequencer/useGs1Setting";
-import { GlobalSearch } from "./components/GlobalSearch";
+import { APP_VERSION } from "./version";
 import { Genre, SequencerPattern } from "./types/genre";
 import { GENRE_INDEX_MAP } from "./data/index/genresIndex";
 import "./app/installCustomGenreResolver";
@@ -16,12 +16,10 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AudioStartGate } from "./components/AudioStartGate";
 import { ChordDefinition } from "./utils/chordTheory";
 import { BakedArpeggioResult } from "./utils/arpeggiatorTheory";
-import { UpdatesModal, CURRENT_CLIENT_VERSION } from "./components/UpdatesModal";
-import { ShortcutsModal, type ShortcutScope } from "./components/ShortcutsModal";
+import type { ShortcutScope } from "./components/ShortcutsModal";
 import type { HelpCategory } from "./components/help/HelpCenterModal";
-import { NewUserOnboardingModal, ONBOARDING_COMPLETED_KEY } from "./components/help/NewUserOnboardingModal";
 import { shouldAutoLaunchTour } from "./components/help/onboardingAutoLaunch";
-import { InteractiveTutorialCoach } from "./components/help/InteractiveTutorialCoach";
+const ONBOARDING_COMPLETED_KEY = "groove_onboarding_completed";
 import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { ToastContainer, Skeleton, AriaLiveRegion, announcer } from "./ui";
 import { RouterProvider, useRouter } from "./app/router";
@@ -44,6 +42,11 @@ const AnalyzerView = React.lazy(() => import("./views/AnalyzerView").then((m) =>
 const CustomGenreMakerView = React.lazy(() => import("./views/CustomGenreMakerView").then((m) => ({ default: m.CustomGenreMakerView })));
 const HardwareConsoleView = React.lazy(() => import("./views/HardwareConsoleView").then((m) => ({ default: m.HardwareConsoleView })));
 const HelpCenterModal = React.lazy(() => import("./components/help/HelpCenterModal").then((m) => ({ default: m.HelpCenterModal })));
+const GlobalSearch = React.lazy(() => import("./components/GlobalSearch").then((m) => ({ default: m.GlobalSearch })));
+const UpdatesModal = React.lazy(() => import("./components/UpdatesModal").then((m) => ({ default: m.UpdatesModal })));
+const ShortcutsModal = React.lazy(() => import("./components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })));
+const NewUserOnboardingModal = React.lazy(() => import("./components/help/NewUserOnboardingModal").then((m) => ({ default: m.NewUserOnboardingModal })));
+const InteractiveTutorialCoach = React.lazy(() => import("./components/help/InteractiveTutorialCoach").then((m) => ({ default: m.InteractiveTutorialCoach })));
 const MobileApp = React.lazy(() => import("./mobile/MobileApp").then((m) => ({ default: m.MobileApp })));
 const MainApp: React.FC = () => {
   const { t, isZh } = useLanguage();
@@ -190,11 +193,15 @@ const MainApp: React.FC = () => {
   };
   if (enteringPhoneShell) return null;
   const modals = (
-    <>
+    <React.Suspense fallback={null}>
       {/* Global Search Dialog */}
-      <GlobalSearch isOpen={searchOpen} onClose={() => setSearchOpen(false)} onSelectGenre={handleSelectGenre} />
+      {searchOpen && (
+        <GlobalSearch isOpen={searchOpen} onClose={() => setSearchOpen(false)} onSelectGenre={handleSelectGenre} />
+      )}
       {/* In-App Check Updates & Changelog Modal */}
-      <UpdatesModal isOpen={updatesOpen} onClose={() => setUpdatesOpen(false)} />
+      {updatesOpen && (
+        <UpdatesModal isOpen={updatesOpen} onClose={() => setUpdatesOpen(false)} />
+      )}
       {/**
         * ⚠️ **These two were deleted by my own dedup edit.** The repeat-code criterion was right that I had copied the
         * panels, but my regex cleanup removed `SettingsModal` and `HelpCenterModal` from the render tree entirely — which
@@ -233,7 +240,7 @@ const MainApp: React.FC = () => {
         }}
       />
       )}
-    </>
+    </React.Suspense>
   );
   if (route.mobileShell) {
     return (
@@ -466,7 +473,7 @@ const MainApp: React.FC = () => {
           <div className="flex items-center gap-3 text-text-dim">
             <button onClick={() => setUpdatesOpen(true)} className="hover:text-accent transition-colors flex items-center gap-1.5 font-mono text-[11px]" title={t("footer_check_updates")}>
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-              <span>v{CURRENT_CLIENT_VERSION}</span>
+              <span>v{APP_VERSION}</span>
               <span className="ml-1">{t("footer_updates_btn")}</span>
             </button>
             <span>•</span>
@@ -474,47 +481,53 @@ const MainApp: React.FC = () => {
           </div>
         </div>
       </footer>
-      {/* Keyboard Shortcuts Guide Modal (P2-20) */}
-      <ShortcutsModal
-        isOpen={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-        scope={shortcutScope}
-        onOpenHelp={() => {
-          setShortcutsOpen(false);
-          handleOpenHelp("shortcuts");
-        }}
-      />
-      {/* Interactive Hands-on Tutorial Coach Dock */}
-      {activeTutorial && (
-        <InteractiveTutorialCoach
-          courseId={activeTutorial.courseId}
-          stepIndex={activeTutorial.stepIndex}
-          onStepChange={(newStep) =>
-            setActiveTutorial((prev) => (prev ? { ...prev, stepIndex: newStep } : null))
-          }
-          onClose={() => setActiveTutorial(null)}
-          onNavigateTab={handleSelectTab}
-        />
-      )}
-      {/* New User Onboarding Tour Modal */}
-      <NewUserOnboardingModal
-        isOpen={onboardingOpen}
-        onClose={() => setOnboardingOpen(false)}
-        onStartLesson1={() => {
-          setOnboardingOpen(false);
-          handleSelectTab("studio");
-          setActiveTutorial({ courseId: "drum", stepIndex: 0 });
-        }}
-        onStartStudio={() => {
-          setOnboardingOpen(false);
-          handleSelectTab("studio");
-        }}
-        onAudition={() => {
-          setOnboardingOpen(false);
-          handleSelectTab("studio");
-          setInitialAutoPlay(true);
-        }}
-      />
+      <React.Suspense fallback={null}>
+        {/* Keyboard Shortcuts Guide Modal */}
+        {shortcutsOpen && (
+          <ShortcutsModal
+            isOpen={shortcutsOpen}
+            onClose={() => setShortcutsOpen(false)}
+            scope={shortcutScope}
+            onOpenHelp={() => {
+              setShortcutsOpen(false);
+              handleOpenHelp("shortcuts");
+            }}
+          />
+        )}
+        {/* Interactive Hands-on Tutorial Coach Dock */}
+        {activeTutorial && (
+          <InteractiveTutorialCoach
+            courseId={activeTutorial.courseId}
+            stepIndex={activeTutorial.stepIndex}
+            onStepChange={(newStep) =>
+              setActiveTutorial((prev) => (prev ? { ...prev, stepIndex: newStep } : null))
+            }
+            onClose={() => setActiveTutorial(null)}
+            onNavigateTab={handleSelectTab}
+          />
+        )}
+        {/* New User Onboarding Tour Modal */}
+        {onboardingOpen && (
+          <NewUserOnboardingModal
+            isOpen={onboardingOpen}
+            onClose={() => setOnboardingOpen(false)}
+            onStartLesson1={() => {
+              setOnboardingOpen(false);
+              handleSelectTab("studio");
+              setActiveTutorial({ courseId: "drum", stepIndex: 0 });
+            }}
+            onStartStudio={() => {
+              setOnboardingOpen(false);
+              handleSelectTab("studio");
+            }}
+            onAudition={() => {
+              setOnboardingOpen(false);
+              handleSelectTab("studio");
+              setInitialAutoPlay(true);
+            }}
+          />
+        )}
+      </React.Suspense>
       {/* Global Singleton Toast Container */}
       <ToastContainer position="bottom" />
       {/* Screen Reader Live Region (P2-17) */}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { X, Award, Trophy, Sparkles, Copy, Check, ShieldCheck, Flame, Zap, Target } from "lucide-react";
 import { RankTier, SM2GenreMemory } from "../utils/challengeAlgorithm";
 import { useLanguage } from "../i18n/LanguageContext";
@@ -21,7 +21,11 @@ export const ChallengeCertificateModal: React.FC<ChallengeCertificateModalProps>
   isZh,
 }) => {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { t } = useLanguage();
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -44,7 +48,8 @@ export const ChallengeCertificateModal: React.FC<ChallengeCertificateModalProps>
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareText);
         setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
       }
     } catch {
       // Fallback

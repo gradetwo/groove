@@ -56,7 +56,7 @@ export const VelocityLane = memo<VelocityLaneProps>(function VelocityLane({
   groupSize,
   tracksConfig,
 }) {
-  const { t } = useLanguage();
+  const { t, isZh } = useLanguage();
   const currentTrack = tracks[activeTrackIdx] || tracks[0];
   const meta = tracksConfig[activeTrackIdx % tracksConfig.length];
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -293,7 +293,7 @@ export const VelocityLane = memo<VelocityLaneProps>(function VelocityLane({
               className={`px-2 py-1 rounded text-xs font-mono font-bold transition-colors flex items-center gap-1 ${
                 activeDim === "velocity" ? "bg-accent text-black shadow-sm" : "text-text-dim hover:text-text"
               }`}
-              title="Edit Velocity (力度)"
+              title={isZh ? "编辑力度 (Velocity)" : "Edit Velocity"}
             >
               <Sliders className="w-3 h-3" />
               <span>Vel</span>
@@ -304,7 +304,7 @@ export const VelocityLane = memo<VelocityLaneProps>(function VelocityLane({
               className={`px-2 py-1 rounded text-xs font-mono font-bold transition-colors flex items-center gap-1 ${
                 activeDim === "gate" ? "bg-accent text-black shadow-sm" : "text-text-dim hover:text-text"
               }`}
-              title="Edit Gate Duration (音长)"
+              title={isZh ? "编辑音长 (Gate)" : "Edit Gate Duration"}
             >
               <Clock className="w-3 h-3" />
               <span>Gate</span>
@@ -315,7 +315,7 @@ export const VelocityLane = memo<VelocityLaneProps>(function VelocityLane({
               className={`px-2 py-1 rounded text-xs font-mono font-bold transition-colors flex items-center gap-1 ${
                 activeDim === "probability" ? "bg-accent text-black shadow-sm" : "text-text-dim hover:text-text"
               }`}
-              title="Edit Probability (概率)"
+              title={isZh ? "编辑概率 (Probability)" : "Edit Probability"}
             >
               <Dices className="w-3 h-3" />
               <span>Prob</span>
@@ -326,7 +326,7 @@ export const VelocityLane = memo<VelocityLaneProps>(function VelocityLane({
               className={`px-2 py-1 rounded text-xs font-mono font-bold transition-colors flex items-center gap-1 ${
                 activeDim === "ratchet" ? "bg-accent text-black shadow-sm" : "text-text-dim hover:text-text"
               }`}
-              title="Edit Ratchet (滚奏)"
+              title={isZh ? "编辑滚奏 (Ratchet)" : "Edit Ratchet"}
             >
               <Repeat className="w-3 h-3" />
               <span>Roll</span>
