@@ -44,7 +44,7 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
     <div
       className={`flex flex-col bg-[#0b0d13] border border-line rounded-2xl overflow-hidden shadow-2xl transition-all ${
         isMaximized
-          ? "fixed inset-3 sm:inset-6 z-50 max-w-none m-0"
+          ? "fixed inset-3 sm:inset-6 z-[60] max-w-none m-0"
           : "w-full"
       } ${className}`}
     >
@@ -55,7 +55,7 @@ export const MasterAnalyzerSuite: React.FC<MasterAnalyzerSuiteProps> = ({
           <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-accent/15 border border-accent/30 text-accent font-['JetBrains_Mono'] font-bold text-xs">
             <Activity className="w-3.5 h-3.5" />
             <span>{t("analyzer_suite_badge")}</span>
-            <span className="text-[10px] text-text-sub font-normal hidden md:inline"> P6-05 · 60 FPS </span>
+            <span className="text-[10px] text-text-sub font-normal hidden md:inline"> 60 FPS </span>
           </div>
           {/* View Mode Buttons */}
           <div className="flex items-center bg-panel2 p-0.5 rounded-lg border border-line">

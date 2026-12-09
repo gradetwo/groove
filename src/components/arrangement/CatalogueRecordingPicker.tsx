@@ -77,7 +77,7 @@ export function CatalogueRecordingPicker({
       data-role={role}
       data-has-recording={assetId === undefined ? "false" : "true"}
       aria-label={`${trackName} ${label}`}
-      className="fixed inset-x-0 top-0 z-[60] max-h-[70vh] overflow-y-auto rounded-b-2xl border-b border-line bg-panel p-2 shadow-2xl lg:inset-x-auto lg:right-0 lg:w-[360px] lg:max-h-[100dvh] lg:rounded-b-none lg:rounded-bl-2xl lg:border-b-0 lg:border-l lg:z-40"
+      className="fixed inset-x-0 top-0 z-[60] max-h-[70vh] overflow-y-auto rounded-b-2xl border-b border-line bg-panel p-2 shadow-2xl lg:inset-x-auto lg:top-[var(--app-header-h,0px)] lg:right-0 lg:w-[360px] lg:max-h-[calc(100dvh-var(--app-header-h,0px))] lg:rounded-b-none lg:rounded-bl-2xl lg:border-b-0 lg:border-l lg:z-40"
     >
       <div className="flex items-center gap-2">
         <span className="shrink-0 font-['JetBrains_Mono'] text-[9px] uppercase tracking-[0.12em] text-text-dim">{label}</span>

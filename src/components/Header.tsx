@@ -185,6 +185,9 @@ export const Header: React.FC<HeaderProps> = ({
         }
         return;
       }
+      if (typeof document !== "undefined" && document.hidden) {
+        return;
+      }
       animationFrameId = requestAnimationFrame(render);
       if (now - lastRender < 25) return;
       lastRender = now;
@@ -203,8 +206,18 @@ export const Header: React.FC<HeaderProps> = ({
         }
       }
     };
+    const handleVisibility = () => {
+      if (!document.hidden && isPlaying) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     animationFrameId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animationFrameId);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      cancelAnimationFrame(animationFrameId);
+    };
   }, [analyser, isPlaying]);
   const labItems: Array<{ tab: NavTab; labelKey: string; descKey: string; icon: React.ReactNode }> = [
     { tab: "console", labelKey: "console_nav_label", descKey: "console_nav_desc", icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
@@ -263,7 +276,7 @@ export const Header: React.FC<HeaderProps> = ({
       }}
     >
       {/* Brand / Logo */}
-      <div className="flex items-center gap-4">
+      <div className="relative z-50 flex items-center gap-4">
         <button onClick={() => onSelectTab("studio")} aria-label="GROOVE LAB Home" className="flex min-h-11 items-center gap-2.5 cursor-pointer select-none group border-0 bg-transparent p-0 text-left">
           {/* Glowing amber dot */}
           <span className="w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_10px_#f5b73d] shrink-0 group-hover:scale-125 transition-transform" />
@@ -363,13 +376,13 @@ export const Header: React.FC<HeaderProps> = ({
         bigger twin of each one, and it is gone (`docs/OPEN_WORK.md` §十三), so every surface renders
         this row.
       */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="relative z-50 flex items-center gap-1.5 sm:gap-2">
         {/* Spectrum Canvas - click opens full Panoramic Analyzer */}
         <button
           type="button"
           onClick={() => onSelectTab("analyzer")}
-          className="cursor-pointer group flex items-center hidden 2xl:block p-0.5 rounded hover:bg-white/5 transition-all"
-          title={isZh ? "点击打开全景声谱分析仪与示波器 (P6-05)" : "Open Panoramic Spectrogram & Lissajous Scope (P6-05)"}
+          className="cursor-pointer group hidden 2xl:flex items-center p-0.5 rounded hover:bg-white/5 transition-all"
+          title={isZh ? "点击打开全景声谱分析仪与示波器" : "Open Panoramic Spectrogram & Lissajous Scope"}
           aria-label="Open Analyzer"
         >
           <canvas ref={canvasRef} width={192} height={60} className="w-20 h-6 sm:w-24 sm:h-7 opacity-90 group-hover:opacity-100 group-hover:brightness-125 transition-all pointer-events-none" />
@@ -400,12 +413,12 @@ export const Header: React.FC<HeaderProps> = ({
             const archive = await collectWebDebugArchive({});
             downloadArchive(webDebugBundleFileName(at), archive.blob);
           }}
-          className="p-1.5 border border-dashed border-line hover:border-accent rounded-lg text-text-sub hover:text-accent bg-panel2"
+          className="flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1.5 border border-dashed border-line hover:border-accent rounded-lg text-text-sub hover:text-accent bg-panel2 transition-colors"
           title={t("debug_bundle")}
           aria-label={t("debug_bundle")}
           data-testid="header-debug-bundle"
         >
-          <Bug className="min-h-11 sm:min-h-0 w-4 h-4" />
+          <Bug className="w-4 h-4" />
         </button>
         {/* Language Switch */}
         <button

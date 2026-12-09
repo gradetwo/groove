@@ -74,7 +74,7 @@ export function TrackListV2({ arrangement, onAddTrack, onRemoveTrack, onToggle, 
               <span className="min-w-32 text-text">{track.kind === "folder" ? "▸ " : ""}{track.name}</span>
               {/* ⭐ The kind is changeable, which the owner asked for: a track's type is a decision, not an identity. The component only reports the choice — what happens to the fields the old kind owned is `changeTrackKind`'s business. */}
               <select
-                className="relative px-2 h-7 rounded text-xs bg-transparent border border-[rgb(var(--d-line))] text-text after:absolute after:-inset-2 after:content-['']"
+                className="relative px-2 h-7 rounded text-xs bg-[rgb(var(--d-panel))] border border-[rgb(var(--d-line))] text-text after:absolute after:-inset-2 after:content-['']"
                 aria-label={`${track.name} kind`}
                 value={track.kind}
                 onChange={(event) => onChangeKind(track.id, event.target.value as TrackKindV2)}

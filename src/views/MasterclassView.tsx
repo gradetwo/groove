@@ -81,7 +81,7 @@ export const MasterclassView: React.FC<MasterclassViewProps> = ({
               <span className="px-3 py-1 text-[11px] font-mono font-bold uppercase rounded-full bg-accent/15 text-accent border border-accent/30 tracking-wider">
                 {t("masterclass_hero_title")}
               </span>
-              <span className="px-2.5 py-0.5 text-[10px] font-mono text-text-dim rounded-md bg-panel border border-line"> P6-01 · Pure Web Audio </span>
+              <span className="px-2.5 py-0.5 text-[10px] font-mono text-text-dim rounded-md bg-panel border border-line"> Pure Web Audio </span>
             </div>
             {onOpenHelp && (
               <button

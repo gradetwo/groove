@@ -25,16 +25,20 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
   const paletteRef = useCanvasPalette(canvasRef, PALETTE_FALLBACKS);
   const [internalMode, setInternalMode] = useState<"time" | "lissajous">(mode);
   const shockRef = useRef(0);
+  const kickStartRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     setInternalMode(mode);
   }, [mode]);
   useEffect(() => {
     if (lastHitTime > 0) {
       shockRef.current = 1.0;
+      kickStartRef.current?.();
     }
   }, [lastHitTime]);
   useEffect(() => {
-    let animationFrameId: number;
+    let animationFrameId: number | null = null;
+    let running = false;
+    let silentFrames = 0;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -44,12 +48,22 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
       bufferLength = analyser.fftSize;
     }
     const dataArray = new Float32Array(bufferLength);
+    const isTouch =
+      typeof window !== "undefined" &&
+      ((window.matchMedia?.("(pointer: coarse)").matches ?? false) || (navigator.maxTouchPoints ?? 0) > 0);
     let lastRender = 0;
     let lastPalette = paletteRef.current;
     const render = (now: number) => {
-      animationFrameId = requestAnimationFrame(render);
+      if (typeof document !== "undefined" && document.hidden) {
+        running = false;
+        animationFrameId = null;
+        return;
+      }
       const paletteChanged = paletteRef.current !== lastPalette;
-      if (!paletteChanged && now - lastRender < 25) return;
+      if (!paletteChanged && now - lastRender < 25) {
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
       lastRender = now;
       lastPalette = paletteRef.current;
       const width = canvas.width;
@@ -117,9 +131,7 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
       ctx.save();
       const beamGlow = currentShock > 0.05 ? colours.peak : colours.signal;
       ctx.strokeStyle = canvasRgba(beamGlow);
-      const isTouch =
-        typeof window !== "undefined" &&
-        ((window.matchMedia?.("(pointer: coarse)").matches ?? false) || (navigator.maxTouchPoints ?? 0) > 0);
+      /* isTouch hoisted above render loop */
       if (!isTouch) {
         ctx.shadowBlur = 8 + currentShock * 12;
         ctx.shadowColor = canvasRgba(colours.signal);
@@ -162,12 +174,41 @@ export const PhosphorOscilloscope: React.FC<PhosphorOscilloscopeProps> = ({
         ctx.stroke();
       }
       ctx.restore();
+      if (!hasSignal && currentShock <= 0.05) {
+        silentFrames += 1;
+      } else {
+        silentFrames = 0;
+      }
+      if (silentFrames > 45) {
+        running = false;
+        animationFrameId = null;
+        return;
+      }
+      animationFrameId = requestAnimationFrame(render);
     };
+    const kickStart = () => {
+      if (running) return;
+      running = true;
+      silentFrames = 0;
+      lastRender = 0;
+      animationFrameId = requestAnimationFrame(render);
+    };
+    kickStartRef.current = kickStart;
+    const handleVisibility = () => {
+      if (!document.hidden && (shockRef.current > 0.05 || analyser)) {
+        kickStart();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     ctx.fillStyle = canvasRgba(paletteRef.current.ground);
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    running = true;
     render(performance.now());
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      running = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+      kickStartRef.current = null;
     };
   }, [analyser, internalMode]);
   const handleToggle = () => {

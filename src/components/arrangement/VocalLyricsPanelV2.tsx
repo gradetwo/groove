@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useState } from "react";
+import React, { memo, useCallback, useMemo, useState } from "react";
 import { Mic } from "lucide-react";
 import type { ArrangementCommand } from "../../data/arrangementHistory";
 import { setterCommand } from "../../data/arrangementHistory";
@@ -19,8 +19,11 @@ export const VocalLyricsPanelV2 = memo(function VocalLyricsPanelV2({
   t,
 }: VocalLyricsPanelV2Props) {
   const [open, setOpen] = useState(false);
-  const notes: readonly NoteEvent[] = arrangement.notesByTrack?.[trackId] ?? [];
-  const sorted = [...notes].sort((a, b) => a.startBeats - b.startBeats || a.pitch - b.pitch);
+  const notes = arrangement.notesByTrack?.[trackId];
+  const sorted = useMemo(
+    () => (notes ? [...notes].sort((a, b) => a.startBeats - b.startBeats || a.pitch - b.pitch) : []),
+    [notes]
+  );
   const setSyllable = useCallback(
     (note: NoteEvent, syllable: string) => {
       const at = { pitch: note.pitch, startBeats: note.startBeats };
@@ -53,7 +56,7 @@ export const VocalLyricsPanelV2 = memo(function VocalLyricsPanelV2({
         {sung > 0 && <span className="text-[10px] text-text-dim">({sung}/{sorted.length})</span>}
       </button>
       {open && (
-        <div data-testid="vocal-lyrics-panel" className="absolute z-50 mt-1.5 w-80 rounded-xl border border-line-strong bg-panel p-3 shadow-[0_16px_36px_rgba(0,0,0,0.9)]">
+        <div data-testid="vocal-lyrics-panel" className="absolute right-0 top-full z-50 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line-strong bg-panel p-3 shadow-[0_16px_36px_rgba(0,0,0,0.9)]">
           <div className="mb-2 text-xs font-medium text-text">{t("vocal_lyrics_heading", { track: trackName })}</div>
           <div className="mb-2 text-[10px] text-text-dim">{t("vocal_lyrics_hint")}</div>
           {sorted.length === 0 ? (

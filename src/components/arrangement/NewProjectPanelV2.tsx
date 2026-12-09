@@ -130,7 +130,7 @@ export function NewProjectPanelV2({ onCreate }: NewProjectPanelV2Props) {
             <label>
               {/* ⭐ Only the blank card needs this: the templates bring their own tracks. */}
               First track
-              <select className="px-2 py-1 rounded border border-[rgb(var(--d-line))] bg-transparent text-text" aria-label="First track kind" value={blankKind} onChange={(event) => setBlankKind(event.target.value as TrackKindV2)}>
+              <select className="px-2 py-1 rounded border border-[rgb(var(--d-line))] bg-[rgb(var(--d-panel))] text-text" aria-label="First track kind" value={blankKind} onChange={(event) => setBlankKind(event.target.value as TrackKindV2)}>
                 {KIND_LABELS.map((kind) => (
                   <option key={kind} value={kind}>{t(KIND_LABEL_KEY[kind])}</option>
                 ))}

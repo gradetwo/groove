@@ -186,13 +186,12 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
   const currentAnalyserR = isUsingExternal ? externalAnalyserR : internalAnalyserR;
   const currentPlaying = isUsingExternal ? isExternalPlaying : isPlayingSignal;
   return (
-    <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
+    <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
       {/* Hero Header */}
       <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-panel2 via-panel to-panel2 p-5 sm:p-6 rounded-2xl border border-line shadow-xl">
         <div className="flex flex-col gap-1.5 max-w-3xl">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-full bg-accent/15 border border-accent/30 text-accent font-['JetBrains_Mono'] text-xs font-bold">{t("analyzer_badge_workstation")}</span>
-            <span className="text-text-dim text-xs font-['JetBrains_Mono']"> Phase 6 · P6-05 </span>
             {isUsingExternal && (
               <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-['JetBrains_Mono'] font-bold animate-pulse">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -365,6 +364,6 @@ export const AnalyzerView: React.FC<AnalyzerViewProps> = ({
           <p className="text-xs text-text-sub leading-relaxed mt-1">{t("analyzer_card_bands_desc")}</p>
         </div>
       </section>
-    </main>
+    </div>
   );
 };

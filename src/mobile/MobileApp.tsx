@@ -8,6 +8,7 @@ import { MobileClipPlayer } from "./MobileClipPlayer";
 import { useCoverWarmupBothSizes } from "../hooks/useCoverWarmup";
 import { MOBILE_MODULE_PLAN_KEYS, usesClipPlayback, type MobileModule } from "./mobileModules";
 import { GENRE_INDEX, loadGenre } from "./mobileGenreData";
+import { GENRE_INDEX_MAP } from "../data/index/genresIndex";
 import { nextGenreForMode, nextPlayMode, normalisePlayMode, type PlayMode } from "./vinyl/vinylMath";
 import { nextClipToWarm } from "./clipPrefetch";
 import type { VinylClock } from "./vinyl/VinylCanvas";
@@ -245,7 +246,7 @@ export function MobileApp({
   const readClipClock = useCallback((): VinylClock | null => {
     const audio = clipAudioRef.current;
     if (!audio || audio.paused || !clipGenreId) return null;
-    const currentGenre = GENRE_INDEX.find((g) => g.id === clipGenreId);
+    const currentGenre = GENRE_INDEX_MAP[clipGenreId];
     const bpm = currentGenre?.default_bpm ?? 120;
     const stepDuration = 15 / bpm;
     const totalStepsElapsed = audio.currentTime / stepDuration;
@@ -254,7 +255,7 @@ export function MobileApp({
     return { step, fraction };
   }, [clipGenreId]);
   const currentReadClock = useCallback((): VinylClock | null => (clipMode && clipGenreId ? readClipClock() : readClock()), [clipMode, clipGenreId, readClipClock, readClock]);
-  const currentReadTempo = useCallback((): number | null => (clipMode && clipGenreId ? (GENRE_INDEX.find((g) => g.id === clipGenreId)?.default_bpm ?? 120) : readTempo()), [clipMode, clipGenreId, readTempo]);
+  const currentReadTempo = useCallback((): number | null => (clipMode && clipGenreId ? (GENRE_INDEX_MAP[clipGenreId]?.default_bpm ?? 120) : readTempo()), [clipMode, clipGenreId, readTempo]);
   const showPlayerBar = module === "home" && !isPlayer;
   const showTabBar = !isPlayer && !isDetail;
   const showShellHeader = !isPlayer && !isDetail;

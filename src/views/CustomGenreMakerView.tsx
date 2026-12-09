@@ -315,7 +315,6 @@ export const CustomGenreMakerView: React.FC<CustomGenreMakerViewProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-black text-text tracking-wide">{t("maker_title")}</h1>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-accent/20 text-accent border border-accent/40 uppercase"> P7-03 V1.15.3 </span>
                 {isDirty && (
                   <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse"> ● {t("maker_unsaved")}</span>
                 )}

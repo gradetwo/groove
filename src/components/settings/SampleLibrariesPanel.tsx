@@ -138,7 +138,7 @@ export function SampleLibrariesPanel({ reservedIds = [], storage }: SampleLibrar
           Licence
           <select
             data-testid="sample-library-licence"
-            className="rounded border border-[rgb(var(--d-line))] bg-transparent px-2 py-1"
+            className="rounded border border-[rgb(var(--d-line))] bg-[rgb(var(--d-panel))] px-2 py-1 text-text"
             value={form.licence}
             onChange={(event) => setForm((f) => ({ ...f, licence: event.target.value }))}
           >

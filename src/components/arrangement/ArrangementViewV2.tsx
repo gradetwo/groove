@@ -1031,7 +1031,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
               const command = setArrangementTimeSignatureCommand(arrangement.timeSignature ?? "4/4", event.target.value);
               if (command !== undefined) commit(command);
             }}
-            className="min-h-11 h-11 sm:h-6 rounded border border-[rgb(var(--d-line))] bg-transparent px-1 font-['JetBrains_Mono'] text-xs text-text"
+            className="min-h-11 h-11 sm:h-6 rounded border border-[rgb(var(--d-line))] bg-[rgb(var(--d-panel))] px-1 font-['JetBrains_Mono'] text-xs text-text"
           >
             {TIME_SIGNATURES.map((signature) => (
               <option key={signature} value={signature}>{signature}</option>
@@ -1136,93 +1136,131 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
             </button>
           );
         })}
-        {/* ⭐ The parameters the four switches above turn on and off. */}
-        <span className="flex shrink-0 items-center gap-1" data-testid="arrangement-fx-params">
-          <input
-            type="range"
-            min={20}
-            max={20000}
-            step={10}
-            value={(fxState ?? DEFAULT_FX_STATE).filterCutoff}
-            aria-label={t("arrangement_fx_cutoff")}
-            title={t("arrangement_fx_cutoff")}
-            data-testid="arrangement-filter-cutoff"
-            onChange={(event) => patchEffectsRack({ filterCutoff: Number(event.target.value) })}
-            className="w-20"
-          />
-          <input
-            type="range"
-            min={0.5}
-            max={15}
-            step={0.1}
-            value={(fxState ?? DEFAULT_FX_STATE).filterQ}
-            aria-label={t("arrangement_fx_q")}
-            title={t("arrangement_fx_q")}
-            data-testid="arrangement-filter-q"
-            onChange={(event) => patchEffectsRack({ filterQ: Number(event.target.value) })}
-            className="w-16"
-          />
-          <select
-            value={(fxState ?? DEFAULT_FX_STATE).filterType}
-            aria-label={t("arrangement_fx_type")}
-            title={t("arrangement_fx_type")}
-            data-testid="arrangement-filter-type"
-            onChange={(event) => patchEffectsRack({ filterType: event.target.value as BiquadFilterType })}
-            className="h-11 shrink-0 rounded border border-[rgb(var(--d-line))] bg-transparent px-1 text-[10px]"
-          >
-            {(["lowpass", "highpass", "bandpass", "lowshelf", "highshelf", "peaking", "notch", "allpass"] as const).map((type) => (
-              <option key={type} value={type}>{type}</option>
-            ))}
-          </select>
-          <input
-            type="range"
-            min={1}
-            max={6}
-            step={0.05}
-            value={(fxState ?? DEFAULT_FX_STATE).saturationDrive}
-            aria-label={t("arrangement_fx_drive")}
-            title={t("arrangement_fx_drive")}
-            data-testid="arrangement-saturation-drive"
-            onChange={(event) => patchEffectsRack({ saturationDrive: Number(event.target.value) })}
-            className="w-16"
-          />
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={(fxState ?? DEFAULT_FX_STATE).chorusMix}
-            aria-label={t("arrangement_fx_mix")}
-            title={t("arrangement_fx_mix")}
-            data-testid="arrangement-chorus-mix"
-            onChange={(event) => patchEffectsRack({ chorusMix: Number(event.target.value) })}
-            className="w-16"
-          />
-          <input
-            type="range"
-            min={0.2}
-            max={5}
-            step={0.05}
-            value={(fxState ?? DEFAULT_FX_STATE).chorusRate}
-            aria-label={t("arrangement_fx_rate")}
-            title={t("arrangement_fx_rate")}
-            data-testid="arrangement-chorus-rate"
-            onChange={(event) => patchEffectsRack({ chorusRate: Number(event.target.value) })}
-            className="w-16"
-          />
-          <input
-            type="range"
-            min={4}
-            max={16}
-            step={1}
-            value={(fxState ?? DEFAULT_FX_STATE).bitDepth}
-            aria-label={t("arrangement_fx_bits")}
-            title={t("arrangement_fx_bits")}
-            data-testid="arrangement-bit-depth"
-            onChange={(event) => patchEffectsRack({ bitDepth: Number(event.target.value) })}
-            className="w-16"
-          />
-        </span>
+        {/* ⭐ Progressive disclosure: reveal parameters only for active master FX to prevent toolbar overload. */}
+        {(() => {
+          const activeFx = fxState ?? DEFAULT_FX_STATE;
+          if (!activeFx.filterEnabled && !activeFx.saturationEnabled && !activeFx.chorusEnabled && !activeFx.bitcrusherEnabled) {
+            return null;
+          }
+          return (
+            <span className="flex flex-wrap shrink-0 items-center gap-1.5" data-testid="arrangement-fx-params">
+              {activeFx.filterEnabled && (
+                <>
+                  <label className="flex items-center gap-1 text-[10px] text-text-sub">
+                    <span>{t("arrangement_fx_cutoff")}</span>
+                    <input
+                      type="range"
+                      min={20}
+                      max={20000}
+                      step={10}
+                      value={activeFx.filterCutoff}
+                      aria-label={t("arrangement_fx_cutoff")}
+                      title={t("arrangement_fx_cutoff")}
+                      data-testid="arrangement-filter-cutoff"
+                      onChange={(event) => patchEffectsRack({ filterCutoff: Number(event.target.value) })}
+                      className="w-20"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1 text-[10px] text-text-sub">
+                    <span>{t("arrangement_fx_q")}</span>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={15}
+                      step={0.1}
+                      value={activeFx.filterQ}
+                      aria-label={t("arrangement_fx_q")}
+                      title={t("arrangement_fx_q")}
+                      data-testid="arrangement-filter-q"
+                      onChange={(event) => patchEffectsRack({ filterQ: Number(event.target.value) })}
+                      className="w-14"
+                    />
+                  </label>
+                  <select
+                    value={activeFx.filterType}
+                    aria-label={t("arrangement_fx_type")}
+                    title={t("arrangement_fx_type")}
+                    data-testid="arrangement-filter-type"
+                    onChange={(event) => patchEffectsRack({ filterType: event.target.value as BiquadFilterType })}
+                    className="h-11 sm:h-7 shrink-0 rounded border border-[rgb(var(--d-line))] bg-[rgb(var(--d-panel))] px-1 text-[10px] text-text"
+                  >
+                    {(["lowpass", "highpass", "bandpass", "lowshelf", "highshelf", "peaking", "notch", "allpass"] as const).map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+              {activeFx.saturationEnabled && (
+                <label className="flex items-center gap-1 text-[10px] text-text-sub">
+                  <span>{t("arrangement_fx_drive")}</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={6}
+                    step={0.05}
+                    value={activeFx.saturationDrive}
+                    aria-label={t("arrangement_fx_drive")}
+                    title={t("arrangement_fx_drive")}
+                    data-testid="arrangement-saturation-drive"
+                    onChange={(event) => patchEffectsRack({ saturationDrive: Number(event.target.value) })}
+                    className="w-14"
+                  />
+                </label>
+              )}
+              {activeFx.chorusEnabled && (
+                <>
+                  <label className="flex items-center gap-1 text-[10px] text-text-sub">
+                    <span>{t("arrangement_fx_mix")}</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={activeFx.chorusMix}
+                      aria-label={t("arrangement_fx_mix")}
+                      title={t("arrangement_fx_mix")}
+                      data-testid="arrangement-chorus-mix"
+                      onChange={(event) => patchEffectsRack({ chorusMix: Number(event.target.value) })}
+                      className="w-14"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1 text-[10px] text-text-sub">
+                    <span>{t("arrangement_fx_rate")}</span>
+                    <input
+                      type="range"
+                      min={0.2}
+                      max={5}
+                      step={0.05}
+                      value={activeFx.chorusRate}
+                      aria-label={t("arrangement_fx_rate")}
+                      title={t("arrangement_fx_rate")}
+                      data-testid="arrangement-chorus-rate"
+                      onChange={(event) => patchEffectsRack({ chorusRate: Number(event.target.value) })}
+                      className="w-14"
+                    />
+                  </label>
+                </>
+              )}
+              {activeFx.bitcrusherEnabled && (
+                <label className="flex items-center gap-1 text-[10px] text-text-sub">
+                  <span>{t("arrangement_fx_bits")}</span>
+                  <input
+                    type="range"
+                    min={4}
+                    max={16}
+                    step={1}
+                    value={activeFx.bitDepth}
+                    aria-label={t("arrangement_fx_bits")}
+                    title={t("arrangement_fx_bits")}
+                    data-testid="arrangement-bit-depth"
+                    onChange={(event) => patchEffectsRack({ bitDepth: Number(event.target.value) })}
+                    className="w-14"
+                  />
+                </label>
+              )}
+            </span>
+          );
+        })()}
         </span>
         <span className="flex items-center gap-1">
         <ToolbarDivider label={t("arrangement_group_zoom")} />
@@ -1389,7 +1427,7 @@ export function ArrangementViewV2({ currentSong, songId, capture, bar = 0, playe
           {/* Track rows. One flex row per track: the header (sticky, so it stays while the lanes scroll sideways) and
               the lane. Headers and lanes are siblings inside one vertical scroller, so their heights cannot drift. */}
           <div data-testid="arrangement-header-column" aria-label={t("arrangement_tracks_label")} className="flex min-w-max">
-            <div className="sticky left-0 z-10 shrink-0 border-r border-[rgb(var(--d-line))]" style={{ width: "var(--arr-head-w)" }}>
+            <div className="sticky left-0 z-10 shrink-0 border-r border-[rgb(var(--d-line))] bg-[rgb(var(--d-bg))]" style={{ width: "var(--arr-head-w)" }}>
               {arrangement.tracks.map((track) => (
                 <div
                   key={track.id}

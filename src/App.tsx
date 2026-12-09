@@ -203,12 +203,14 @@ const MainApp: React.FC = () => {
       {helpOpen && (
         <HelpCenterModal
           isOpen={helpOpen}
+          initialCategory={helpCategory}
           onClose={() => {
             setHelpOpen(false);
             setHelpCategory(undefined);
           }}
         />
       )}
+      {settingsOpen && (
       <SettingsModal
         isOpen={settingsOpen}
         engine={engineInstance}
@@ -229,6 +231,7 @@ const MainApp: React.FC = () => {
           setUpdatesOpen(true);
         }}
       />
+      )}
     </>
   );
   if (route.mobileShell) {
@@ -480,10 +483,6 @@ const MainApp: React.FC = () => {
           handleOpenHelp("shortcuts");
         }}
       />
-      {/* User Manual & Interactive Learning Center Modal */}
-      {helpOpen && (
-        <React.Suspense fallback={null}></React.Suspense>
-      )}
       {/* Interactive Hands-on Tutorial Coach Dock */}
       {activeTutorial && (
         <InteractiveTutorialCoach
@@ -515,8 +514,6 @@ const MainApp: React.FC = () => {
           setInitialAutoPlay(true);
         }}
       />
-      {/* Global settings panel (item ⑤): the app-level, non-per-track parameters. */}
-      <React.Suspense fallback={null}></React.Suspense>
       {/* Global Singleton Toast Container */}
       <ToastContainer position="bottom" />
       {/* Screen Reader Live Region (P2-17) */}

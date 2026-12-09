@@ -32,7 +32,6 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
     if (!ctx) return;
     const binCount = analyser ? analyser.frequencyBinCount : 512;
     const freqData = new Uint8Array(binCount);
-    const slice = new Uint8Array(128);
     const draw = (now: number) => {
       if (now - lastFrame < 33) {
         animationFrameId = requestAnimationFrame(draw);
@@ -47,14 +46,14 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
       let frameSilent = true;
       if (analyser) {
         analyser.getByteFrequencyData(freqData);
+        const row = historyRef.current.length >= maxHistory
+          ? historyRef.current.pop()!
+          : new Uint8Array(128);
         for (let i = 0; i < 128; i++) {
-          slice[i] = freqData[i];
+          row[i] = freqData[i];
           if (freqData[i] >= 4) frameSilent = false;
         }
-        historyRef.current.unshift(slice);
-        if (historyRef.current.length > maxHistory) {
-          historyRef.current.pop();
-        }
+        historyRef.current.unshift(row);
       } else {
         frameSilent = true;
       }
@@ -124,12 +123,15 @@ export const WaterfallSpectrogram: React.FC<WaterfallSpectrogramProps> = ({
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.font = "9px 'JetBrains Mono', monospace";
+      const subLabelX = Math.max(6, subX1 + 2);
+      const thumpLabelX = Math.max(subLabelX + 92, subX2 + 4);
+      const clickLabelX = Math.max(thumpLabelX + 112, thumpX2 + 6);
       ctx.fillStyle = canvasRgba(colours.signal, 0.85);
-      ctx.fillText("SUB: 30-60Hz", subX1 + 2, height - 8);
+      ctx.fillText("SUB: 30-60Hz", subLabelX, height - 8);
       ctx.fillStyle = canvasRgba(colours.grid, 0.75);
-      ctx.fillText("THUMP: 100-200Hz", subX2 + 4, height - 8);
+      ctx.fillText("THUMP: 100-200Hz", thumpLabelX, height - 8);
       ctx.fillStyle = canvasRgba(colours.signal, 0.85);
-      ctx.fillText("CLICK: 1-2.5kHz", thumpX2 + 6, height - 8);
+      ctx.fillText("CLICK: 1-2.5kHz", clickLabelX, height - 8);
       if (shock > 0.05) {
         ctx.strokeStyle = canvasRgba(colours.signal, shock * 0.5);
         ctx.lineWidth = 2;

@@ -594,7 +594,7 @@ export const ChordProgressionsView: React.FC<ChordProgressionsViewProps> = ({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="text-xs font-bold text-text tracking-wide">{t("chords_arp_panel_title")}</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold"> P6-03 Active </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">{isZh ? "已启用" : "Active"}</span>
               </div>
               {onOpenStudioWithArpeggio && (
                 <div className="flex items-center gap-2 flex-wrap">

@@ -706,7 +706,7 @@ export const HorizontalTimelineView: React.FC<HorizontalTimelineViewProps> = ({
                       <h4 className="font-bold text-[#f5f4ef] text-xs mt-1.5 leading-tight truncate" title={lane.name[language]}>{lane.name[language]}</h4>
                     </div>
                     <div className="mt-1 pt-1 border-t border-white/[0.05] flex items-center justify-between text-[9.5px] text-text-dim font-mono">
-                      <span>{lane.genres.length} 曲风</span>
+                      <span>{lane.genres.length} {isZh ? "曲风" : "genres"}</span>
                       <span className="font-bold text-[#9ca1ad]">{lane.birthDecade}s</span>
                     </div>
                   </div>
