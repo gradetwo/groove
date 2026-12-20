@@ -184,6 +184,6 @@ npm run check:mcp        # 门禁：用 stdio 启动它并真调用各个工具
 
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。随仓库一起打包的 GS-1 合成器内核，以及编译进它二进制里的几个 DSP
+MITNC-1.0，见 [LICENSE](LICENSE)。随仓库一起打包的 GS-1 合成器内核，以及编译进它二进制里的几个 DSP
 库同样是 MIT；授权声明与完整许可证文本见
 [public/THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md)。
