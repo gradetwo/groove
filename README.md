@@ -1,5 +1,7 @@
 # Groove Lab
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 A groove workstation and music-genre library that runs entirely in the browser. 159 genres, each
 with a short production note and an eight-track pattern you can play, edit and export.
 
@@ -198,6 +200,6 @@ audience.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The bundled GS-1 synth core and the DSP libraries compiled into it are
+MITNC-1.0 — see [LICENSE](LICENSE). The bundled GS-1 synth core and the DSP libraries compiled into it are
 MIT as well; the notices and full license texts are in
 [public/THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md).
