@@ -131,7 +131,7 @@
     "wrangler": "^4.147.0"
   },
   "description": "Browser-based groove workstation and music-genre library: 159 genres, an 8-track step sequencer, a piano roll, Web Audio synthesis, and export to MIDI, Ableton Live Set (.als), .groove project, WAV, MP3, per-track stems, MusicXML and Logic.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "keywords": [
     "music",
     "sequencer",
